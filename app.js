@@ -547,17 +547,16 @@ function renderFlash() {
     if (w.ex) html += `<div class="ex" id="fEx" title="点击朗读例句">🔈 ${esc(w.ex)}</div>`;
     if (w.ex && x.exZh) html += `<div class="ex-zh">${esc(x.exZh)}</div>`;
     if (w.ex) lastEx = w.ex;
-    const opts = [0, 1, 2, 3].map(q => ivLabel(nextState(c, q)));
+    // 只保留"记得 / 忘了"两档：记得=按记忆规律拉长间隔，忘了=几张后再出现
+    const opts = [0, 2].map(q => ivLabel(nextState(c, q)));
     dockHtml += w.ex ? `<button id="fExPlay">🔈 例句</button>` : `<button class="dock-spacer" tabindex="-1" aria-hidden="true">🔈</button>`;
     dockHtml += `
-      <button class="rate-btn r3" data-q="3">简单<small>${opts[3]}</small></button>
-      <button class="rate-btn r2" data-q="2">记得<small>${opts[2]}</small></button>
-      <button class="rate-btn r1" data-q="1">模糊<small>${opts[1]}</small></button>
+      <button class="rate-btn r3" data-q="2">记得<small>${opts[1]}</small></button>
       <button class="rate-btn r0" data-q="0">忘了<small>${opts[0]}</small></button>`;
   } else {
     dockHtml += `<button class="primary" id="fReveal">显示答案</button>`;
     // 隐形占位：让按钮区高度和显示答案后一样，"发音""显示答案"正好在"发音""例句"的位置
-    dockHtml += `<button class="rate-btn dock-spacer" tabindex="-1" aria-hidden="true">简单<small>-</small></button>`.repeat(4);
+    dockHtml += `<button class="rate-btn dock-spacer" tabindex="-1" aria-hidden="true">记得<small>-</small></button>`.repeat(2);
   }
   el.innerHTML = html;
   dock.innerHTML = dockHtml;
@@ -598,7 +597,8 @@ $("#vocabMode").addEventListener("click", e => {
 document.addEventListener("keydown", e => {
   if (curTab !== "vocab" || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || $("#addDlg").open) return;
   if (e.code === "Space") { e.preventDefault(); if (!revealed && qPos < queue.length) reveal(); }
-  if (revealed && ["1", "2", "3", "4"].includes(e.key)) rate(+e.key - 1);
+  if (revealed && e.key === "1") rate(2); // 1 = 记得
+  if (revealed && e.key === "2") rate(0); // 2 = 忘了
 });
 
 // 词库列表
