@@ -306,3 +306,12 @@ body.layout-left .typed-shadow .ts-row { justify-content: flex-start; }
 .paste-ex button { font-size: 15px; }
 .paste-ex span { font-style: italic; }
 #learned .flash { min-height: 300px; }
+
+/* 猫咪头像 */
+.cat-ava { display: block; border-radius: 50%; object-fit: cover; background: var(--card, #fff); }
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand .cat-ava { width: 32px; height: 32px; box-shadow: 0 0 0 2px var(--accent); }
+.cat-login { width: 120px; height: 120px; align-self: center; box-shadow: 0 0 0 4px var(--accent), 0 6px 18px rgba(0,0,0,.18); margin-bottom: 4px; }
+.hero { justify-content: flex-start; }
+.hero .hero-text { flex: 1; min-width: 0; }
+.cat-hero { width: 84px; height: 84px; flex: none; box-shadow: 0 0 0 3px var(--accent), 0 4px 12px rgba(0,0,0,.15); }
