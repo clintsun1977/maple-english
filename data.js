@@ -328,11 +328,21 @@ function addExtra(text) {
 const IDIOMS = [];
 const IDIOM_CATS = {
   daily: "日常常用", people: "人际与情绪", work: "工作与做事", money: "金钱与时间",
-  sports: "体育与比赛", food: "食物与动物", body: "身体部位", proverb: "谚语格言",
+  sports: "体育与比赛", food: "食物与动物", body: "身体部位", proverb: "谚语格言", slang: "俚语与加拿大说法",
 };
 function addIdioms(cat, text) {
   for (const line of text.split("\n")) {
     const [w, zh, en, ex, exZh] = line.split("|").map(s => (s || "").trim());
     if (w) IDIOMS.push({ w, zh, en, ex, exZh, tag: cat, idiom: true });
+  }
+}
+
+// 扩充词库（单词、中文、音标、英文释义、例句、例句中文 一行写全）
+function addVocabX(tag, text) {
+  for (const line of text.split("\n")) {
+    const [w, zh, ipa, en, ex, exZh] = line.split("|").map(s => (s || "").trim());
+    if (!w) continue;
+    VOCAB.push({ w, zh, ex, tag });
+    EXTRA[w.toLowerCase()] = { ipa, en, exZh };
   }
 }
