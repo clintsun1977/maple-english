@@ -315,3 +315,7 @@ body.layout-left .typed-shadow .ts-row { justify-content: flex-start; }
 .hero { justify-content: flex-start; }
 .hero .hero-text { flex: 1; min-width: 0; }
 .cat-hero { width: 84px; height: 84px; flex: none; box-shadow: 0 0 0 3px var(--accent), 0 4px 12px rgba(0,0,0,.15); }
+
+/* 俗语来源 */
+.origin { margin: 14px auto 0; max-width: 640px; text-align: left; font-size: 17px; line-height: 1.65; color: var(--text); background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 14px; }
+.origin-h { display: block; font-weight: 700; color: var(--accent); font-size: 15px; margin-bottom: 2px; }

@@ -399,6 +399,11 @@ $("#goals").addEventListener("click", e => { const g = e.target.closest("[data-g
 
 // ---------- 单词：间隔重复（SM-2 简化版） ----------
 // 俗语的复习记录加前缀 i:，和单词分开
+// 俗语来源（中文介绍），显示在答案下方
+const originHtml = w => {
+  const o = w.idiom && typeof ORIGINS !== "undefined" ? ORIGINS[w.w.toLowerCase()] : "";
+  return o ? `<div class="origin"><span class="origin-h">📜 来源</span>${esc(o)}</div>` : "";
+};
 const keyOf = w => (w.idiom ? "i:" : "") + w.w.toLowerCase();
 // 音标、英文释义、例句翻译（浏览器缓存了旧数据时可能没有，照常运行）
 const XTRA = typeof EXTRA !== "undefined" ? EXTRA : {};
@@ -546,6 +551,7 @@ function renderFlash() {
     if (x.en) html += `<div class="en-def"><span class="tagpill">EN</span> ${esc(x.en)}</div>`;
     if (w.ex) html += `<div class="ex" id="fEx" title="点击朗读例句">🔈 ${esc(w.ex)}</div>`;
     if (w.ex && x.exZh) html += `<div class="ex-zh">${esc(x.exZh)}</div>`;
+    html += originHtml(w);
     if (w.ex) lastEx = w.ex;
     // 只保留"记得 / 忘了"两档：记得=按记忆规律拉长间隔，忘了=几张后再出现
     const opts = [0, 2].map(q => ivLabel(nextState(c, q)));
@@ -685,6 +691,7 @@ function renderLearned() {
     if (x.en) html += `<div class="en-def"><span class="tagpill">EN</span> ${esc(x.en)}</div>`;
     if (w.ex) { html += `<div class="ex" id="lEx" title="点击朗读例句">🔈 ${esc(w.ex)}</div>`; lastEx = w.ex; }
     if (w.ex && x.exZh) html += `<div class="ex-zh">${esc(x.exZh)}</div>`;
+    html += originHtml(w);
     dk += (w.ex ? `<button id="lExPlay">🔈 例句</button>` : spacer) +
       `<button class="rate-btn r0" id="lAgain">没记住<small>加入今天复习</small></button><button class="primary" id="lNext">下一个 →</button>`;
   } else {

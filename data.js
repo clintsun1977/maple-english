@@ -346,3 +346,12 @@ function addVocabX(tag, text) {
     EXTRA[w.toLowerCase()] = { ipa, en, exZh };
   }
 }
+
+// 俗语来源（中文介绍），按俗语小写为键
+const ORIGINS = {};
+function addOrigins(text) {
+  for (const line of text.split("\n")) {
+    const i = line.indexOf("|");
+    if (i > 0) ORIGINS[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+  }
+}
