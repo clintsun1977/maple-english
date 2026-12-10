@@ -1,6 +1,7 @@
 // 生成词库 / 俗语的可打印 HTML，再用 Chrome 无头模式转 PDF
 // 用法：node build_pdf.js sample   （5 词 + 5 俗语样本）
 //       node build_pdf.js full     （全部）
+//       node build_pdf.js idioms   （只含俗语，带中文来源介绍）
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const { execFileSync } = require("child_process");
 const mode = process.argv[2] || "sample";
@@ -9,8 +10,9 @@ const html = fs.readFileSync("index.html", "utf8");
 const scripts = [...html.matchAll(/<script src="(data[^"?]*)/g)].map(m => m[1]);
 const ctx = {}; vm.createContext(ctx);
 vm.runInContext(scripts.map(f => fs.readFileSync(f, "utf8")).join("\n;\n") +
-  ";this.OUT={VOCAB,IDIOMS,EXTRA,IDIOM_CATS}", ctx);
-const { VOCAB, IDIOMS, EXTRA, IDIOM_CATS } = ctx.OUT;
+  ";this.OUT={VOCAB,IDIOMS,EXTRA,IDIOM_CATS,ORIGINS}", ctx);
+const { VOCAB, IDIOMS, EXTRA, IDIOM_CATS, ORIGINS } = ctx.OUT;
+const withOrigin = mode === "idioms";
 
 const TAGS = { news: "新闻", life: "生活", phrasal: "短语/口语", core: "核心词" };
 const esc = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -37,7 +39,7 @@ ${x.en ? `<div class="en"><i>EN</i>${esc(x.en)}</div>` : ""}
 <div class="ex">${esc(w.ex)}</div>${x.exZh ? `<div class="exzh">${esc(x.exZh)}</div>` : ""}</div>`;
 };
 const idiomRow = (w, i) => `<div class="e"><div class="h"><span class="n">${i}</span><b>${esc(w.w)}</b><span class="zh">${esc(w.zh)}</span></div>
-<div class="en"><i>EN</i>${esc(w.en)}</div><div class="ex">${esc(w.ex)}</div><div class="exzh">${esc(w.exZh)}</div></div>`;
+<div class="en"><i>EN</i>${esc(w.en)}</div><div class="ex">${esc(w.ex)}</div><div class="exzh">${esc(w.exZh)}</div>${withOrigin && ORIGINS[w.w.toLowerCase()] ? `<div class="og"><i>来源</i>${esc(ORIGINS[w.w.toLowerCase()])}</div>` : ""}</div>`;
 
 function section(title, groups, row) {
   let n = 0, out = `<h1>${title}</h1>`;
@@ -69,19 +71,21 @@ h2 small { color: #a77; font-weight: normal; }
 .en { color: #444; } .en i { font-style: normal; font-size: 8px; background: #eee; border-radius: 3px; padding: 0 3px; margin-right: 4px; color: #777; }
 .ex { color: #1a4f8b; font-style: italic; }
 .exzh { color: #777; }
+.og { margin: 3px 0 0 24px; padding: 3px 6px; background: #fbf3e6; border-left: 3px solid #c8102e; color: #5a4632; font-size: 11px; line-height: 1.5; }
+.og i { font-style: normal; font-weight: 700; color: #c8102e; margin-right: 4px; }
 </style></head><body>
-<div class="cover"><h1>🍁 Maple English</h1><p style="font-size:16px">词库与俗语${mode === "sample" ? "（样本）" : ""}</p>
-<p>单词 ${words.length} 个 · 俗语 ${idioms.length} 条</p></div>
-${section("📖 单词", group(words, TAGS), wordRow)}
+<div class="cover"><h1>🍁 Maple English</h1><p style="font-size:16px">${withOrigin ? "俗语与来源" : "词库与俗语"}${mode === "sample" ? "（样本）" : ""}</p>
+<p>${withOrigin ? `俗语 ${idioms.length} 条 · 每条附中文来源介绍` : `单词 ${words.length} 个 · 俗语 ${idioms.length} 条`}</p></div>
+${withOrigin ? "" : section("📖 单词", group(words, TAGS), wordRow)}
 ${section("💬 俗语", group(idioms, IDIOM_CATS), idiomRow)}
 </body></html>`;
 
-const name = mode === "sample" ? "MapleEnglish-样本-横屏" : "MapleEnglish-词库与俗语-横屏";
+const name = mode === "sample" ? "MapleEnglish-样本-横屏" : withOrigin ? "MapleEnglish-俗语与来源-横屏" : "MapleEnglish-词库与俗语-横屏";
 const htmlPath = path.resolve(`${name}.html`), pdfPath = path.resolve(`${name}.pdf`);
 fs.writeFileSync(htmlPath, page);
 const chrome = ["C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(p => fs.existsSync(p));
 execFileSync(chrome, ["--headless=new", "--disable-gpu", "--no-pdf-header-footer",
   `--print-to-pdf=${pdfPath}`, "file:///" + htmlPath.replace(/\\/g, "/")], { stdio: "ignore", timeout: 300000 });
-fs.unlinkSync(htmlPath);
+if (!process.env.KEEP_HTML) fs.unlinkSync(htmlPath);
 console.log(pdfPath, words.length, idioms.length, fs.statSync(pdfPath).size);
