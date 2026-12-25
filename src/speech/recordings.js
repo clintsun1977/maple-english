@@ -6,6 +6,7 @@ const pack = typeof MAPLE_RECORDINGS === "undefined" ? null : MAPLE_RECORDINGS;
 const path = pack ? "./web-voice/clips" : "./server/recordings";
 const course = pack && "./web-voice/course-" + pack.version;
 const requests = new Map();
+const recent = new Map();
 let manifest,
   audio,
   installed = false;
@@ -48,6 +49,7 @@ export async function installRecordings() {
   if (bytes.byteLength !== pack.length) return false;
   const saved = await saveModel("course", { version: pack.version, bytes, index });
   audio = bytes;
+  recent.clear();
   installed = Boolean(saved);
   return installed;
 }
@@ -62,7 +64,8 @@ export async function readRecording(voice, text, signal, prefetch) {
   if (audio && start >= 0 && end > start && end <= audio.byteLength) {
     return new Blob([new Uint8Array(audio, start, end - start)], { type: "audio/mp4" });
   }
-  // 翻卡会取消上一次播放，但下一次点播仍可接手同一个小文件请求。
+  // 翻卡会取消上一次播放。即使请求在两次点播之间完成，也保留最近的公开示范。
+  if (recent.has(file)) return recent.get(file);
   if (requests.has(file)) return requests.get(file);
   if (prefetch && requests.size >= 6) return;
   const request = fetch(new URL(path + "/" + file, document.baseURI), {
@@ -70,6 +73,13 @@ export async function readRecording(voice, text, signal, prefetch) {
     signal: AbortSignal.timeout(4000),
   })
     .then((res) => (res.ok ? res.blob() : null))
+    .then((clip) => {
+      if (!audio && clip?.size) {
+        recent.set(file, clip);
+        if (recent.size > 32) recent.delete(recent.keys().next().value);
+      }
+      return clip;
+    })
     .catch(() => null)
     .finally(() => requests.delete(file));
   requests.set(file, request);
