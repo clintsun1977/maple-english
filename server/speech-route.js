@@ -1,4 +1,5 @@
 import { isLocalRequest, json, readBody } from "./http.js";
+import { recording } from "./recordings.js";
 
 const MAX_AUDIO = 8 * 1024 * 1024;
 const TIMEOUT = 60_000;
@@ -69,6 +70,15 @@ export function speechRoute(provider, configError = "") {
       return fail(400, "请检查请求参数并使用已配置的音色。");
     }
 
+    // 仅播放器主动请求 M4A 时复用示范。录音评分和旧客户端仍拿到原始 WAV。
+    if (provider.id === "kokoro" && req.headers.accept?.split(",").some((v) => v.trim() === "audio/mp4")) {
+      const data = await recording(text, voice).catch(() => null);
+      if (res.destroyed) return;
+      if (data) {
+        res.writeHead(200, { "Content-Type": "audio/mp4", "Content-Length": data.length });
+        return res.end(data);
+      }
+    }
     const now = Date.now();
     while (starts.length && starts[0] <= now - 60_000) starts.shift();
     if (active >= 4 || starts.length >= 60) return fail(429, "朗读请求过于频繁，请稍后再试。");

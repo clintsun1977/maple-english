@@ -11,6 +11,10 @@ export const EXAMS = {
       safety: "安全判断",
       situations: "保管与运输",
       clarify: "确认与复述",
+      briefing: "考前说明",
+      comparison: "看图比较",
+      hazards: "风险辨识",
+      reasoning: "解释依据",
     },
   },
   casi: {
@@ -21,6 +25,10 @@ export const EXAMS = {
       teaching: "初学者试讲",
       group: "地形与带队",
       feedback: "观察纠错",
+      equipment: "装备调整",
+      lift: "缆车动线",
+      balance: "平衡示范",
+      adaptation: "因材施教",
     },
   },
 };

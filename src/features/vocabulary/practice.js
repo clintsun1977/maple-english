@@ -105,7 +105,12 @@ function renderFlash() {
   $$("[data-q]", dock).forEach((b) => (b.onclick = () => rate(+b.dataset.q)));
   if (!revealed) {
     play();
-    if (w.ex) prefetchSpeech(hearSentence ? pronunciation(w) : exampleText(w));
+    const next = queue[qPos + 1];
+    prefetchSpeech(
+      w.ex && (hearSentence ? pronunciation(w) : exampleText(w)),
+      next && pronunciation(next),
+      next?.ex && exampleText(next),
+    );
   }
 }
 function extraNew(n) {
@@ -131,8 +136,13 @@ function reveal() {
   const w = queue[qPos];
   if (w && w.ex) speakExample(w);
   const next = queue[qPos + 1];
-  if (next)
-    prefetchSpeech(EXAMS[vocabDeck] && vocabMode === "listen" ? exampleText(next) : pronunciation(next));
+  if (next) {
+    const listen = EXAMS[vocabDeck] && vocabMode === "listen";
+    prefetchSpeech(
+      listen ? exampleText(next) : pronunciation(next),
+      listen ? pronunciation(next) : next.ex && exampleText(next),
+    );
+  }
 }
 function rate(q) {
   const w = queue[qPos],

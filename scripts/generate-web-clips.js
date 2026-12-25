@@ -1,4 +1,4 @@
-// 维护网页版首批示范音频（macOS）。先运行 npm run setup:voice，再运行本脚本。
+// 维护网页和电脑版共用的课程示范音频（macOS）。先运行 npm run setup:voice。
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
@@ -7,10 +7,15 @@ import { localVoice } from "../server/local-voice.js";
 import { revision } from "../server/model-files.js";
 import { forKokoro } from "../server/pronunciation.js";
 import { DICTATION, SCENARIOS, VOCAB_TOPICS } from "../src/content/index.js";
-import { computeBase, IDIOM_LIST, pronunciation, VOCAB_SPLIT } from "../src/features/vocabulary/catalog.js";
+import {
+  computeBase,
+  examCards,
+  IDIOM_LIST,
+  pronunciation,
+  VOCAB_SPLIT,
+} from "../src/features/vocabulary/catalog.js";
+import { sample, clipKey, voices } from "../src/speech/voices.js";
 import { trimSilence } from "../src/speech/trim.js";
-
-const voice = "af_bella";
 
 function trimWav(wav) {
   if (
@@ -29,13 +34,13 @@ function trimWav(wav) {
   return Buffer.concat([wav.subarray(0, 44), data]);
 }
 
-const texts = new Set(["Can I get a refund if I keep the receipt?"]);
-function addCards(cards) {
+const texts = new Set([sample]);
+function addCards(cards, target = texts) {
   for (const card of cards) {
     const word = pronunciation(card);
-    texts.add(word);
+    target.add(word);
     // 以 speak() 接收的实际文本为索引，保留词库的缩写读法。
-    if (card.ex) texts.add(card.ex.replace(card.w, word));
+    if (card.ex) target.add(card.ex.replace(card.w, word));
   }
 }
 for (const focus of ["balanced", "life", "news"]) addCards(computeBase(focus).slice(0, 15));
@@ -52,27 +57,31 @@ for (const level of [1, 2, 3]) {
   for (const line of DICTATION.filter((d) => d.lv === level).slice(0, 5)) texts.add(line.en);
 }
 for (const line of SCENARIOS[0].lines) texts.add(line.en);
+const previews = new Set([sample]);
+addCards([computeBase("balanced")[0], examCards("firearms")[0], examCards("casi")[0]], previews);
 
 const root = resolve(import.meta.dirname, "..");
 const temp = resolve(root, ".packaging/web-clips");
-const output = resolve(root, "web-voice/clips");
+const output = resolve(root, "server/recordings");
 mkdirSync(temp, { recursive: true });
 mkdirSync(output, { recursive: true });
 const tts = localVoice();
 const signal = new AbortController().signal;
 const clips = {};
-for (const text of texts) {
-  const key = JSON.stringify([revision, voice, forKokoro(text)]);
-  const filename = createHash("sha256").update(key).digest("hex").slice(0, 16) + ".m4a";
-  clips[text] = filename;
-  const path = resolve(output, filename);
-  if (existsSync(path) && !process.argv.includes("--force")) continue;
-  const response = await tts.request({ text, voice, signal });
-  const wav = resolve(temp, "clip.wav");
-  const aac = resolve(temp, filename);
-  writeFileSync(wav, trimWav(Buffer.from(await response.arrayBuffer())));
-  execFileSync("afconvert", ["-f", "m4af", "-d", "aac", "-b", "64000", wav, aac]);
-  renameSync(aac, path);
+for (const { id: voice } of voices) {
+  for (const text of voice === "af_bella" ? texts : previews) {
+    const key = JSON.stringify([revision, voice, forKokoro(text)]);
+    const filename = createHash("sha256").update(key).digest("hex").slice(0, 16) + ".m4a";
+    clips[clipKey(voice, text)] = filename;
+    const path = resolve(output, filename);
+    if (existsSync(path) && !process.argv.includes("--force")) continue;
+    const response = await tts.request({ text, voice, signal });
+    const wav = resolve(temp, "clip.wav");
+    const aac = resolve(temp, filename);
+    writeFileSync(wav, trimWav(Buffer.from(await response.arrayBuffer())));
+    execFileSync("afconvert", ["-f", "m4af", "-d", "aac", "-b", "64000", wav, aac]);
+    renameSync(aac, path);
+  }
 }
-writeFileSync(resolve(root, "web-voice/clips.json"), JSON.stringify(clips, null, 2) + "\n");
-console.log(`已准备 ${texts.size} 条 ${voice} 示范朗读。`);
+writeFileSync(resolve(root, "server/recordings.json"), JSON.stringify(clips, null, 2) + "\n");
+console.log(`已准备 ${texts.size} 条 Bella 示范，其他音色 ${Object.keys(clips).length - texts.size} 条。`);

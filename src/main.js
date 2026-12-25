@@ -20,7 +20,7 @@ await mountViews();
 if (!localServer) {
   $$(".desktop-only").forEach((el) => (el.hidden = true));
   $("#home .hero-text p").textContent =
-    "首次使用 Kokoro 朗读需联网下载约 105 MB，浏览器会缓存模型。下载期间可先听首批示范。";
+    "枪牌和 CASI 各有 9 个考场场景。默认 Bella 声音可直接听全部考场词句，点「听整句」练听力。";
   $("#shadowStatus").textContent = "网页版支持慢听和留白跟读。录音评分请使用电脑完整版。";
 }
 

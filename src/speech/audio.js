@@ -1,4 +1,4 @@
-// 跟读评分始终用电脑端原始 WAV。静态网页启动时才注册设备端合成器。
+// 电脑端跟读评分单独请求原始 WAV。静态网页启动时才注册设备端合成器。
 let loadAudio = desktopAudio;
 let player;
 let unlocked = false;
@@ -29,16 +29,20 @@ export function clearAudioCache() {
 
 export async function fetchAudio(text, voice, signal, prefetch = false) {
   const key = JSON.stringify([voice, text]);
-  if (cache.has(key)) {
-    const audio = cache.get(key);
+  const usable = (blob) => blob && (prefetch !== "reference" || blob.type !== "audio/mp4");
+  const audio = cache.get(key);
+  if (usable(audio)) {
     cache.delete(key);
     cache.set(key, audio);
     return audio;
   }
   const blob = await loadAudio(text, voice, signal, prefetch);
   signal.throwIfAborted();
-  if (cache.has(key)) return cache.get(key);
+  if (!blob && prefetch === "recorded") return;
+  if (usable(cache.get(key))) return cache.get(key);
   if (!blob.size) throw new Error("音频为空");
+  used -= cache.get(key)?.size ?? 0;
+  cache.delete(key);
   cache.set(key, blob);
   used += blob.size;
   while (used > maxBytes) {
@@ -78,12 +82,16 @@ export async function playAudio({ text, voice, rate, signal, onReady }) {
   }
 }
 
-async function desktopAudio(text, voice, signal) {
+async function desktopAudio(text, voice, signal, mode) {
+  const canPlayClip = mode !== "reference" && new Audio().canPlayType("audio/mp4");
   const res = await fetch("/api/speech", {
     method: "POST",
     mode: "same-origin",
     redirect: "error",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Accept: canPlayClip ? "audio/mp4, audio/wav" : "audio/wav",
+    },
     body: JSON.stringify({ text, voice }),
     signal,
   });

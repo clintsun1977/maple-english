@@ -7,8 +7,26 @@ import { voices } from "../src/speech/voices.js";
 import { createHash } from "node:crypto";
 
 if (!installed()) throw new Error("请先运行 npm run setup:voice");
+// 首次安装一次下载整组示范，避免逐个请求千余个小文件。安装完成前仍能单独点播。
+const clips = JSON.parse(await readFile("server/recordings.json", "utf8"));
+const offsets = {};
+const audio = [];
+let length = 0;
+for (const [text, file] of Object.entries(clips)) {
+  const bytes = await readFile(resolve("server/recordings", file));
+  offsets[text] = [file, length, length + bytes.length];
+  length += bytes.length;
+  audio.push(bytes);
+}
+const index = JSON.stringify(offsets);
+const pack = Buffer.concat(audio);
+const version = createHash("sha256").update(index).update(pack).digest("hex").slice(0, 16);
 const outDir = resolve(".packaging/pages");
-await build({ mode: "pages", build: { outDir, emptyOutDir: true } });
+await build({
+  mode: "pages",
+  define: { MAPLE_RECORDINGS: JSON.stringify({ version, length }) },
+  build: { outDir, emptyOutDir: true },
+});
 const output = resolve(outDir, "web-voice");
 const model = "kokoro-" + revision;
 const wasm = "ort-wasm-simd-threaded.wasm";
@@ -56,5 +74,7 @@ for (const { id } of voices) {
 }
 await copyFile("node_modules/kokoro-js/LICENSE", resolve(output, "Apache-2.0.txt"));
 await copyFile("web-voice/NOTICE.txt", resolve(output, "NOTICE.txt"));
-await cp("web-voice/clips", resolve(output, "clips"), { recursive: true });
-await copyFile("web-voice/clips.json", resolve(output, "clips.json"));
+await cp("server/recordings", resolve(output, "clips"), { recursive: true });
+await copyFile("server/recordings.json", resolve(output, "clips.json"));
+await writeFile(resolve(output, "course-" + version + ".json"), index);
+await writeFile(resolve(output, "course-" + version + ".bin"), pack);

@@ -6,3 +6,6 @@ export const voices = [
   { id: "bf_emma", label: "Emma · 英式英语（女声）" },
   { id: "bm_george", label: "George · 英式英语（男声）" },
 ];
+
+export const sample = "Can I get a refund if I keep the receipt?";
+export const clipKey = (voice, text) => (voice === "af_bella" ? text : voice + "\0" + text);

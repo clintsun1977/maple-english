@@ -21,7 +21,7 @@ async function fetchPlan(text, spoken, voice, signal) {
 }
 
 export async function analyzeReference(text, spoken, voice, signal) {
-  const audio = await fetchAudio(spoken, voice, signal);
+  const audio = await fetchAudio(spoken, voice, signal, "reference");
   const samples = await decodeSpeech(audio);
   signal.throwIfAborted();
   const metrics = analyzeSpeech(samples);

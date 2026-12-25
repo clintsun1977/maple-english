@@ -2,18 +2,22 @@ import { $, toast } from "../core/dom.js";
 import { localServer, lsGet, lsSet } from "../core/device.js";
 import { progress } from "../core/store.js";
 import { fetchAudio, playAudio, useWebSpeech } from "./audio.js";
-import { voices } from "./voices.js";
-import { webAudio, webProgress } from "./web-voice.js";
+import { sample, voices } from "./voices.js";
+import { webAudio, webProgress, prepareWebVoice } from "./web-voice.js";
 
-const sample = "Can I get a refund if I keep the receipt?";
 const unavailable = "本机朗读服务未就绪。请重新启动 Maple English 完整版后刷新重试。";
 let current, prediction;
 
-export function prefetchSpeech(text) {
-  if (localServer || !text || !selectedVoice()) return;
+export function prefetchSpeech(text, ...upcoming) {
+  if (localServer || !selectedVoice()) return;
   prediction?.abort();
   prediction = new AbortController();
-  fetchAudio(text, selectedVoice(), prediction.signal, true).catch(() => {});
+  const voice = selectedVoice();
+  if (text) fetchAudio(text, voice, prediction.signal, true).catch(() => {});
+  // 仅对下一句做推理。更远的内容只取现成音频，不让点播排在推理队列后。
+  for (const line of upcoming.filter(Boolean)) {
+    fetchAudio(line, voice, prediction.signal, "recorded").catch(() => {});
+  }
 }
 
 export function stopSpeech() {
@@ -116,6 +120,7 @@ export async function speak(text, rateMul = 1, { rate: override, onPhase } = {})
 
 async function discoverService() {
   if (!localServer) {
+    prepareWebVoice();
     useWebSpeech(webAudio);
     return { id: "kokoro", label: "Kokoro · 网页版神经语音", voices };
   }
@@ -157,9 +162,9 @@ export async function initSpeech() {
     source.value = "";
   }
   note.textContent = !localServer
-    ? "首次朗读会自动下载并缓存模型，约 105 MB。文本留在本设备。"
+    ? "首次自动下载约 130 MB 的语音模型和课程示范，建议连接 Wi-Fi。现在就能试听六种声音、听 Bella 考场示范。"
     : local
-      ? "由本机 Kokoro 模型合成。首次合成可能需要几秒。"
+      ? "默认 Bella 可直接播放考场词句。其他内容由本机 Kokoro 模型合成。"
       : "启用后，所配置的外部服务会收到全部朗读文本，包括自动朗读的例句和自定义生词，可能产生费用。";
   const voiceKey = "maple-en-speech-voice:" + service.id;
   for (const { id, label } of service.voices) modelVoice.add(new Option(label, id));
@@ -168,6 +173,7 @@ export async function initSpeech() {
   modelVoice.onchange = () => {
     stopSpeech();
     lsSet(voiceKey, modelVoice.value);
+    prefetchSpeech(null, sample);
   };
   $("#modelVoiceRow").hidden = !source.value;
   source.onchange = () => {

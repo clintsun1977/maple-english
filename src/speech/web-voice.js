@@ -1,12 +1,12 @@
 import { progress as profile } from "../core/store.js";
 import { readCached, saveSound } from "./voice-cache.js";
+import { prepareClips, installRecordings, readRecording } from "./recordings.js";
 
 // 一次只合成一句。明确点播优先，预热最多保留下一句，翻卡不会积压一串推理。
 const asset = (name) => new URL("./web-voice/" + name, document.baseURI);
 let worker, ready, running, timer;
 const waiting = [];
-let manifest;
-let progress = "首次准备 Kokoro…";
+let progress = "正在准备示范音频…";
 
 export function webProgress() {
   return progress;
@@ -16,9 +16,29 @@ function status(message) {
   progress = message;
   const busy = document.querySelector("#speechBusy");
   if (!busy.hidden) busy.textContent = message;
-  document.querySelector("#speechNote").textContent = ready
-    ? "Kokoro 已就绪 · 语音在这台设备上合成。"
-    : message;
+  setupNote(message);
+}
+
+function setupNote(message) {
+  document.querySelector("#speechNote").textContent = message;
+  const home = document.querySelector("#voiceSetup");
+  home.hidden = false;
+  home.textContent = message;
+}
+
+async function finishSetup(activeWorker, cached) {
+  if (!cached) {
+    setupNote("Kokoro 已就绪 · 浏览器未能保存模型，下次打开可能需要重新下载。");
+    return;
+  }
+  setupNote("Kokoro 已就绪 · 正在准备课程示范，可边听边练。");
+  const saved = await installRecordings().catch(() => false);
+  if (worker !== activeWorker || !ready) return;
+  setupNote(
+    saved
+      ? "Kokoro 已就绪 · 模型和课程示范已保存在这台设备。"
+      : "Kokoro 已就绪 · 模型已保存在这台设备。课程示范将按需加载。",
+  );
 }
 
 function fail(error) {
@@ -26,7 +46,7 @@ function fail(error) {
   worker?.terminate();
   worker = undefined;
   ready = false;
-  status("Kokoro 暂未就绪，请检查网络后再点发音。");
+  status("模型暂未就绪。可先听已准备好的示范，联网后点其他词句重试。");
   running?.reject(error);
   running = undefined;
   for (const job of waiting.splice(0)) job.reject(error);
@@ -49,7 +69,7 @@ function processNext() {
 
 function startWorker() {
   if (worker) return;
-  status("正在准备 Kokoro…");
+  status("正在检查本机语音模型… 可以先听 Bella 考场示范。");
   try {
     worker = new Worker(asset("worker.js"), { type: "module" });
     timer = setTimeout(() => fail(new Error("语音模型下载超时")), 300000);
@@ -57,13 +77,20 @@ function startWorker() {
     worker.onmessage = ({ data }) => {
       if (data.type === "failed") return fail(new Error(data.message));
       if (data.type === "progress") {
-        status(data.percent === 100 ? "正在启动 Kokoro…" : "正在载入 Kokoro " + data.percent + "%");
+        status(
+          data.percent === 100
+            ? "正在启动 Kokoro…"
+            : "首次配置约 130 MB · 模型已下载 " + data.percent + "%，可先听考场示范。",
+        );
         return;
       }
       clearTimeout(timer);
       if (data.type === "ready") {
         ready = true;
-        status("正在合成语音…");
+        progress = "正在合成语音…";
+        const busy = document.querySelector("#speechBusy");
+        if (!busy.hidden) busy.textContent = progress;
+        finishSetup(worker, data.cached);
       } else {
         if (data.type === "audio") running.resolve(data.blob);
         else running.reject(new Error(data.message));
@@ -98,33 +125,24 @@ function synthesize(text, voice, signal, prefetch) {
   return job.result;
 }
 
-async function staticClip(text, signal) {
-  manifest ??= fetch(asset("clips.json"))
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
-  const clips = await manifest;
-  if (!clips || !Object.hasOwn(clips, text)) return;
-  const url = asset("clips/" + clips[text]);
-  const res = await fetch(url, { signal, mode: "same-origin" });
-  if (res.ok) return res.blob();
+export function prepareWebVoice() {
+  prepareClips();
+  // 让首屏和第一段示范优先，模型无需等到第一次点播才开始准备。
+  setTimeout(startWorker, 350);
 }
 
 export async function webAudio(text, voice, signal, prefetch) {
   // 自定义词和例句只放在标签页内存，教材音频在复习时可直接取用。
   const custom = profile.custom.some((w) => w.w === text || w.ex === text);
   const key = JSON.stringify(["kokoro-v1-q8", voice, text]);
+  const clip = await readRecording(voice, text, signal, prefetch);
+  signal.throwIfAborted();
+  if (clip?.size) return clip;
   const saved = !custom && (await readCached("sounds", key));
   signal.throwIfAborted();
-  let clip;
-  if (saved) clip = new Blob([saved.bytes], { type: saved.type });
-  else if (voice === "af_bella") clip = await staticClip(text, signal).catch(() => null);
-  signal.throwIfAborted();
-  if (clip?.size) {
-    // 先把首句交给播放器，再在后台启动完整模型。
-    if (!prefetch && !worker) setTimeout(startWorker, 500);
-  } else {
-    clip = await synthesize(text, voice, signal, prefetch);
-  }
-  if (!saved && !custom && !signal.aborted) saveSound(key, clip).catch(() => {});
-  return clip;
+  if (saved?.bytes?.byteLength) return new Blob([saved.bytes], { type: saved.type });
+  if (prefetch === "recorded") return;
+  const audio = await synthesize(text, voice, signal, prefetch);
+  if (!custom && !signal.aborted) saveSound(key, audio).catch(() => {});
+  return audio;
 }

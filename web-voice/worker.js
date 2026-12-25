@@ -41,24 +41,25 @@ async function downloadWeights(url) {
 
 async function weights() {
   const cached = await readCached("models", "kokoro");
-  if (cached?.hash === hash && cached.bytes.length === size) return cached.bytes;
+  if (cached?.hash === hash && cached.bytes?.length === size) return { bytes: cached.bytes, saved: true };
   const bytes = await downloadWeights(new URL(MAPLE_MODEL + "/" + file, base));
-  await saveModel("kokoro", { hash, bytes });
-  return bytes;
+  const saved = await saveModel("kokoro", { hash, bytes });
+  return { bytes, saved };
 }
 
 async function runtime() {
   const cached = await readCached("models", "runtime");
-  if (cached?.name === MAPLE_WASM) return cached.bytes;
+  if (cached?.name === MAPLE_WASM && cached.bytes?.length) return { bytes: cached.bytes, saved: true };
   const res = await fetch(wasm.wasmPaths.wasm);
   if (!res.ok) throw new Error("语音运行库下载失败");
   const bytes = new Uint8Array(await res.arrayBuffer());
-  await saveModel("runtime", { name: MAPLE_WASM, bytes });
-  return bytes;
+  const saved = await saveModel("runtime", { name: MAPLE_WASM, bytes });
+  return { bytes, saved };
 }
 
 async function load() {
-  const [modelBytes, runtimeBytes] = await Promise.all([weights(), runtime()]);
+  const [{ bytes: modelBytes, saved: modelSaved }, { bytes: runtimeBytes, saved: runtimeSaved }] =
+    await Promise.all([weights(), runtime()]);
   wasm.wasmBinary = runtimeBytes;
   env.useCustomCache = true;
   env.customCache = {
@@ -68,7 +69,7 @@ async function load() {
   const model = await KokoroTTS.from_pretrained(MAPLE_MODEL, { dtype: "q8", device: "wasm" });
   env.customCache = null;
   wasm.wasmBinary = undefined;
-  self.postMessage({ type: "ready" });
+  self.postMessage({ type: "ready", cached: Boolean(modelSaved && runtimeSaved) });
   return model;
 }
 

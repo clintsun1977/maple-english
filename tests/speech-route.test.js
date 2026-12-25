@@ -133,6 +133,37 @@ test("只返回允许的音频类型和内容，不转发上游响应头", async
   }
 });
 
+test("只有选择本机 Kokoro 的播放器复用同音色示范，评分和新句子仍合成", async () => {
+  let calls = 0;
+  const local = {
+    id: "kokoro",
+    voices: [{ id: "af_bella" }, { id: "bm_george" }],
+    request: () => {
+      calls++;
+      return response("audio/wav");
+    },
+  };
+  const route = speechRoute(local);
+  const body = { text: "walk me through", voice: "af_bella" };
+  const player = { accept: "audio/mp4, audio/wav" };
+  const bella = await call(route, { body, headers: player });
+  const george = await call(route, { body: { ...body, voice: "bm_george" }, headers: player });
+  assert.equal(bella.headers.get("content-type"), "audio/mp4");
+  assert.equal(bella.data.toString("ascii", 4, 8), "ftyp");
+  assert.equal(george.headers.get("content-type"), "audio/mp4");
+  assert.ok(!george.data.equals(bella.data));
+  assert.equal(calls, 0);
+  for (const request of [
+    { body },
+    { body, headers: { accept: "audio/wav" } },
+    { body: { ...body, text: "My own new example." }, headers: player },
+  ])
+    assert.deepEqual((await call(route, request)).data, audio);
+  const external = speechRoute({ ...local, id: "compatible" });
+  assert.deepEqual((await call(external, { body, headers: player })).data, audio);
+  assert.equal(calls, 4);
+});
+
 test("屏蔽上游错误，拒绝空音频、伪装为成功的 JSON 及超限数据", async () => {
   for (const request of [
     () => {

@@ -83,6 +83,7 @@ function renderSpeak(requestedId) {
       )
       .join("")}`;
   const lines = sc.lines;
+  if (!localServer && !playlist) prefetchSpeech(null, lines[0].en, lines[1]?.en);
   $$("#dialog [data-play]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.play].en)));
   $$("#dialog [data-slow]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.slow].en, 0.7)));
   $$("#dialog [data-rec]").forEach((b) => {
@@ -123,9 +124,9 @@ function renderSpeak(requestedId) {
         (el) => (el.style.outline = Number(el.dataset.i) === i ? "2px solid var(--accent)" : ""),
       );
       const playing = speak(lines[i].en);
-      if (!localServer && lines[i + 1]) prefetchSpeech(lines[i + 1].en);
+      if (!localServer && lines[i + 1]) prefetchSpeech(lines[i + 1].en, lines[i + 2]?.en);
       if (!(await playing)) break;
-      await new Promise((r) => setTimeout(r, 500));
+      if (i + 1 < lines.length) await new Promise((r) => setTimeout(r, 280));
     }
     if (playlist === current) {
       playlist = null;

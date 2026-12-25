@@ -5,6 +5,7 @@ import transportWork from "./transport-work.js";
 import schoolSocial from "./school-social.js";
 import helpLeisure from "./help-leisure.js";
 import exams from "./exams.js";
+import examsMore from "./exams-more.js";
 
 export const SCENE_CATS = [
   ["shop", "购物餐饮"], ["health", "医疗健康"], ["home", "住房生活"], ["gov", "银行与政府"],
@@ -14,5 +15,5 @@ export const SCENE_CATS = [
 ];
 
 export const SCENARIOS = [
-  initial, shoppingHealth, housingGovernment, transportWork, schoolSocial, helpLeisure, exams,
+  initial, shoppingHealth, housingGovernment, transportWork, schoolSocial, helpLeisure, exams, examsMore,
 ].flat();

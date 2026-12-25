@@ -74,7 +74,8 @@ def add_tree(out, base, entry):
         name = file.relative_to(base).as_posix()
         if name.startswith(NATIVE) and not name.startswith(NATIVE + "win32/x64/"):
             continue
-        if base == ROOT and file.suffix not in {".js", ".json", ".py", ".css", ".html", ".jpg"}:
+        recording = file.parent == ROOT / "server/recordings" and file.suffix == ".m4a"
+        if base == ROOT and not recording and file.suffix not in {".js", ".json", ".py", ".css", ".html", ".jpg"}:
             raise ValueError(f"请检查新增文件类型 {file}")
         out.write(file, PREFIX + name)
 

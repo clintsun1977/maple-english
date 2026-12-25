@@ -83,7 +83,10 @@ try {
   await page.fill("#loginName", "ipad-test");
   await tap("#loginForm button");
   await page.waitForSelector("#home.active");
-  assert.ok(!requests.some((url) => url.endsWith(".onnx")));
+  const weights = () => requests.filter((url) => url.endsWith(".onnx")).length;
+  const runtimes = () => requests.filter((url) => url.endsWith(".wasm")).length;
+  const packs = () => requests.filter((url) => /\/course-[a-f0-9]+\.bin$/.test(url)).length;
+  const generatedCount = () => page.evaluate(() => window.events.filter(([type]) => type === "audio").length);
   await listen("#tabs [data-tab=vocab]", "单词");
   assert.equal(await page.innerText("#flash .word"), "federal");
   const first = await listen("#fReveal", "例句");
@@ -98,7 +101,14 @@ try {
   await listen("#dialog [data-play='0']", "考官模拟对话");
   await listen("#backToExam", "返回考官口令");
   assert.equal(await page.innerText("#deckCount"), "20");
+  await listen("#examSections [data-section=briefing]", "枪牌新场景");
+  assert.equal(await page.innerText("#flash .word"), "safety briefing");
+  await listen("#examPreview", "考前说明例句");
   await listen("#tabs [data-tab=casi]", "CASI 短语");
+  await listen("#examSections [data-section=equipment]", "CASI 新场景");
+  assert.equal(await page.innerText("#flash .word"), "equipment check");
+  await listen("#examPreview", "装备调整例句");
+  await listen("#tabs [data-tab=casi]", "返回 CASI");
   assert.equal(await page.innerText("#flash .word"), "show me");
   const snow = await listen("#fReveal", "CASI 例句");
   assert.equal(snow.rate, 1);
@@ -121,30 +131,58 @@ try {
   await page.waitForFunction(() => window.events.some(([event]) => event === "ready" || event === "failed"));
   assert.match(await page.innerText("#speechNote"), /已就绪/);
   await page.selectOption("#modelVoice", "bm_george");
-  const generated = await listen("#btnTestVoice", "切换英式男声，实时合成");
+  await listen("#btnTestVoice", "英式男声试听");
+  assert.equal(await generatedCount(), 0, "示范、考场练习和音色试听应全部命中现成录音");
+  const files = requests.filter((url) => url.endsWith(".m4a"));
+  assert.equal(files.length, new Set(files).size, "提前取用和立即点播应共用一次请求");
+  await tap("#btnStopVoice");
+  await tap("#tabs [data-tab=speak]");
+  await tap("#scenes [data-c=firearms]");
+  const generated = await listen("#dialog [data-play='0']", "英式男声，实时合成");
   assert.ok(generated.seconds > 1);
   assert.ok(
     await page.evaluate(() => window.events.some(([event, size]) => event === "audio" && size > 40000)),
   );
-  await listen("#btnTestVoice", "同音色重播");
-  assert.equal(await page.evaluate(() => window.events.filter(([type]) => type === "audio").length), 1);
-  await tap("#btnStopVoice");
+  await listen("#dialog [data-play='0']", "同音色重播");
+  assert.equal(await generatedCount(), 1);
+  await tap("#tabs [data-tab=settings]");
   await page.selectOption("#modelVoice", "af_bella");
-  const weights = () => requests.filter((url) => url.endsWith(".onnx")).length;
   assert.equal(weights(), 1);
+  assert.equal(runtimes(), 1);
+  await page.waitForFunction(() =>
+    document.querySelector("#speechNote").textContent.includes("模型和课程示范已保存在这台设备"),
+  );
+  assert.equal(packs(), 1);
+  const beforeReload = requests.filter((url) => url.endsWith(".m4a")).length;
   await page.setViewportSize(devices["iPad Pro 11 landscape"].viewport);
   await page.reload();
   await page.waitForSelector("#settings.active");
   assert.equal(await page.innerText("#userName"), "ipad-test");
-  await tap("#tabs [data-tab=learned]");
+  await listen("#tabs [data-tab=learned]", "重新打开已学词卡");
   assert.equal(await page.innerText("#learnedCount"), "1");
   assert.equal(await page.innerText("#learnedFlash .word"), "show me");
-  await page.waitForFunction(() => window.events.some(([event]) => event === "ready"));
-  assert.equal(weights(), 1, "刷新后不应再次下载模型");
+  await listen("#tabs [data-tab=casi]", "刷新后进入 CASI");
+  await listen("#examSections [data-section=adaptation]", "首次点播已下载的考场词条");
+  const newExample = await listen("#examPreview", "首次点播已下载的考场例句");
+  assert.equal(newExample.rate, 1);
+  assert.ok(newExample.seconds > 2);
+  assert.equal(
+    requests.filter((url) => url.endsWith(".m4a")).length,
+    beforeReload,
+    "新场景应直接读取上次保存的示范",
+  );
   await tap("#tabs [data-tab=settings]");
   await page.selectOption("#modelVoice", "bm_george");
-  await listen("#btnTestVoice", "刷新后重播");
-  assert.equal(await page.evaluate(() => window.events.filter(([type]) => type === "audio").length), 0);
+  await listen("#btnTestVoice", "刷新后试听");
+  await tap("#tabs [data-tab=speak]");
+  await tap("#scenes [data-c=firearms]");
+  await listen("#dialog [data-play='0']", "刷新后重播已合成的对话");
+  assert.equal(await generatedCount(), 0);
+  await listen("#dialog [data-play='1']", "用已保存模型合成下一句");
+  assert.equal(await generatedCount(), 1);
+  assert.equal(weights(), 1, "重新打开后不应再次下载模型");
+  assert.equal(runtimes(), 1, "重新打开后不应再次下载运行库");
+  assert.equal(packs(), 1, "重新打开后不应再次下载整组示范");
   assert.deepEqual(errors, []);
   console.log("PASS 词卡、例句、变速、听写、对话、后台合成与模型缓存", base);
 } catch (err) {

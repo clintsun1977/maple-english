@@ -6,8 +6,10 @@
 
 在 Safari 打开 [Maple English 网页版](https://clintsun1977.github.io/maple-english/)，输入名字，点「单词」即可听示范。点「显示答案」听例句，点「0.8× 慢听」或「留白跟读」练习。可在 Safari 里点分享，选择「添加到主屏幕」。无需电脑开机或 API 密钥。
 
-- 默认美式女声 Bella。「设置」可选六种美式和英式声音。和电脑版共用 Kokoro-82M v1.0 及同一套英文读法。首次朗读建议连 Wi-Fi，约 105 MB 的模型与运行文件会在后台下载。可先听 612 条已生成的 Bella 示范，涵盖全部考场专栏词句和模拟对话。
-- 新句子在设备上合成，速度取决于设备。浏览器会缓存模型和最近 80 条教材音频。无痕浏览、空间不足或清除网站数据后可能需要重新下载。
+- 默认美式女声 Bella，可在「设置」试听和切换六种美式、英式声音。电脑版和网页版共用 Kokoro-82M v1.0 及同一套英文读法。
+- **第一次打开建议连 Wi-Fi。** 网页会自动在后台准备约 105 MB 的模型和运行文件，再保存约 24 MB 的课程示范。期间可以直接点播。首页和「设置 → 朗读设置」显示进度，看到「模型和课程示范已保存在这台设备」就配置好了。
+- 同一浏览器再次打开会复用本机文件。1,030 条示范包括全部考场专栏的 Bella 词卡、例句和模拟对话。其他新句子或音色由设备现场合成，可能需要几秒，最近 80 条合成的教材音频会保留供复听。
+- 打开网页仍需联网。清除网站数据、浏览器回收存储空间、使用无痕模式或更换设备时，可能需要重新配置。模型与课程示范按版本分别更新。
 - 支持听写和整段对话。录音评分及可选 Claude 讲解仍使用电脑完整版。进度保存在当前浏览器里，可在「设置」导入或导出备份。
 
 ## Windows 怎么开始
@@ -63,11 +65,11 @@
 
 ## 学习内容
 
-共有 6614 张单词卡、2015 条俗语、1004 句分级听写、100 段生活对话和 10 段考场模拟对话。「CBC 计划」提供新闻听力练习路线。
+共有 6774 张单词卡、2015 条俗语、1004 句分级听写、100 段生活对话和 18 段考场模拟对话。「CBC 计划」提供新闻听力练习路线。
 
 ### 考官怎么问，学员怎么答
 
-侧栏的 [枪牌](https://clintsun1977.github.io/maple-english/#firearms) 和 [CASI](https://clintsun1977.github.io/maple-english/#casi) 各有 5 个场景，每个场景 20 张词卡和 1 段对话。专栏集中练习考官指令、追问和考生回答。原有课程术语与缩写仍可在「单词 → 我的词库」里查到。
+侧栏的 [枪牌](https://clintsun1977.github.io/maple-english/#firearms) 和 [CASI](https://clintsun1977.github.io/maple-english/#casi) 各有 9 个场景，每个场景 20 张词卡和 1 段 8 句的对话。专栏集中练习考官指令、追问和考生回答。原有课程术语与缩写仍可在「单词 → 我的词库」里查到。
 
 1. 选一个场景，在「看词」模式中点英语例句，听带下划线的词在整句里怎么读。
 2. 选「听整句」，先听懂要求，再点「显示答案」对照中文。展开「本组词句」可以搜索例句、逐句播放。
@@ -77,8 +79,8 @@
 
 | 专题 | 词卡数 | 练习内容 |
 | --- | ---: | --- |
-| 加拿大枪牌 | 140 | [加拿大枪支安全课程](https://rcmp.ca/en/firearms/firearms-safety-training-transport-and-storage/safety-courses)基础词 40 张，另有考官口令、部件辨认、安全判断、保管与运输、确认与复述 100 张 |
-| 单板滑雪 · CASI | 160 | [CASI 一级教练课程](https://members.casi-acms.com/documents/LEVEL%201%20COURSE%20GUIDE_EN.pdf)基础词 60 张，另有示范指令、转弯细节、初学者试讲、地形与带队、观察纠错 100 张 |
+| 加拿大枪牌 | 220 | [加拿大枪支安全课程](https://rcmp.ca/en/firearms/firearms-safety-training-transport-and-storage/safety-courses)基础词 40 张，另有考官口令、部件辨认、安全判断、保管与运输、确认与复述、[考前说明](https://clintsun1977.github.io/maple-english/#firearms/briefing)、看图比较、风险辨识、解释依据共 180 张 |
+| 单板滑雪 · CASI | 240 | [CASI 一级教练课程](https://members.casi-acms.com/documents/LEVEL%201%20COURSE%20GUIDE_EN.pdf)基础词 60 张，另有示范指令、转弯细节、初学者试讲、地形与带队、观察纠错、[装备调整](https://clintsun1977.github.io/maple-english/#casi/equipment)、缆车动线、平衡示范、因材施教共 180 张 |
 | 网络流行语 | 40 | 评论区、群聊和短视频里的表达与语气 |
 | 网络缩写 | 40 | 英文全称、中文意思和聊天用法 |
 
@@ -115,7 +117,7 @@ npm run dev
 
 ### 构建和验证网页版
 
-运行 `npm run setup:voice` 和 `npm run build:pages`，将静态页面、语音工作线程、运行库和校验后的同版模型输出到 `.packaging/pages/`。推送到 main 后由 `.github/workflows/pages.yml` 发布，不把模型本身提交到 Git。维护预合成示范时在 Mac 上运行 `node scripts/generate-web-clips.js`。
+运行 `npm run setup:voice` 和 `npm run build:pages`，将静态页面、语音工作线程、运行库和校验后的同版模型输出到 `.packaging/pages/`。推送到 main 后由 `.github/workflows/pages.yml` 发布，不把模型本身提交到 Git。维护预合成示范时在 Mac 上运行 `node scripts/generate-web-clips.js`。电脑端直接从 `server/recordings/` 播放，录音评分仍使用原始 WAV。网页构建会另外生成按版本缓存的整套音频和索引。
 
 运行 `node tests/pages-browser.js` 用 Chrome 测试构建结果，设置 `MAPLE_WEBKIT=1` 可用已安装的 Playwright WebKit 测试。测试会实际播放音频，检查新句合成、切换音色、复听以及刷新后模型和例句缓存是否命中。可追加网页正式地址验证线上发布。
 
