@@ -1,0 +1,92 @@
+/* ===== 主要按钮区 dock ===== */
+.dock {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.dock button {
+  min-height: 48px;
+  font-size: 16px;
+}
+.dock .rate-btn {
+  flex: 1 1 0;
+  min-width: 72px;
+}
+.dock .rate-btn small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.dock .r0 {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.dock .r3 {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.dock-spacer {
+  display: none;
+}
+body.layout-right .dock .dock-spacer,
+body.layout-left .dock .dock-spacer {
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
+body.layout-right .dock.pre,
+body.layout-left .dock.pre {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+body.layout-right .dock.pre button,
+body.layout-left .dock.pre button {
+  pointer-events: auto;
+}
+body.layout-right .dock.pre .dock-spacer,
+body.layout-left .dock.pre .dock-spacer {
+  pointer-events: none;
+}
+.dict-card {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+.dict-plays {
+  font-size: 16px;
+}
+#dictResult {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.dict-hint {
+  font-size: 18px;
+}
+.dict-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 0;
+}
+.dict-en {
+  font-size: 28px;
+  line-height: 1.45;
+  color: var(--ex);
+  font-style: italic;
+  cursor: pointer;
+  text-wrap: balance;
+}
+.dict-zh {
+  font-size: 21px;
+  color: var(--muted);
+}
+#listen .toolbar .seg button,
+#dictProgress {
+  font-size: 16px;
+}

@@ -1,0 +1,97 @@
+#speechNote {
+  margin: -6px 0 16px;
+}
+#speechBusy {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px;
+  z-index: 40;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+@media (max-width: 600px) {
+  #speechBusy {
+    top: auto;
+    bottom: 160px;
+  }
+}
+
+.flash .ex {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.example-actions,
+.coach-request {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.example-actions button,
+.coach-request button {
+  padding: 7px 12px;
+  color: var(--ex);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.example-actions [data-repeat] {
+  min-width: 7em;
+}
+
+.example-actions [aria-pressed="true"],
+.example-actions [aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pronunciation-tip {
+  align-self: center;
+  width: min(100%, 560px);
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: var(--bg);
+  text-align: left;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  scroll-margin-block: 80px 24px;
+}
+.pronunciation-tip p {
+  margin: 0;
+}
+.pronunciation-tip p + * {
+  margin-top: 8px;
+}
+.pronunciation-tip b {
+  color: var(--ex);
+  margin-right: 10px;
+}
+.pronunciation-tip mark {
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+@media (max-width: 600px) {
+  .example-actions {
+    gap: 6px;
+  }
+  .example-actions button {
+    padding: 8px;
+  }
+  .pronunciation-tip {
+    scroll-margin-bottom: calc(166px + env(safe-area-inset-bottom, 0px));
+  }
+}

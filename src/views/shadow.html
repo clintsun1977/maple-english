@@ -1,0 +1,32 @@
+<dialog id="shadow" aria-labelledby="shadowTitle">
+  <div class="shadow-header">
+    <h3 id="shadowTitle">录音跟读</h3>
+    <button type="button" id="shadowClose" aria-label="退出跟读">✕</button>
+  </div>
+  <p id="shadowTarget" lang="en"></p>
+  <div class="shadow-listen">
+    <button id="shadowDemo">▶ 原速示范</button>
+    <button id="shadowSlow">0.8× 慢听</button>
+    <button id="shadowMine" disabled>听我的</button>
+  </div>
+  <div id="shadowActivity" role="status"></div>
+  <div id="shadowMeter" hidden>
+    <meter id="shadowLevel" min="0" max="1" value="0" aria-label="麦克风音量"></meter>
+    <span id="shadowTime">0 / 20 秒</span>
+  </div>
+  <div id="shadowResult" aria-live="polite" hidden></div>
+  <div class="shadow-foot">
+    <button id="shadowRecord" class="primary">开始录音</button>
+    <button id="shadowFinish" hidden>完成</button>
+  </div>
+  <details class="shadow-info">
+    <summary>怎样算通过？</summary>
+    <p>
+      音素匹配至少 85%，没有明显的关键音混淆，词句匹配至少 90%。朗读用时为示范的 75% 到
+      135%，句中长停顿不多于示范。句尾音调仅作参考。
+    </p>
+    <p>
+      音素匹配比较两段录音中的发音序列。模型可能听错口音、连读和专名，分数只适合练习。录音仅在本机处理，关闭后清除。
+    </p>
+  </details>
+</dialog>

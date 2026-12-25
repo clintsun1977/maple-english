@@ -1,0 +1,24 @@
+<section id="vocab" class="page">
+  <div class="toolbar">
+    <div class="seg" id="deckSwitch">
+      <button data-deck="words" class="active">📖 单词</button>
+      <button data-deck="idioms">💬 俗语</button>
+    </div>
+    <div class="seg" id="vocabMode">
+      <button data-mode="read" class="active">看词</button>
+      <button data-mode="listen">听词</button>
+    </div>
+    <span class="muted" id="vocabQueueInfo"></span>
+    <button class="ghost add-word-btn" id="btnAddWord">＋ 添加生词</button>
+  </div>
+  <div class="filters" id="studyTopics" role="group" aria-label="单词练习范围"></div>
+  <div class="flash card" id="flash"></div>
+  <div class="dock" id="vocabDock"></div>
+  <details class="card">
+    <summary><span id="deckTitle">📚 我的词库</span>（<span id="deckCount">0</span>）</summary>
+    <div class="filters" id="deckFilters"></div>
+    <input id="deckSearch" placeholder="搜索英文、中文或缩写全称……" />
+    <p class="muted small" id="deckShown"></p>
+    <div id="deckList" class="decklist"></div>
+  </details>
+</section>

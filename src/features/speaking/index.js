@@ -1,0 +1,152 @@
+import { $, $$, esc } from "../../core/dom.js";
+import { progress, save } from "../../core/store.js";
+import { DAY, dateKey } from "../../core/dates.js";
+import { speak, stopSpeech } from "../../speech/index.js";
+import { SCENARIOS, SCENE_CATS } from "../../content/index.js";
+import { bindPractice } from "../shadow/practice.js";
+// ---------- 口语情景 ----------
+// 今日推荐：一个没练过的新情景 + 一个 3 天以上没练的旧情景
+function todayScenes() {
+  const fresh = SCENARIOS.find((s) => !progress.sceneDone[s.id]);
+  const limit = dateKey(new Date(Date.now() - 3 * DAY));
+  const old = SCENARIOS.filter((s) => progress.sceneDone[s.id] && progress.sceneDone[s.id] <= limit).sort(
+    (a, b) => progress.sceneDone[a.id].localeCompare(progress.sceneDone[b.id]),
+  )[0];
+  return { fresh, old };
+}
+let sceneId = null,
+  sceneCat = "all",
+  hideEn = false,
+  playlist = null;
+function renderSpeak() {
+  const { fresh, old } = todayScenes();
+  if (!sceneId || !SCENARIOS.some((s) => s.id === sceneId)) sceneId = (fresh || old || SCENARIOS[0]).id;
+  const doneN = SCENARIOS.filter((s) => progress.sceneDone[s.id]).length;
+  const pick = (s, label) =>
+    s
+      ? `<button class="scene ${s.id === sceneId ? "active" : ""}" data-s="${s.id}"><small>${label}</small><span class="ic">${s.icon}</span> ${esc(s.title)}</button>`
+      : "";
+  const cats = [["all", "全部"], ...SCENE_CATS]
+    .map(([k, n]) => `<button data-c="${k}" class="${k === sceneCat ? "active" : ""}">${n}</button>`)
+    .join("");
+  const list = SCENARIOS.filter((s) => sceneCat === "all" || s.cat === sceneCat);
+  $("#scenes").innerHTML = `
+    <div class="today-scenes">${pick(fresh, "🆕 今日新情景")}${pick(old, "🔁 今日复习")}
+      <div class="muted small">已练 ${doneN} / ${SCENARIOS.length} 个情景</div></div>
+    <div class="filters">${cats}</div>
+    <div class="scene-grid">${list
+      .map(
+        (s) => `<button class="scene ${s.id === sceneId ? "active" : ""}" data-s="${s.id}">
+      <span class="ic">${s.icon}</span> ${esc(s.title)}${progress.sceneDone[s.id] ? " ✅" : ""}<small>${s.lines.filter((l) => l.who === "you").length} 句要说</small></button>`,
+      )
+      .join("")}</div>`;
+  const sc = SCENARIOS.find((s) => s.id === sceneId);
+  $("#dialog").innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h3 style="margin:0">${sc.icon} ${esc(sc.title)}</h3>
+      <div class="row">
+        <label class="small"><input type="checkbox" id="hideEn" ${hideEn ? "checked" : ""} style="width:auto"> 隐藏英文（挑战模式）</label>
+        <button id="playAll">${playlist ? "■ 停止" : "▶ 整段播放"}</button>
+      </div>
+    </div>
+    <p class="muted small">🧑 是对方，🙋 是你。先听示范，再点「录音跟读」。挑战模式下只看中文，试着自己说出英文。</p>
+    ${sc.lines
+      .map(
+        (l, i) => `
+      <div class="line ${l.who}" data-i="${i}">
+        <div class="who">${l.who === "you" ? "🙋" : "🧑"}</div>
+        <div class="body">
+          <div class="en ${hideEn ? "hidden" : ""}" title="${hideEn ? "点击显示" : ""}">${esc(l.en)}</div>
+          <div class="zhline">${esc(l.zh)}</div>
+        </div>
+        <div class="acts">
+          ${l.who === "you" ? `<button class="rec" data-rec="${i}" hidden>🎙 录音跟读</button>` : ""}
+          <button data-play="${i}">🔊 ${l.who === "you" ? "示范" : "听"}</button>
+          <button data-slow="${i}">🐢 慢速</button>
+        </div>
+      </div>`,
+      )
+      .join("")}`;
+  const lines = sc.lines;
+  $$("#dialog [data-play]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.play].en)));
+  $$("#dialog [data-slow]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.slow].en, 0.7)));
+  $$("#dialog [data-rec]").forEach((b) => {
+    // 从整段示范切到跟读时保留当前行，避免异步播放完成后重绘录音区。
+    b.addEventListener("click", () => {
+      if (!playlist) return;
+      playlist = null;
+      stopSpeech();
+      $("#playAll").textContent = "▶ 整段播放";
+      $$("#dialog .line").forEach((row) => (row.style.outline = ""));
+    });
+    const i = +b.dataset.rec,
+      box = $(".body", b.closest(".line"));
+    const onPass = () => {
+      $(".en", box).classList.remove("hidden");
+      progress.sceneDone[sc.id] = dateKey();
+      save();
+    };
+    bindPractice(b, { key: "scene:" + sc.id + ":" + i, text: lines[i].en, onPass });
+  });
+  $$("#dialog .en.hidden").forEach((el) => (el.onclick = () => el.classList.remove("hidden")));
+  $("#hideEn").onchange = (e) => {
+    hideEn = e.target.checked;
+    renderSpeak();
+  };
+
+  $("#playAll").onclick = async () => {
+    if (playlist) {
+      stopScene();
+      renderSpeak();
+      return;
+    }
+    const current = Symbol();
+    playlist = current;
+    renderSpeak();
+    for (let i = 0; i < lines.length && playlist === current; i++) {
+      $$("#dialog .line").forEach(
+        (el) => (el.style.outline = Number(el.dataset.i) === i ? "2px solid var(--accent)" : ""),
+      );
+      if (!(await speak(lines[i].en))) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    if (playlist === current) {
+      playlist = null;
+      renderSpeak();
+    }
+  };
+}
+function playLine(text, rate) {
+  if (playlist) {
+    stopScene();
+    renderSpeak();
+  }
+  return speak(text, rate);
+}
+export function stopScene() {
+  playlist = null;
+  stopSpeech();
+}
+export function resetScene() {
+  sceneId = null;
+  sceneCat = "all";
+  hideEn = false;
+}
+export function initSpeaking() {
+  $("#scenes").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-c]");
+    if (c) {
+      sceneCat = c.dataset.c;
+      renderSpeak();
+      return;
+    }
+    const b = e.target.closest("[data-s]");
+    if (!b) return;
+    stopScene();
+    sceneId = b.dataset.s;
+    renderSpeak();
+    $("#dialog").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+export { renderSpeak };

@@ -1,0 +1,179 @@
+/* ===== 右手 / 左手布局：导航竖排在屏幕一侧靠下，主要按钮固定在同一侧的下半部 ===== */
+:root {
+  --rail: 88px;
+  --dockw: 176px;
+}
+body.layout-right,
+body.layout-left {
+  --side: env(safe-area-inset-right, 0px);
+}
+body.layout-left {
+  --side: env(safe-area-inset-left, 0px);
+}
+body.layout-right {
+  padding-right: calc(var(--rail) + var(--side));
+}
+body.layout-left {
+  padding-left: calc(var(--rail) + var(--side));
+}
+body.layout-right nav,
+body.layout-left nav {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: 20;
+  width: calc(var(--rail) + var(--side));
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--card);
+}
+body.layout-right nav {
+  right: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 8px;
+  padding-right: calc(8px + var(--side));
+}
+body.layout-left nav {
+  left: 0;
+  border-right: 1px solid var(--line);
+  padding-right: 8px;
+  padding-left: calc(8px + var(--side));
+}
+body.layout-right nav button,
+body.layout-left nav button {
+  min-height: 56px;
+  padding: 6px 4px;
+  font-size: 15px;
+}
+body.layout-right .userbox,
+body.layout-left .userbox {
+  margin-left: auto;
+}
+
+body.layout-right .dock,
+body.layout-left .dock {
+  position: fixed;
+  z-index: 15;
+  margin: 0;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px) + var(--kb, 0px));
+  width: var(--dockw);
+  flex-direction: column;
+  flex-wrap: nowrap;
+  padding: 10px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+}
+body.layout-right .dock {
+  right: calc(var(--rail) + var(--side) + 12px);
+}
+body.layout-left .dock {
+  left: calc(var(--rail) + var(--side) + 12px);
+}
+body.layout-right .dock button,
+body.layout-left .dock button {
+  width: 100%;
+  min-height: 54px;
+  font-size: 17px;
+}
+body.layout-right .dock .rate-btn,
+body.layout-left .dock .rate-btn {
+  flex: none;
+}
+/* 有 dock 的页面给内容让出位置 */
+body.layout-right[data-tab="vocab"] main,
+body.layout-right[data-tab="listen"] main,
+body.layout-right[data-tab="learned"] main {
+  padding-right: calc(var(--dockw) + 28px);
+}
+body.layout-left[data-tab="vocab"] main,
+body.layout-left[data-tab="listen"] main,
+body.layout-left[data-tab="learned"] main {
+  padding-left: calc(var(--dockw) + 28px);
+}
+body.layout-right[data-tab="vocab"] main,
+body.layout-right[data-tab="listen"] main,
+body.layout-left[data-tab="vocab"] main,
+body.layout-left[data-tab="listen"] main,
+body.layout-right[data-tab="learned"] main,
+body.layout-left[data-tab="learned"] main {
+  max-width: 1040px;
+}
+/* 内容整体靠向拇指一侧 */
+body.layout-right main {
+  margin-right: 0;
+}
+body.layout-left main {
+  margin-left: 0;
+}
+/* 结果区的按钮也靠向拇指一侧 */
+body.layout-right .dialog-head {
+  justify-content: flex-end;
+}
+body.layout-left .line .acts {
+  order: -1;
+}
+body.layout-right .flash {
+  min-height: 260px;
+}
+
+/* 手机竖屏：导航变成底部横条，dock 放在它上面一排 */
+@media (max-width: 600px) {
+  body.layout-right,
+  body.layout-left {
+    padding-right: 0;
+    padding-left: 0;
+    padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+  body.layout-right nav,
+  body.layout-left nav {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    flex-direction: row;
+    justify-content: space-around;
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px))
+      max(8px, env(safe-area-inset-right, 0px));
+  }
+  body.layout-right nav button,
+  body.layout-left nav button {
+    min-height: 48px;
+    font-size: 13px;
+    padding: 4px 2px;
+  }
+  body.layout-right .dock,
+  body.layout-left .dock {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px) + var(--kb, 0px));
+  }
+  body.layout-right .dock button,
+  body.layout-left .dock button {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 14px;
+    padding: 8px 4px;
+    white-space: nowrap;
+  }
+  body.layout-right .dock .dock-spacer,
+  body.layout-left .dock .dock-spacer {
+    display: none;
+  }
+  body.layout-right[data-tab] main,
+  body.layout-left[data-tab] main {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}

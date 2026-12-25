@@ -1,0 +1,91 @@
+import { $, $$, esc, askConfirm, toast } from "../../core/dom.js";
+import { progress, save } from "../../core/store.js";
+import { lastEx } from "../../core/examples.js";
+import { speak } from "../../speech/index.js";
+import { tagsFor, deck, wordDeck, deckFilter, filterDeck } from "./deck.js";
+import { keyOf, matchesWord } from "./catalog.js";
+import { listWord } from "./card.js";
+function renderDeck() {
+  const tags = [["all", "全部"], ...Object.entries(tagsFor())];
+  $("#deckFilters").innerHTML = tags
+    .map(([k, n]) => `<button data-f="${k}" class="${k === deckFilter ? "active" : ""}">${n}</button>`)
+    .join("");
+  const q = $("#deckSearch").value.trim().toLowerCase();
+  const all = deck().filter((w) => (deckFilter === "all" || w.tag === deckFilter) && matchesWord(w, q));
+  const list = all.slice(0, 200);
+  $("#deckCount").textContent = deck().length;
+  $("#deckShown").textContent =
+    all.length > list.length
+      ? `共 ${all.length} 个，显示前 ${list.length} 个，可用搜索查找`
+      : `共 ${all.length} 个`;
+  const now = Date.now();
+  $("#deckList").innerHTML =
+    list
+      .map((w) => {
+        const c = progress.cards[keyOf(w)];
+        const st = !c
+          ? `<span class="muted">未学</span>`
+          : c.iv >= 21
+            ? `<span style="color:var(--ok)">已掌握</span>`
+            : c.due <= now
+              ? `<span style="color:var(--accent)">待复习</span>`
+              : `<span class="muted">${new Date(c.due).toLocaleDateString()} 复习</span>`;
+        const del =
+          w.tag === "mine" ? `<button class="del" data-del="${esc(w.w)}" title="删除">✕</button>` : "";
+        return `<div class="deckitem">${listWord(w)}<span class="st">${st}</span>${del}</div>`;
+      })
+      .join("") || `<p class="muted">还没有内容</p>`;
+}
+function addWord(w, zh, ex) {
+  w = w.trim();
+  if (!w) return false;
+  if (wordDeck().some((x) => x.w.toLowerCase() === w.toLowerCase() || keyOf(x) === w.toLowerCase())) {
+    toast(`"${w}" 已在词库中`);
+    return false;
+  }
+  progress.custom.push({ w, zh: zh.trim(), ex: ex.trim(), tag: "mine" });
+  save();
+  return true;
+}
+
+function openAddWord() {
+  $("#addW").value = $("#addZh").value = $("#addEx").value = "";
+  $("#pasteExBox").hidden = !lastEx;
+  $("#pasteExText").textContent = lastEx.length > 70 ? lastEx.slice(0, 70) + "…" : lastEx;
+  $("#addDlg").showModal();
+}
+export function initLibrary(onChange) {
+  $("#deckFilters").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) {
+      filterDeck(b.dataset.f);
+      renderDeck();
+    }
+  });
+  $("#deckSearch").addEventListener("input", () => renderDeck());
+  $("#deckList").addEventListener("click", async (e) => {
+    const s = e.target.closest("[data-say]");
+    if (s) speak(s.dataset.say, 0.9);
+    const d = e.target.closest("[data-del]");
+    if (d && (await askConfirm(`删除生词 "${d.dataset.del}"？`))) {
+      progress.custom = progress.custom.filter((w) => w.w !== d.dataset.del);
+      delete progress.cards[d.dataset.del.toLowerCase()];
+      delete progress.shadow["card:" + d.dataset.del.toLowerCase()];
+      save();
+      onChange();
+    }
+  });
+  $$(".add-word-btn").forEach((b) => (b.onclick = openAddWord));
+  $("#pasteEx").onclick = () => {
+    $("#addEx").value = lastEx;
+  };
+  $("#addDlg").addEventListener("close", () => {
+    if ($("#addDlg").returnValue !== "ok") return;
+    if (addWord($("#addW").value, $("#addZh").value, $("#addEx").value)) {
+      toast("已添加到单词，会作为新词出现");
+      onChange();
+    }
+  });
+}
+
+export { renderDeck };

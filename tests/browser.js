@@ -1,0 +1,243 @@
+// npm run test:browser 仅用本地模型和模拟的本机语音接口，不会调用外部语音服务。
+import assert from "node:assert/strict";
+import { testShadow } from "./shadow-browser.js";
+import { chromium } from "playwright-core";
+import { preview } from "vite";
+import { installed } from "../server/model-files.js";
+
+import { createServer } from "node:http";
+import { once } from "node:events";
+
+// Claude 只连本机的 Messages 替身，即使开发机已经配置了密钥。
+const coachCalls = [];
+const upstream = createServer(async (req, res) => {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  coachCalls.push(JSON.parse(Buffer.concat(chunks)));
+  const attempt = coachCalls.at(-1).messages[0].content.startsWith("{");
+  const hints = attempt
+    ? {
+        tip: "先听清原句里的 federal，注意第一个音节。",
+        drill: "单独练习 federal government 两遍，再连上后半句。",
+      }
+    : {
+        stress: ["CASI", "course", "winter"],
+        linking: "轻读 the，接到 CASI。",
+        intonation: "说到 winter 时收低。",
+      };
+  res.end(
+    JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(hints) }] }),
+  );
+});
+upstream.listen(0, "127.0.0.1");
+await once(upstream, "listening");
+process.env.ANTHROPIC_API_KEY = "test-local-only";
+process.env.ANTHROPIC_MODEL = "claude-sonnet-5-6";
+process.env.ANTHROPIC_MESSAGES_URL = `http://127.0.0.1:${upstream.address().port}/v1/messages`;
+process.env.TTS_PROVIDER = "kokoro";
+let browser, server;
+try {
+  server = await preview({ preview: { port: 4173, open: false } });
+  browser = await chromium.launch({ channel: "chrome", chromiumSandbox: true });
+  await testShadow(browser, server.resolvedUrls.local[0], coachCalls);
+  coachCalls.length = 0;
+  const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
+  const errors = [];
+  const requests = [];
+  page.on("pageerror", (e) => {
+    errors.push(e.message);
+    console.error(e.message);
+  });
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().endsWith("/api/speech")) requests.push(req.postDataJSON());
+  });
+  await page.addInitScript(() => {
+    window.playback = [];
+    localStorage.setItem("maple-en-speech-source", "browser");
+    window.spoken = [];
+    const urls = new Map();
+    const makeURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      const url = makeURL(blob);
+      if (blob.type === "audio/x-maple-test") urls.set(url, blob);
+      return url;
+    };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const stub = urls.get(this.src);
+      if (stub)
+        return stub.text().then((text) => {
+          window.spoken.push({ text, rate: this.playbackRate });
+          this.onended?.();
+        });
+      this.addEventListener("playing", () => window.playback.push(this.playbackRate), { once: true });
+      return play.call(this);
+    };
+    window.speechSynthesis.speak = () => {
+      window.attemptedBrowserVoice = true;
+    };
+  });
+  page.setDefaultTimeout(12000);
+  const click = (sel) => page.locator(sel).first().click();
+  const text = (sel) => page.locator(sel).first().innerText();
+  const tab = (name) => click("#tabs [data-tab=" + name + "]");
+  const login = async (name) => {
+    await page.fill("#loginName", name);
+    await click("#loginForm button");
+    await page.waitForSelector("#login", { state: "hidden" });
+  };
+  const fakeLocalAudio = (route) =>
+    route.request().method() === "GET"
+      ? installed()
+        ? route.continue()
+        : route.fulfill({
+            json: { id: "kokoro", label: "Kokoro", voices: [{ id: "af_bella", label: "Bella" }] },
+          })
+      : route.fulfill({ contentType: "audio/x-maple-test", body: route.request().postDataJSON().text });
+  if (!installed()) await page.route("**/api/speech", fakeLocalAudio);
+  await page.goto(server.resolvedUrls.local[0] + "#settings");
+  await login("test-user");
+  await page.waitForSelector("#speechSource");
+  await page.waitForSelector("#coachStatus:not(:empty)");
+  assert.match(await text("#coachStatus"), /claude-sonnet-5-6/);
+  assert.equal(await page.inputValue("#exampleRate"), "natural");
+  if (installed()) {
+    assert.equal(await page.inputValue("#speechSource"), "kokoro");
+    assert.equal(await page.locator("#modelVoice option").count(), 6);
+    await click("#btnTestVoice");
+    await page.waitForFunction(() => document.querySelector("#speechResult").textContent === "试听完成");
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].voice, "af_bella");
+    assert.equal(await page.evaluate(() => window.playback[0]), 0.95);
+    await click("#btnTestVoice");
+    await page.waitForFunction(() => window.playback.length >= 2);
+    await click("#btnStopVoice");
+    assert.equal(requests.length, 1, "replay must use the cache");
+    await page.selectOption("#modelVoice", "am_michael");
+    await tab("listen");
+    await click("#dictSlow");
+    await page.waitForFunction(() => window.playback.length >= 3);
+    assert.ok(Math.abs((await page.evaluate(() => window.playback.at(-1))) - 0.665) < 0.001);
+    assert.equal(requests.at(-1).voice, "am_michael");
+    await click("#dictNext");
+    await tab("settings");
+    await page.route("**/api/speech", (r) => r.fulfill({ status: 502, body: "{}" }));
+    await click("#btnTestVoice");
+    await page.waitForFunction(() =>
+      document.querySelector("#speechResult").textContent.includes("朗读失败"),
+    );
+    assert.ok(!(await page.evaluate(() => window.attemptedBrowserVoice)));
+    await page.unroute("**/api/speech");
+    await page.selectOption("#modelVoice", "am_fenrir");
+    await tab("vocab");
+    await click("#fReveal");
+    await page.waitForFunction(() => window.playback.at(-1) === 1);
+    assert.equal(requests.at(-1).voice, "am_fenrir");
+    assert.ok(requests.at(-1).text.includes("federal government"));
+    const count = requests.length;
+    await click("#flash [data-slow]");
+    await page.waitForFunction(() => window.playback.at(-1) === 0.8);
+    assert.equal(requests.length, count, "slow listening must use the original audio");
+    await tab("settings");
+    console.log(
+      "PASS Kokoro playback, replay cache, voice selection, slow audio, cancellation, no browser fallback",
+    );
+  } else console.log("Kokoro not installed. Skipping live model checks.");
+  assert.equal(await page.locator("#speechSource option[value=browser]").count(), 0);
+  if (installed()) await page.route("**/api/speech", fakeLocalAudio);
+  await tab("vocab");
+  assert.equal(await text("#deckCount"), "6414");
+  for (const [tag, word, n] of [
+    ["firearms", "PAL", 40],
+    ["casi", "CASI", 60],
+    ["slang", "meme", 40],
+    ["chat", "LOL", 40],
+  ]) {
+    await click("[data-topic=" + tag + "]");
+    assert.equal(await text("#flash .word"), word);
+    assert.equal(await page.locator("#deckList .deckitem").count(), n);
+    await click("#fReveal");
+    assert.ok(await text("#flash .ex-zh"));
+    if (tag === "casi") {
+      // 翻卡前刚读过单词 Cassie。等例句实际播放后再测语速，避免取到单词的 0.855×。
+      const example = "I'm taking the Cassie Level 1 course this winter.";
+      await page.waitForFunction((line) => window.spoken.at(-1)?.text === line, example);
+      const first = await page.evaluate(() => window.spoken.at(-1));
+      assert.equal(first.rate, 1);
+      assert.equal(first.text, example);
+      await click("#flash [data-repeat]");
+      await page.waitForFunction(() =>
+        document.querySelector("#flash [data-repeat]").textContent.includes("轮到你"),
+      );
+      await click("#flash [data-repeat]");
+      const before = await page.evaluate(() => window.spoken.length);
+      await click("#flash [data-repeat]");
+      await page.waitForSelector('#flash [data-repeat][aria-pressed="false"]');
+      assert.equal(await page.evaluate(() => window.spoken.length), before + 2);
+      await click("#flash [data-tip]");
+      assert.ok((await text("#fExTip")).includes("taking"));
+      assert.equal(coachCalls.length, 0);
+      await click("#fExTip .coach-request button");
+      await page.waitForSelector("#fExTip mark");
+      assert.equal(await text("#fExTip mark"), "CASI");
+      assert.equal(coachCalls.length, 1);
+      assert.equal(coachCalls[0].model, "claude-sonnet-5-6");
+      assert.equal(coachCalls[0].messages[0].content, "I'm taking the CASI Level 1 course this winter.");
+      assert.equal(await text("#fExTip [lang=en]"), coachCalls[0].messages[0].content);
+      const beforeReplay = await page.evaluate(() => window.spoken.length);
+      await click("#fExPlay");
+      await page.waitForFunction((n) => window.spoken.length > n, beforeReplay);
+      assert.deepEqual(await page.evaluate(() => window.spoken.at(-1)), first);
+      await click('#vocabMode [data-mode="read"]');
+      await click("#fReveal");
+      await click("#flash [data-tip]");
+      await page.waitForSelector("#fExTip mark");
+      assert.equal(coachCalls.length, 1, "reviewing a sentence must reuse the existing advice");
+      console.log("PASS original-speed examples, repeat, cancellation, optional mock Claude guidance");
+    }
+    if (tag === "chat") await page.waitForFunction(() => window.spoken.at(-1)?.text.startsWith("L O L,"));
+    await click('#vocabDock [data-q="2"]');
+  }
+  await tab("learned");
+  assert.equal(await text("#learnedInfo"), "第 1 / 4 个");
+  await click("#lReveal");
+  await click("#learnedFlash [data-slow]");
+  await page.waitForFunction(() => Math.abs(window.spoken.at(-1)?.rate - 0.8) < 0.001);
+  await tab("speak");
+  const line = await text("#dialog .line .en");
+  await click("#dialog [data-play]");
+  await page.waitForFunction((expected) => window.spoken.at(-1)?.text === expected, line);
+  await tab("listen");
+  await click("#dictShow");
+  assert.ok(await text("#dictResult .dict-en"));
+  await tab("settings");
+  await page.selectOption("#exampleRate", "global");
+  const download = page.waitForEvent("download");
+  await click("#btnExport");
+  const backup = await (await download).path();
+  await click("#btnSwitchUser");
+  await login("another");
+  await tab("learned");
+  assert.equal(await text("#learnedInfo"), "");
+  await tab("settings");
+  await page.setInputFiles("#importFile", backup);
+  await page.waitForSelector("#home.active");
+  await page.reload();
+  await tab("learned");
+  assert.equal(await text("#learnedInfo"), "第 1 / 4 个");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tab("vocab");
+  await click("[data-topic=casi]");
+  assert.equal(await text("#flash .word"), "Level 1 instructor");
+  await click("#fReveal");
+  await page.waitForFunction(() => Math.abs(window.spoken.at(-1)?.rate - 0.95) < 0.001);
+  await click("#flash [data-tip]");
+  assert.equal(coachCalls.length, 1);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(errors, []);
+  console.log("PASS profiles, export/import, vocabulary, speaking, listening and mobile");
+} finally {
+  await browser?.close();
+  await server?.close();
+  upstream.close();
+}

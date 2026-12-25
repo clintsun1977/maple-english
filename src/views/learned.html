@@ -1,0 +1,23 @@
+<section id="learned" class="page">
+  <div class="toolbar">
+    <div class="seg" id="learnedKind">
+      <button data-k="all" class="active">全部</button>
+      <button data-k="words">📖 单词</button>
+      <button data-k="idioms">💬 俗语</button>
+    </div>
+    <span class="muted" id="learnedInfo"></span>
+    <button class="ghost" id="learnedShuffle">🔀 打乱</button>
+    <button class="ghost add-word-btn">＋ 添加生词</button>
+  </div>
+  <div class="flash card" id="learnedFlash"></div>
+  <div class="dock" id="learnedDock"></div>
+  <details class="card">
+    <summary>📋 已学列表（<span id="learnedCount">0</span>）</summary>
+    <input id="learnedSearch" placeholder="搜索英文、中文或缩写全称……" />
+    <p class="muted small" id="learnedShown"></p>
+    <div id="learnedList" class="decklist"></div>
+  </details>
+  <p class="muted small">
+    这里可以随便翻看所有学过的内容，不会打乱原来的复习计划。没记住的点「没记住」，它会加入今天的复习。
+  </p>
+</section>

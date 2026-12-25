@@ -1,0 +1,49 @@
+@media (max-width: 600px) {
+  .topbar {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  nav button {
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+  .flash {
+    gap: 9px;
+    padding: 16px;
+  }
+  .flash .word {
+    font-size: 30px;
+  }
+  .flash .ipa,
+  .flash .en-def,
+  .flash .ex-zh {
+    font-size: 16px;
+  }
+  .flash .zh {
+    font-size: 21px;
+  }
+  .flash .ex {
+    font-size: 18px;
+  }
+  body.layout-right .dock .rate-btn,
+  body.layout-left .dock .rate-btn {
+    flex: 1 1 0;
+  }
+  .rate {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .deckitem b {
+    min-width: min(100px, 30%);
+  }
+  #studyTopics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #studyTopics button {
+    padding: 7px 2px;
+    font-size: 13px;
+  }
+  #studyTopics button:first-child {
+    grid-column: 1 / -1;
+  }
+}

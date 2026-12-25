@@ -1,0 +1,208 @@
+.example-actions [data-shadow],
+#dictResult [data-shadow] {
+  background: var(--ex);
+  border-color: transparent;
+  color: var(--card);
+  font-weight: 600;
+}
+#dictResult [data-shadow] {
+  margin-top: 12px;
+}
+#shadow {
+  width: min(534px, 94vw);
+  max-height: 92dvh;
+  padding: 22px 24px 0;
+  box-shadow: var(--shadow);
+  overscroll-behavior: contain;
+}
+body:has(#shadow[open]) {
+  overflow: hidden;
+}
+.shadow-header,
+.shadow-listen,
+.shadow-foot,
+.shadow-verdict,
+#shadowMeter,
+.shadow-coach {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.shadow-header,
+.shadow-verdict {
+  justify-content: space-between;
+}
+.shadow-header h3 {
+  margin: 0;
+}
+#shadowClose {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  padding: 5px 10px;
+}
+#shadowTarget {
+  color: var(--ex);
+  text-wrap: balance;
+  font-size: 23px;
+  font-weight: 550;
+  line-height: 1.4;
+  margin: 12px 0 16px;
+  overflow-wrap: anywhere;
+}
+.shadow-listen button,
+.shadow-coach button,
+.shadow-tip button {
+  font-size: 14px;
+  padding: 7px 10px;
+  color: var(--ex);
+}
+.shadow-listen button {
+  flex: 1;
+  padding-inline: 2px;
+}
+#shadowActivity:not(:empty) {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+#shadowMeter {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#shadowLevel {
+  flex: 1;
+  min-width: 50px;
+  height: 16px;
+}
+#shadowResult {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+#shadowResult p {
+  margin: 4px 0;
+}
+.shadow-verdict strong {
+  font-size: 20px;
+}
+.shadow-verdict .pass {
+  color: var(--ok);
+}
+.shadow-verdict .retry {
+  color: var(--warn);
+}
+#shadowResult .shadow-transcript {
+  margin-top: 12px;
+}
+.shadow-metrics {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.shadow-metrics th,
+.shadow-metrics td {
+  text-align: left;
+  padding-block: 4px;
+  width: 33.33%;
+}
+.shadow-metrics th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.shadow-metrics thead {
+  border-bottom: 1px solid var(--line);
+}
+.shadow-tip {
+  background: var(--bg);
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.shadow-tip button {
+  margin-top: 6px;
+  display: block;
+}
+.shadow-coach {
+  margin-top: 14px;
+  font-size: 15px;
+}
+.shadow-coach:has(p) {
+  display: block;
+}
+.shadow-coach button {
+  flex: none;
+}
+.shadow-foot {
+  padding: 16px 0 10px;
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+}
+.shadow-foot button {
+  flex: 1;
+  min-height: 46px;
+  font-weight: 600;
+}
+#shadowRecord.recording {
+  background: var(--bad);
+  border-color: transparent;
+  color: var(--card);
+}
+.shadow-info {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0 16px;
+}
+.shadow-info summary {
+  font-weight: normal;
+}
+@media (max-width: 600px) {
+  .example-actions:has([data-shadow]:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #shadow {
+    padding: 14px 16px 0;
+  }
+  #shadowTarget {
+    font-size: 20px;
+    margin-block: 10px;
+  }
+  .shadow-listen {
+    gap: 6px;
+  }
+  .shadow-listen button {
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .shadow-verdict strong {
+    font-size: 18px;
+  }
+  .shadow-coach {
+    flex-wrap: wrap;
+  }
+}
+.sound-feedback {
+  background: var(--bg);
+  border-radius: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  font-size: 15px;
+}
+.sound-detail {
+  margin-top: 8px;
+}
+.sound-detail button {
+  padding: 4px 10px;
+  margin-right: 4px;
+  font-size: 16px;
+  color: var(--ex);
+}
+.sound-detail b {
+  color: var(--warn);
+  font-size: 18px;
+}

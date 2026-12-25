@@ -1,0 +1,95 @@
+/* speaking */
+.scenes {
+  margin-bottom: 16px;
+}
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  max-height: 340px;
+  overflow: auto;
+  padding: 2px;
+}
+.today-scenes {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.today-scenes .scene {
+  min-width: 180px;
+}
+.scenes .filters button.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+#dialog {
+  scroll-margin-top: 70px;
+}
+.scene {
+  text-align: left;
+  padding: 12px;
+}
+.scene .ic {
+  font-size: 22px;
+}
+.scene.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.scene small {
+  display: block;
+  color: var(--muted);
+}
+.line {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.line:last-child {
+  border-bottom: 0;
+}
+.line .who {
+  font-size: 22px;
+  width: 32px;
+  flex: none;
+  text-align: center;
+}
+.line .body {
+  flex: 1;
+  min-width: 0;
+}
+.line .en {
+  font-size: 18px;
+}
+.line .en.hidden {
+  filter: blur(6px);
+  cursor: pointer;
+  user-select: none;
+}
+.line .zhline {
+  color: var(--muted);
+  font-size: 14px;
+}
+.line .acts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.line .acts button {
+  padding: 8px 12px;
+  font-size: 15px;
+  min-width: 104px;
+  min-height: 42px;
+}
+.line.you {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 60%);
+  border-radius: 10px;
+  padding-left: 8px;
+}
+.steps li {
+  margin-bottom: 12px;
+}

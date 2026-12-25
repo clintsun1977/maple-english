@@ -1,6 +1,109 @@
 @echo off
+setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-cd /d "%~dp0"
-echo Maple English 正在启动……关闭此窗口即停止。
-start "" msedge http://localhost:8765/ 2>nul || start "" http://localhost:8765/
-python -m http.server 8765 --bind 127.0.0.1
+pushd "%~dp0"
+if errorlevel 1 goto :noFolder
+if not exist "scripts\launch.js" goto :notExtracted
+
+rem Prefer the portable package. It does not require a system Node, npm or PowerShell.
+set "MAPLE_CHECK=const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)"
+if exist ".runtime\installing.txt" goto :systemNode
+if not exist ".runtime\node.exe" goto :systemNode
+set "MAPLE_PREVIOUS_PATH=%PATH%"
+set "PATH=%CD%\.runtime;%PATH%"
+set "MAPLE_NODE=%CD%\.runtime\node.exe"
+"%MAPLE_NODE%" -e "%MAPLE_CHECK%" >nul 2>&1
+if not errorlevel 1 goto :launch
+set "PATH=%MAPLE_PREVIOUS_PATH%"
+
+:systemNode
+for %%N in (node.exe) do set "MAPLE_NODE=%%~$PATH:N"
+for %%N in (npm.cmd) do set "MAPLE_NPM=%%~$PATH:N"
+if not defined MAPLE_NODE goto :install
+if not defined MAPLE_NPM goto :install
+"%MAPLE_NODE%" -e "%MAPLE_CHECK%" >nul 2>&1
+if not errorlevel 1 goto :launch
+
+:install
+set "MAPLE_TOOLS=%SystemRoot%\System32"
+if not exist "%MAPLE_TOOLS%\curl.exe" goto :noTools
+if not exist "%MAPLE_TOOLS%\certutil.exe" goto :noTools
+if not exist "%MAPLE_TOOLS%\tar.exe" goto :noTools
+set "MAPLE_ARCH=%PROCESSOR_ARCHITECTURE%"
+if defined PROCESSOR_ARCHITEW6432 set "MAPLE_ARCH=%PROCESSOR_ARCHITEW6432%"
+if /i "%MAPLE_ARCH%"=="AMD64" goto :x64
+if /i "%MAPLE_ARCH%"=="ARM64" goto :arm64
+echo 完整版需要 Windows x64 或 ARM64。
+goto :failed
+
+rem Pinned from https://nodejs.org/dist/v24.24.0/SHASUMS256.txt
+:x64
+set "MAPLE_ARCH=x64"
+set "MAPLE_SHA=97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
+goto :download
+
+:arm64
+set "MAPLE_ARCH=arm64"
+set "MAPLE_SHA=e182bd1026a6811c5ef22d8380dcc0bbb78006f752ee911f830f9b418e0da22f"
+
+:download
+set "MAPLE_ZIP="
+set "MAPLE_VERSION=v24.24.0"
+set "MAPLE_URL=https://nodejs.org/dist/%MAPLE_VERSION%/node-%MAPLE_VERSION%-win-%MAPLE_ARCH%.zip"
+if not exist ".runtime\" mkdir ".runtime"
+if not exist ".runtime\" goto :noWrite
+:chooseTemp
+set "MAPLE_ZIP=.runtime\download-%RANDOM%-%RANDOM%.zip"
+if exist "%MAPLE_ZIP%" goto :chooseTemp
+echo 首次运行，正在从 nodejs.org 下载便携版 Node.js %MAPLE_VERSION% 到当前目录…
+"%MAPLE_TOOLS%\curl.exe" -q --fail --location --proto "=https" --proto-redir "=https" --retry 2 --connect-timeout 20 --max-time 300 --output "%MAPLE_ZIP%" "%MAPLE_URL%"
+if errorlevel 1 goto :downloadError
+"%MAPLE_TOOLS%\certutil.exe" -hashfile "%MAPLE_ZIP%" SHA256 | "%MAPLE_TOOLS%\findstr.exe" /I /L /X /C:"%MAPLE_SHA%" >nul
+if errorlevel 1 goto :checksumError
+
+rem A partial extraction must not be treated as a complete portable runtime.
+echo 正在解压已校验的 Node.js…
+>".runtime\installing.txt" echo %MAPLE_VERSION%
+if not exist ".runtime\installing.txt" goto :noWrite
+"%MAPLE_TOOLS%\tar.exe" -xf "%MAPLE_ZIP%" --strip-components 1 -C ".runtime"
+if errorlevel 1 goto :unpackError
+if not exist ".runtime\node.exe" goto :unpackError
+if not exist ".runtime\npm.cmd" goto :unpackError
+if not exist ".runtime\node_modules\npm\bin\npm-cli.js" goto :unpackError
+del /q "%MAPLE_ZIP%" ".runtime\installing.txt"
+
+set "PATH=%CD%\.runtime;%PATH%"
+set "MAPLE_NODE=%CD%\.runtime\node.exe"
+
+:launch
+"%MAPLE_NODE%" "scripts\launch.js"
+if errorlevel 1 goto :failed
+popd
+exit /b 0
+
+:noTools
+echo 此电脑缺少内置下载、校验或解压工具。请使用完整离线包。
+goto :failed
+:downloadError
+echo 下载失败，请检查网络或使用完整离线包。
+goto :cleanup
+:checksumError
+echo 文件校验未通过，已停止安装。请检查网络后重试。
+goto :cleanup
+:unpackError
+echo 解压失败，请检查磁盘空间，或将整个项目移至较短的可写路径。
+goto :cleanup
+:noWrite
+echo 当前目录不可写，请将完整文件夹解压到桌面后再试。
+goto :cleanup
+:notExtracted
+echo 运行前请先解压完整项目，保留 scripts 文件夹。
+goto :failed
+:cleanup
+if defined MAPLE_ZIP if exist "%MAPLE_ZIP%" del /q "%MAPLE_ZIP%"
+:failed
+popd
+:noFolder
+echo 启动未完成。请检查网络，完整解压安装包，再双击 start.bat 重试。
+pause
+exit /b 1

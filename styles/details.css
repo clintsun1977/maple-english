@@ -1,0 +1,82 @@
+#listen > p.small {
+  font-size: 15px;
+}
+.paste-ex {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: -4px 0 4px;
+}
+.paste-ex button {
+  font-size: 15px;
+}
+.paste-ex span {
+  font-style: italic;
+}
+#learned .flash {
+  min-height: 300px;
+}
+
+/* 猫咪头像 */
+.cat-ava {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--card, #fff);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand .cat-ava {
+  width: 32px;
+  height: 32px;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.cat-login {
+  width: 120px;
+  height: 120px;
+  align-self: center;
+  box-shadow:
+    0 0 0 4px var(--accent),
+    0 6px 18px rgba(0, 0, 0, 0.18);
+  margin-bottom: 4px;
+}
+.hero {
+  justify-content: flex-start;
+}
+.hero .hero-text {
+  flex: 1;
+  min-width: 0;
+}
+.cat-hero {
+  width: 84px;
+  height: 84px;
+  flex: none;
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* 俗语来源 */
+.origin {
+  margin: 14px auto 0;
+  max-width: 640px;
+  text-align: left;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--text);
+  background: var(--accent-soft);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+.origin-h {
+  display: block;
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 15px;
+  margin-bottom: 2px;
+}
