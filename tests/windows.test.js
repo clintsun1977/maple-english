@@ -16,9 +16,9 @@ test("Windows 启动脚本优先本地 Node，下载前选择架构，解压前�
     const section = launcher.split("\n:" + arch)[1].split("\n:")[0];
     assert.match(section, /set "MAPLE_SHA=[a-f0-9]{64}"/);
   }
-  const download = launcher.indexOf('curl.exe" -q');
+  const download = launcher.indexOf('curl.exe" -q', launcher.indexOf("\n:download"));
   const verify = launcher.indexOf('certutil.exe" -hashfile');
-  const unpack = launcher.indexOf('tar.exe" -xf');
+  const unpack = launcher.indexOf('tar.exe" -xf', download);
   assert.ok(download > 0 && download < verify && verify < unpack);
   assert.match(launcher.slice(verify, unpack), /if errorlevel 1 goto :checksumError/);
   assert.match(launcher, /"%MAPLE_NODE%" "scripts\\launch\.js"/);
@@ -36,6 +36,9 @@ test(
     const runtime = join(root, ".runtime");
     mkdirSync(runtime);
     mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "server"));
+    writeFileSync(join(root, "server/app.js"), "");
+    writeFileSync(join(root, "package.json"), "{}");
     copyFileSync(process.execPath, join(runtime, "node.exe"));
     copyFileSync("start.bat", join(root, "start.bat"));
     writeFileSync(

@@ -3,7 +3,46 @@ setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
 pushd "%~dp0"
 if errorlevel 1 goto :noFolder
-if not exist "scripts\launch.js" goto :notExtracted
+set "MAPLE_TOOLS=%SystemRoot%\System32"
+if exist "scripts\launch.js" if exist "package.json" if exist "server\app.js" goto :nodeSetup
+
+rem A standalone copy installs only in this Windows account. Never replace a user's checkout.
+popd
+if not defined LOCALAPPDATA goto :noFolder
+if not exist "%LOCALAPPDATA%\Maple-English\" mkdir "%LOCALAPPDATA%\Maple-English"
+pushd "%LOCALAPPDATA%\Maple-English"
+if errorlevel 1 goto :noFolder
+if exist "app\scripts\launch.js" goto :useApp
+if exist "app\" goto :badApp
+if not exist "%MAPLE_TOOLS%\curl.exe" goto :noTools
+if not exist "%MAPLE_TOOLS%\tar.exe" goto :noTools
+:chooseStage
+set "MAPLE_STAGE=setup-%RANDOM%-%RANDOM%"
+if exist "%MAPLE_STAGE%" goto :chooseStage
+mkdir "%MAPLE_STAGE%"
+if errorlevel 1 goto :noWrite
+echo 正在下载 Maple English 最新版。安装在当前 Windows 账户中，无需管理员权限。
+"%MAPLE_TOOLS%\curl.exe" -q --fail --proto "=https" --retry 2 --connect-timeout 20 --max-time 180 --output "%MAPLE_STAGE%\main.tar.gz" "https://codeload.github.com/clintsun1977/maple-english/tar.gz/refs/heads/main"
+if errorlevel 1 goto :appError
+"%MAPLE_TOOLS%\tar.exe" -xzf "%MAPLE_STAGE%\main.tar.gz" -C "%MAPLE_STAGE%"
+if errorlevel 1 goto :appError
+if not exist "%MAPLE_STAGE%\maple-english-main\scripts\launch.js" goto :appError
+if not exist "%MAPLE_STAGE%\maple-english-main\package-lock.json" goto :appError
+if not exist "%MAPLE_STAGE%\maple-english-main\server\app.js" goto :appError
+if exist "app\scripts\launch.js" goto :useApp
+move "%MAPLE_STAGE%\maple-english-main" "app" >nul
+if errorlevel 1 goto :appError
+del /q "%MAPLE_STAGE%\main.tar.gz"
+rmdir "%MAPLE_STAGE%"
+
+:useApp
+cd /d "app"
+if errorlevel 1 goto :badApp
+if not exist "scripts\launch.js" goto :badApp
+if not exist "package-lock.json" goto :badApp
+if not exist "server\app.js" goto :badApp
+
+:nodeSetup
 
 rem Prefer the portable package. It does not require a system Node, npm or PowerShell.
 set "MAPLE_CHECK=const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)"
@@ -25,7 +64,6 @@ if not defined MAPLE_NPM goto :install
 if not errorlevel 1 goto :launch
 
 :install
-set "MAPLE_TOOLS=%SystemRoot%\System32"
 if not exist "%MAPLE_TOOLS%\curl.exe" goto :noTools
 if not exist "%MAPLE_TOOLS%\certutil.exe" goto :noTools
 if not exist "%MAPLE_TOOLS%\tar.exe" goto :noTools
@@ -94,16 +132,20 @@ goto :cleanup
 echo 解压失败，请检查磁盘空间，或将整个项目移至较短的可写路径。
 goto :cleanup
 :noWrite
-echo 当前目录不可写，请将完整文件夹解压到桌面后再试。
-goto :cleanup
-:notExtracted
-echo 运行前请先解压完整项目，保留 scripts 文件夹。
+echo 当前目录不可写，请检查磁盘空间和文件夹权限。
+goto :failed
+:appError
+echo 未能下载或解压完整应用，请检查 GitHub 网络连接和磁盘空间，或使用离线包。
+goto :failed
+:badApp
+echo 安装目录不完整，请将 "%LOCALAPPDATA%\Maple-English\app" 改名后重试。
 goto :failed
 :cleanup
 if defined MAPLE_ZIP if exist "%MAPLE_ZIP%" del /q "%MAPLE_ZIP%"
 :failed
 popd
 :noFolder
-echo 启动未完成。请检查网络，完整解压安装包，再双击 start.bat 重试。
+echo 启动未完成。请查看上方提示，处理后重新双击 start.bat。
+if /i "%BROWSER%"=="none" exit /b 1
 pause
 exit /b 1

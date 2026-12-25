@@ -1,9 +1,10 @@
-// 在 npm run setup:all 后运行。只访问本机测试端口，不打开浏览器或调用外部语音服务。
+// 在 npm run setup:all 后运行。仅 Windows 单文件安装测试联网获取程序及依赖。
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { encodePCM } from "../src/features/shadow/audio.js";
@@ -14,6 +15,8 @@ const testBootstrap = process.env.MAPLE_SMOKE_NO_NODE === "1";
 const port = 18765;
 const base = "http://localhost:" + port;
 const children = new Set();
+let launchDir = root;
+let installDir = root;
 
 const launchEnv = {
   ...process.env,
@@ -26,12 +29,16 @@ const launchEnv = {
 
 if (testBootstrap) {
   assert.ok(windows, "自动安装 Node 的专项检查只在 Windows 上运行");
-  assert.ok(!existsSync(join(root, ".runtime", "node.exe")), "需要未安装本地 Node 的新项目");
+  launchDir = mkdtempSync(join(tmpdir(), "Maple test "));
+  copyFileSync(join(root, "start.bat"), join(launchDir, "start.bat"));
+  installDir = join(launchDir, "Maple-English", "app");
   // Windows 环境变量大小写不敏感。仅修改启动脚本子进程的环境，测试本身仍由 CI 的 Node 运行。
   for (const key of Object.keys(launchEnv)) {
-    if (key.toUpperCase() === "PATH") delete launchEnv[key];
+    if (["PATH", "LOCALAPPDATA"].includes(key.toUpperCase())) delete launchEnv[key];
   }
   launchEnv.PATH = join(process.env.SystemRoot, "System32");
+  launchEnv.LOCALAPPDATA = launchDir;
+  launchEnv.MAPLE_MODEL_DIR = join(root, ".models");
   for (const binary of ["node.exe", "npm.cmd"]) {
     assert.ok(!existsSync(join(launchEnv.PATH, binary)), binary + " 仍在测试 PATH 中");
   }
@@ -44,7 +51,7 @@ function launch() {
       ? ["/bin/zsh", "start.command"]
       : ["/bin/bash", "start.sh"];
   const child = spawn(command, args, {
-    cwd: root,
+    cwd: launchDir,
     detached: !windows,
     windowsHide: true,
     stdio: ["ignore", "inherit", "inherit"],
@@ -171,10 +178,13 @@ async function checkModels() {
 
 process.once("exit", cleanup);
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
-const deadline = setTimeout(() => {
-  console.error("桌面启动测试超过 150 秒");
-  process.exit(1);
-}, 150000);
+const deadline = setTimeout(
+  () => {
+    console.error("桌面启动测试超时");
+    process.exit(1);
+  },
+  testBootstrap ? 480000 : 150000,
+);
 try {
   // 端口已占用时直接失败，避免把已有服务当成本次启动的程序。
   const probe = createServer().listen(port, "localhost");
@@ -185,10 +195,13 @@ try {
   await waitReady(first);
   if (testBootstrap) {
     for (const file of ["node.exe", "npm.cmd", "node_modules/npm/bin/npm-cli.js"]) {
-      assert.ok(existsSync(join(root, ".runtime", file)), "本地运行环境缺少 " + file);
+      assert.ok(existsSync(join(installDir, ".runtime", file)), "本地运行环境缺少 " + file);
     }
-    assert.ok(!existsSync(join(root, ".runtime", "installing.txt")));
-    console.log("PASS Windows 无系统 Node 环境自动安装");
+    assert.ok(!existsSync(join(installDir, ".runtime", "installing.txt")));
+    for (const file of ["scripts/launch.js", "dist/index.html", "node_modules/.maple-build.json"]) {
+      assert.ok(existsSync(join(installDir, file)), "单文件安装缺少 " + file);
+    }
+    console.log("PASS Windows 单个 start.bat 自动安装程序、Node 和依赖");
   }
   await checkSite();
   const second = launch();
@@ -199,6 +212,7 @@ try {
   await checkModels();
 } finally {
   cleanup();
+  if (testBootstrap) rmSync(launchDir, { recursive: true, force: true, maxRetries: 6 });
   // 保留最后期限直到子进程实际退出，清理卡住时也能让 CI 按时结束。
   deadline.unref();
 }

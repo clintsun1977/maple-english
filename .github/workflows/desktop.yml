@@ -34,7 +34,7 @@ jobs:
         run: npm run setup:all
       - name: Test desktop startup and local speech
         run: node tests/desktop-smoke.js
-      - name: Test Windows runtime installation without Node or npm on PATH
+      - name: Test standalone start.bat without installed application, Node or npm on PATH
         if: runner.os == 'Windows'
         env:
           MAPLE_SMOKE_NO_NODE: "1"

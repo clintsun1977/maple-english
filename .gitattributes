@@ -1,5 +1,5 @@
 * text=auto
 *.sh text eol=lf
 *.command text eol=lf
-*.bat text eol=crlf
+*.bat -text whitespace=cr-at-eol
 *.jpg binary
