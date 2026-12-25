@@ -11,7 +11,7 @@ function metrics(recording, reference) {
   return `<table class="shadow-metrics">
     <thead><tr><th scope="col">对比</th><th scope="col">我的录音</th><th scope="col">原速示范</th></tr></thead>
     <tbody>${row("时长", seconds(recording.duration), reference ? seconds(reference.duration) : "—")}
-    ${row("长停顿", recording.pauses + " 次", reference ? reference.pauses + " 次" : "—")}
+    ${row("长停顿", Number(recording.pauses) + " 次", reference ? Number(reference.pauses) + " 次" : "—")}
     ${recording.ending && reference?.ending ? row("句尾", endings[recording.ending], endings[reference.ending]) : ""}</tbody>
   </table>`;
 }
@@ -65,39 +65,56 @@ function soundFeedback(sounds, previous) {
       <p>${esc(articulationTip(expected, heard))}</p>
     </div>`;
   });
-  return `<div class="sound-feedback"><b>音素匹配 ${sounds.score}%</b><span class="small muted">${prior}</span>
+  return `<div class="sound-feedback"><b>音素匹配 ${Number(sounds.score)}%</b><span class="small muted">${prior}</span>
     ${items.join("")}</div>`;
+}
+
+function verdict(result, reference) {
+  if (result.review || !reference || !result.sounds) return "待复测";
+  if (result.passed) return "✓ 跟读通过";
+  if (!result.sounds.passed && result.score >= 60) return "再练发音";
+  return result.incomplete ? "再练词句" : "再练节奏";
+}
+
+function transcript(result, heard) {
+  const words = result.recovered || [];
+  let note = "";
+  if (!result.review && words.length) {
+    const examples = words
+      .slice(0, 3)
+      .map((word) => `<b lang="en">${esc(word)}</b>`)
+      .join("、");
+    const more = words.length > 3 ? ` 等 ${words.length} 个词` : "";
+    note = `已按发音复核，${examples}${more} 已计入词句分。`;
+  } else if (!result.review && result.calibrated) {
+    note = "本次词句匹配也参考了示范的转写。";
+  }
+  return `${note ? `<p class="shadow-evidence">${note}</p>` : ""}
+    <details class="shadow-transcript">
+      <summary>查看原始转写（可能有误）</summary>
+      <p lang="en">${esc(heard)}</p>
+    </details>`;
 }
 
 export function showResult(out, data, playChunk, signal) {
   const { result, recording, reference, history, previous, heard } = data;
-  const change = previous ? ` · 上次 ${Number(previous.last)}%` : "";
-  const title = result.passed
-    ? "✓ 跟读通过"
-    : !reference || !result.sounds
-      ? "待复测"
-      : result.score < 60
-        ? "再练词句"
-        : !result.sounds.passed
-          ? "再练发音"
-          : result.score < 90
-            ? "再练词句"
-            : "再练节奏";
+  const change = previous?.last != null ? ` · 上次 ${Number(previous.last)}%` : "";
+  const scores = result.review ? "" : ` · 词句最高 ${Number(history.best)}%${change}`;
+  const chunk = !result.review && result.chunk;
   out.innerHTML = `<div class="shadow-verdict">
-      <strong class="${result.passed ? "pass" : "retry"}">${title}</strong>
-      <b>词句匹配 ${result.score}%</b></div>
-    <p class="small muted">第 ${history.attempts} 次 · 词句最高 ${history.best}%${esc(change)}</p>
-    <p class="shadow-transcript"><span class="muted small">识别到</span> <span lang="en">${esc(heard)}</span></p>
-    ${result.calibrated ? '<p class="small muted">本次匹配参考了示范的转写，拼写可能有偏差。</p>' : ""}
+      <strong class="${result.passed ? "pass" : "retry"}">${verdict(result, reference)}</strong>
+      <b>${result.review ? "词句暂不计分" : `词句匹配 ${Number(result.score)}%`}</b></div>
+    <p class="small muted">第 ${Number(history.attempts)} 次${scores}</p>
+    ${transcript(result, heard)}
     ${soundFeedback(result.sounds, previous)}
     ${metrics(recording, reference)}
     <div class="shadow-tip">${esc(result.tip)}
-      ${result.chunk ? "<button data-chunk>▶ 慢听这一段</button>" : ""}
+      ${chunk ? "<button data-chunk>▶ 慢听这一段</button>" : ""}
     </div>`;
-  if (result.chunk) $("[data-chunk]", out).onclick = () => playChunk(result.chunk);
+  if (chunk) $("[data-chunk]", out).onclick = () => playChunk(chunk);
   for (const btn of out.querySelectorAll("[data-phone-word]"))
     btn.onclick = () => playChunk(btn.dataset.phoneWord);
-  if (coachEnabled() && data.text.length <= 500 && heard.length <= 500)
+  if (!result.review && coachEnabled() && data.text.length <= 500 && heard.length <= 500)
     offerCoach(out, coachInput(data), signal);
   out.hidden = false;
 }

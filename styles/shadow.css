@@ -93,8 +93,19 @@ body:has(#shadow[open]) {
 .shadow-verdict .retry {
   color: var(--warn);
 }
-#shadowResult .shadow-transcript {
-  margin-top: 12px;
+#shadowResult .shadow-evidence {
+  margin-top: 10px;
+  font-size: 15px;
+}
+.shadow-transcript summary {
+  padding-block: 6px;
+  color: var(--ex);
+  font-size: 15px;
+  font-weight: 500;
+}
+.shadow-transcript p {
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
 }
 .shadow-metrics {
   border-collapse: collapse;

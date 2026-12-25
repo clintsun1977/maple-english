@@ -1,6 +1,7 @@
 import { compare } from "../speaking/score.js";
 import { compareProsody } from "./prosody.js";
 import { comparePhones } from "./phones.js";
+import { checkCoverage } from "./word-coverage.js";
 
 // 同时惩罚漏词和多读。单靠包含目标句不能通过整句练习。
 function match(target, heard, minimum = 0) {
@@ -24,46 +25,42 @@ function canCalibrate(diff) {
   return left.slice(0, 2) === right.slice(0, 2) || left.slice(-2) === right.slice(-2);
 }
 
-export function matchWords(text, spoken, heard, baseline) {
+export function matchWords(text, spoken, heard, baseline, evidence = []) {
   // 只在教材标明读法时接受专名的同音转写。
   const normalize = (s) => (text.includes("CASI") ? s.replace(/\b[ck]ass(?:y|ie?)\b/gi, "CASI") : s);
   const direct = match(text, normalize(heard));
   const alternate = spoken !== text ? match(spoken, heard) : direct;
   const best = alternate.score > direct.score ? alternate : direct;
-  let score = best.score;
+  let result = checkCoverage(best, best === direct ? evidence : []);
+  // 即使拼读版转写命中较多，仍要尝试按原句的词序核对音素。
+  if (best !== direct && evidence.length) {
+    const original = checkCoverage(direct, evidence);
+    if (original.score > result.score) result = original;
+  }
   // 示范的识别结果也会有拼写偏差。参考句必须与教材大部分相符，
   // 且不得因示范漏掉短词而缩小分母。
-  if (baseline && score < 100 && best.T.length >= 4) {
+  if (baseline && result.score < 100 && best.T.length >= 4) {
     const ref = normalize(baseline);
     if (canCalibrate(match(text, ref)) || canCalibrate(match(spoken, baseline))) {
       const againstDemo = match(ref, normalize(heard), direct.T.length);
-      score = Math.max(score, againstDemo.score);
+      if (againstDemo.score > result.score && !result.extra.length && !result.missing) {
+        result.calibrated = true;
+        result.score = againstDemo.score;
+        result.incomplete = result.score < 90;
+        if (!result.incomplete) result.chunk = "";
+      }
     }
   }
-  const index = direct.tOk.indexOf(false);
-  const chunk =
-    index < 0
-      ? ""
-      : direct.T.slice(Math.max(0, index - 1), index + 2)
-          .map((t) => t.raw)
-          .filter(Boolean)
-          .join(" ");
-  return {
-    score,
-    calibrated: score > best.score,
-    chunk,
-    extra: direct.U.filter((_, i) => !direct.uOk[i])
-      .map((t) => t.raw)
-      .filter(Boolean),
-  };
+  return { calibrated: false, ...result };
 }
 
 export function assess({ text, spoken, heard, reference, recording }) {
-  const words = matchWords(text, spoken, heard, reference?.transcript);
-  const rhythm = compareProsody(reference, recording);
-  const complete = words.score >= 90;
   const sounds = comparePhones(reference?.phones, recording.phones, reference?.plan);
-  const passed = complete && rhythm.similar && !!sounds?.passed;
+  const words = matchWords(text, spoken, heard, reference?.transcript, sounds?.evidence);
+  const rhythm = compareProsody(reference, recording);
+  const complete = !words.incomplete;
+  const review = sounds?.score >= 85 && words.score < 60;
+  const passed = !review && complete && rhythm.similar && !!sounds?.passed;
   let tip = rhythm.tip;
   if (!complete && words.chunk) {
     tip = `「${words.chunk}」附近没听清。先慢听这一段，连起来读两遍，再放回整句。`;
@@ -79,15 +76,16 @@ export function assess({ text, spoken, heard, reference, recording }) {
       ? "先练上面标出的音，再把这个词放回原句。"
       : "先慢听一遍，对照自己的录音，留意辅音和元音的差别。";
   }
-  return { ...words, chunk: complete ? "" : words.chunk, rhythm, sounds, passed, tip };
+  if (review) tip = "录音和示范的发音接近，但文字识别差异较大。先回听录音，再试一次。这次不计词句分。";
+  return { ...words, chunk: review ? "" : words.chunk, review, rhythm, sounds, passed, tip };
 }
 
 export function updateHistory(history, result) {
   return {
     attempts: (Number(history?.attempts) || 0) + 1,
-    last: result.score,
+    last: result.review ? null : result.score,
     lastSounds: result.sounds?.score ?? null,
-    best: Math.max(history?.best || 0, result.score),
+    best: Math.max(history?.best || 0, result.review ? 0 : result.score),
     passed: !!history?.passed || result.passed,
   };
 }

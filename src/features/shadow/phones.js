@@ -68,9 +68,49 @@ function align(left, right) {
 }
 
 function dictionary(plan) {
-  return plan.flatMap(({ word, ipa }) => {
+  return plan.flatMap(({ word, ipa }, index) => {
     const phones = ipa.match(/dʒ|tʃ|[aeɔ]ɪ|aʊ|oʊ|əʊ|[ɑɔo]ːɹ|[ɪʊɛ]ɹ|əl|.ː?/gu) || [];
-    return phones.map((phone) => ({ word, phone }));
+    return phones.map((phone) => ({ word, index, phone, length: phones.length }));
+  });
+}
+
+// 按单词在句中的位置统计，重复的词不能借用彼此的音。词典只负责定位，
+// 真正比较的是示范和录音，不能用示范里没有发出来的音给录音加分。
+function wordEvidence(plan, labels, reference, map) {
+  const words = plan.map(({ word }) => ({
+    word,
+    length: 0,
+    anchors: 0,
+    count: 0,
+    hits: 0,
+    strong: 0,
+    weight: 0,
+  }));
+  for (const [i, label] of labels.entries()) {
+    if (!label) continue;
+    const ref = reference[i],
+      user = map[i],
+      word = words[label.index];
+    word.length = label.length;
+    word.count++;
+    const anchored = ref.confidence >= 0.55 && distance(ref, label) < 0.4;
+    if (anchored) word.anchors++;
+    if (!user) continue;
+    const cost = distance(ref, user);
+    if (cost < 0.4) {
+      // 弱读时两条录音的元音都可能置信度低。只给相近音部分权重，
+      // 并且同一个词内必须另有可靠、可定位的音，不能仅凭弱音补分。
+      const confident = ref.confidence >= 0.55 && user.confidence >= 0.55;
+      if (confident && anchored) word.strong++;
+      word.hits++;
+      word.weight += (1 - cost) * (confident ? 1 : 0.5);
+    }
+  }
+  return words.map(({ word, length, anchors, count, hits, strong, weight }) => {
+    // null 表示示范定位不可靠；0 表示能定位，但录音中没有足够证据。
+    if (!anchors || anchors < length / 2) return { word, credit: null };
+    const supported = strong > 0 && hits >= Math.min(length, 2) && hits >= count / 2;
+    return { word, credit: supported ? weight / count : 0 };
   });
 }
 
@@ -122,5 +162,12 @@ export function comparePhones(reference, attempt, plan = []) {
     }
   }
   // 总分不能掩盖一处明确的关键音差异。低把握的差异仅供回听。
-  return { score, issues: issues.slice(0, 3), warning: warnings[0], passed: score >= 85 && !issues.length };
+  const evidence = score >= 60 && labels.score >= 60 ? wordEvidence(plan, labels.map, reference, map) : [];
+  return {
+    score,
+    issues: issues.slice(0, 3),
+    warning: warnings[0],
+    passed: score >= 85 && !issues.length,
+    evidence,
+  };
 }

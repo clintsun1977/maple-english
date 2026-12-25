@@ -1,5 +1,6 @@
 // 在 npm run setup:all 后运行。仅 Windows 单文件安装测试联网获取程序及依赖。
 import assert from "node:assert/strict";
+import { samples16k } from "./voice-sample.js";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -135,25 +136,6 @@ async function checkSite() {
   console.log("PASS 正式版首页、静态资源及密钥文件访问限制");
 }
 
-// Kokoro 的单声道 24 kHz Float32 WAV，按 3:2 下采样到网页使用的 16 kHz PCM16LE。
-function toRecording(wav) {
-  assert.equal(wav.toString("ascii", 0, 4), "RIFF");
-  assert.equal(wav.toString("ascii", 8, 16), "WAVEfmt ");
-  assert.equal(wav.readUInt16LE(20), 3);
-  assert.equal(wav.readUInt16LE(22), 1);
-  assert.equal(wav.readUInt32LE(24), 24000);
-  assert.equal(wav.readUInt16LE(34), 32);
-  assert.equal(wav.toString("ascii", 36, 40), "data");
-  assert.equal(wav.readUInt32LE(40), wav.length - 44);
-  const samples = new Float32Array(Math.floor((wav.length - 44) / 6));
-  for (let i = 0; i < samples.length; i++) {
-    const offset = 44 + Math.floor(i * 1.5) * 4;
-    const value = wav.readFloatLE(offset);
-    samples[i] = i % 2 ? (value + wav.readFloatLE(offset + 4)) / 2 : value;
-  }
-  return encodePCM(samples);
-}
-
 async function checkModels() {
   const speech = await (await request("/api/speech")).json();
   assert.equal(speech.id, "kokoro");
@@ -162,7 +144,7 @@ async function checkModels() {
   const text = "When did you get back?";
   const audio = await request("/api/speech", { text, voice: "am_fenrir" });
   assert.match(audio.headers.get("content-type"), /audio\/wav/);
-  const recording = toRecording(Buffer.from(await audio.arrayBuffer()));
+  const recording = encodePCM(samples16k(Buffer.from(await audio.arrayBuffer())));
   const heard = await (await request("/api/listen", recording)).json();
   assert.match(heard.text, /\bwhen\b.*\bback\b/i);
   assert.ok(heard.phones?.length >= 5);
