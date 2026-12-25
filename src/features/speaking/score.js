@@ -44,7 +44,7 @@ function tokenize(text) {
     .replace(/%/g, " percent")
     .replace(/\$/g, "")
     .split(/\s+/)
-    .flatMap((w) => w.split(/(?<=-)(?=[A-Za-z])/))
+    .flatMap((w) => w.replace(/-(?=[A-Za-z])/g, "- ").split(" "))
     .filter(Boolean);
   let toks = [];
   for (const r of raw) {

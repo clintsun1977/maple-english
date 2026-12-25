@@ -6,6 +6,9 @@
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  text-align: center;
   padding: 6px 14px;
   border-radius: 20px;
   background: var(--accent-soft);

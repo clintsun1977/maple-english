@@ -1,7 +1,8 @@
 import { $, $$, esc } from "../core/dom.js";
+import { localServer } from "../core/device.js";
 import { progress, today, save } from "../core/store.js";
 import { rememberExample } from "../core/examples.js";
-import { speak, stopSpeech } from "../speech/index.js";
+import { prefetchSpeech, speak, stopSpeech } from "../speech/index.js";
 import { DICTATION, SCENARIOS } from "../content/index.js";
 import { bindPractice } from "./shadow/practice.js";
 // ---------- 听写 ----------
@@ -110,6 +111,10 @@ function showDictResult() {
     text: d.en,
   });
   $("#dictResult .dict-en").onclick = () => speak(d.en);
+  if (!localServer) {
+    const lines = dictList();
+    prefetchSpeech(lines[(dictPos() + 1) % lines.length].en);
+  }
   renderDict();
   renderDictDock();
 }

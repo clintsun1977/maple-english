@@ -1,13 +1,13 @@
 import { $, $$, toast, esc } from "../../core/dom.js";
 import { layout } from "../../core/layout.js";
 import { progress, today, save } from "../../core/store.js";
-import { speak, stopSpeech } from "../../speech/index.js";
+import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { TAGS, keyOf, pronunciation } from "./catalog.js";
 import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday } from "./deck.js";
 import { nextState, ivLabel, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML } from "./card.js";
-import { bindExample, speakExample } from "./example.js";
+import { bindExample, exampleText, speakExample } from "./example.js";
 let queue = [],
   qPos = 0,
   revealed = false,
@@ -87,7 +87,10 @@ function renderFlash() {
   if ($("#fReveal")) $("#fReveal").onclick = reveal;
   bindExample(w, "fEx");
   $$("[data-q]", dock).forEach((b) => (b.onclick = () => rate(+b.dataset.q)));
-  if (!revealed) speak(pronunciation(w), 0.9);
+  if (!revealed) {
+    speak(pronunciation(w), 0.9);
+    if (w.ex) prefetchSpeech(exampleText(w));
+  }
 }
 function extraNew(n) {
   const fresh = studyDeck()
@@ -111,6 +114,7 @@ function reveal() {
   }
   const w = queue[qPos];
   if (w && w.ex) speakExample(w);
+  if (queue[qPos + 1]) prefetchSpeech(pronunciation(queue[qPos + 1]));
 }
 function rate(q) {
   const w = queue[qPos],

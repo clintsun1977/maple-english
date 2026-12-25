@@ -12,6 +12,17 @@ import { initVocabulary, setDeck, renderVocabulary } from "./features/vocabulary
 import { initCoach, clearCoachCache } from "./features/vocabulary/coach.js";
 import { initShadow } from "./features/shadow/practice.js";
 import { initLearned, shuffleLearned, renderLearned } from "./features/vocabulary/learned.js";
+import { localServer } from "./core/device.js";
+import { mountViews } from "./core/views.js";
+
+await mountViews();
+if (!localServer) {
+  $$(".desktop-only").forEach((el) => (el.hidden = true));
+  $("#home .hero-text p").textContent =
+    "首次使用 Kokoro 朗读需联网下载约 105 MB，浏览器会缓存模型。下载期间可先听首批示范。";
+  $("#shadowStatus").textContent = "网页版支持慢听和留白跟读。录音评分请使用电脑完整版。";
+}
+
 function showTab(t) {
   const navTab = t; // 导航高亮用：俗语也是单词页，只是换成俗语库
   if (t === "idioms") {
@@ -48,20 +59,22 @@ function restoreProfile(tab) {
 }
 
 initLayout();
-const speechReady = Promise.all([initSpeech(), initShadow()]).then(([speechError, shadowError]) => {
-  const message = speechError || shadowError;
-  if (!message) return;
-  const warning = document.createElement("div");
-  warning.className = "tipbox";
-  warning.setAttribute("role", "alert");
-  warning.textContent = message + " ";
-  const retry = document.createElement("button");
-  retry.textContent = "刷新重试";
-  retry.onclick = () => location.reload();
-  warning.append(retry);
-  $("main").prepend(warning);
-});
-initCoach();
+const speechReady = Promise.all([initSpeech(), localServer && initShadow()]).then(
+  ([speechError, shadowError]) => {
+    const message = speechError || shadowError;
+    if (!message) return;
+    const warning = document.createElement("div");
+    warning.className = "tipbox";
+    warning.setAttribute("role", "alert");
+    warning.textContent = message + " ";
+    const retry = document.createElement("button");
+    retry.textContent = "刷新重试";
+    retry.onclick = () => location.reload();
+    warning.append(retry);
+    $("main").prepend(warning);
+  },
+);
+if (localServer) initCoach();
 initHome(showTab);
 initVocabulary(showTab);
 initLearned();

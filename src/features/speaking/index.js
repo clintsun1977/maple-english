@@ -1,7 +1,8 @@
 import { $, $$, esc } from "../../core/dom.js";
+import { localServer } from "../../core/device.js";
 import { progress, save } from "../../core/store.js";
 import { DAY, dateKey } from "../../core/dates.js";
-import { speak, stopSpeech } from "../../speech/index.js";
+import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { SCENARIOS, SCENE_CATS } from "../../content/index.js";
 import { bindPractice } from "../shadow/practice.js";
 // ---------- 口语情景 ----------
@@ -30,9 +31,11 @@ function renderSpeak() {
     .map(([k, n]) => `<button data-c="${k}" class="${k === sceneCat ? "active" : ""}">${n}</button>`)
     .join("");
   const list = SCENARIOS.filter((s) => sceneCat === "all" || s.cat === sceneCat);
-  $("#scenes").innerHTML = `
-    <div class="today-scenes">${pick(fresh, "🆕 今日新情景")}${pick(old, "🔁 今日复习")}
-      <div class="muted small">已练 ${doneN} / ${SCENARIOS.length} 个情景</div></div>
+  const summary = localServer
+    ? `<div class="today-scenes">${pick(fresh, "🆕 今日新情景")}${pick(old, "🔁 今日复习")}
+      <div class="muted small">已练 ${doneN} / ${SCENARIOS.length} 个情景</div></div>`
+    : `<p class="muted small">选一个情景，听整段对话，也可以逐句慢听、跟读。</p>`;
+  $("#scenes").innerHTML = `${summary}
     <div class="filters">${cats}</div>
     <div class="scene-grid">${list
       .map(
@@ -49,7 +52,7 @@ function renderSpeak() {
         <button id="playAll">${playlist ? "■ 停止" : "▶ 整段播放"}</button>
       </div>
     </div>
-    <p class="muted small">🧑 是对方，🙋 是你。先听示范，再点「录音跟读」。挑战模式下只看中文，试着自己说出英文。</p>
+    <p class="muted small">🧑 是对方，🙋 是你。${localServer ? "先听示范，再点「录音跟读」。" : ""}挑战模式下只看中文，试着自己说出英文。</p>
     ${sc.lines
       .map(
         (l, i) => `
@@ -60,7 +63,7 @@ function renderSpeak() {
           <div class="zhline">${esc(l.zh)}</div>
         </div>
         <div class="acts">
-          ${l.who === "you" ? `<button class="rec" data-rec="${i}" hidden>🎙 录音跟读</button>` : ""}
+          ${localServer && l.who === "you" ? `<button class="rec" data-rec="${i}" hidden>🎙 录音跟读</button>` : ""}
           <button data-play="${i}">🔊 ${l.who === "you" ? "示范" : "听"}</button>
           <button data-slow="${i}">🐢 慢速</button>
         </div>
@@ -107,7 +110,9 @@ function renderSpeak() {
       $$("#dialog .line").forEach(
         (el) => (el.style.outline = Number(el.dataset.i) === i ? "2px solid var(--accent)" : ""),
       );
-      if (!(await speak(lines[i].en))) break;
+      const playing = speak(lines[i].en);
+      if (!localServer && lines[i + 1]) prefetchSpeech(lines[i + 1].en);
+      if (!(await playing)) break;
       await new Promise((r) => setTimeout(r, 500));
     }
     if (playlist === current) {

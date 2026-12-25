@@ -1,5 +1,6 @@
 const inArtifact = !!(window.claude && window.claude.use);
 export const localServer =
+  import.meta.env?.MODE !== "pages" &&
   ["http:", "https:"].includes(location.protocol) &&
   ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const lsGet = (k) => {

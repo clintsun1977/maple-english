@@ -2,6 +2,14 @@
 
 在电脑上学加拿大生活英语、练听写、听新闻，还可以录下自己的发音，和示范逐句对比。**默认在本机朗读和评分，无需 API 密钥。**
 
+## iPad 网页版
+
+在 Safari 打开 [Maple English 网页版](https://clintsun1977.github.io/maple-english/)，输入名字，点「单词」即可听示范。点「显示答案」听例句，点「0.8× 慢听」或「留白跟读」练习。可在 Safari 里点分享，选择「添加到主屏幕」。无需电脑开机或 API 密钥。
+
+- 默认美式女声 Bella。「设置」可选六种美式和英式声音。和电脑版共用 Kokoro-82M v1.0 及同一套英文读法。首次朗读建议连 Wi-Fi，约 105 MB 的模型与运行文件会在后台下载。首批 134 条 Bella 示范可以先听。
+- 新句子在设备上合成，速度取决于设备。浏览器会缓存模型和最近 80 条教材音频。无痕浏览、空间不足或清除网站数据后可能需要重新下载。
+- 支持听写和整段对话。录音评分及可选 Claude 讲解仍使用电脑完整版。进度保存在当前浏览器里，可在「设置」导入或导出备份。
+
 ## Windows 怎么开始
 
 **第一次用，推荐只拿一个文件。** 在 [start.bat 页面](https://github.com/clintsun1977/maple-english/blob/main/start.bat) 点击「Download raw file」下载原文件，放在桌面，双击启动。也可以让家人直接把这个文件发给你。首次请保持联网，等程序自动安装到 `%LOCALAPPDATA%\Maple-English\app` 并打开学习页面。下次仍双击这一个文件。使用这种安装方式时，个人配置文件也放在该安装目录。
@@ -96,6 +104,12 @@ npm ci
 npm run setup:all
 npm run dev
 ```
+
+### 构建和验证网页版
+
+运行 `npm run setup:voice` 和 `npm run build:pages`，将静态页面、语音工作线程、运行库和校验后的同版模型输出到 `.packaging/pages/`。推送到 main 后由 `.github/workflows/pages.yml` 发布，不把模型本身提交到 Git。维护预合成示范时在 Mac 上运行 `node scripts/generate-web-clips.js`。
+
+运行 `node tests/pages-browser.js` 用 Chrome 测试构建结果，设置 `MAPLE_WEBKIT=1` 可用已安装的 Playwright WebKit 测试。测试会实际播放音频，检查新句合成、切换音色、复听以及刷新后模型和例句缓存是否命中。可追加网页正式地址验证线上发布。
 
 ### 在 Mac 上制作 Windows x64 完整包
 

@@ -18,7 +18,7 @@
     <label
       >朗读方式
       <select id="speechSource" aria-describedby="speechNote" disabled>
-        <option value="">正在连接本机朗读服务…</option>
+        <option value="">正在准备朗读…</option>
       </select>
     </label>
     <p id="speechNote" class="small muted" role="status"></p>
@@ -46,7 +46,7 @@
     <p class="small muted" id="shadowStatus"></p>
   </div>
   <div class="card form">
-    <h3>学习目标与跟读</h3>
+    <h3>学习目标<span class="desktop-only">与跟读</span></h3>
     <label
       >每天新词数量
       <input type="number" id="setNewPerDay" min="5" max="50" />
@@ -59,7 +59,7 @@
       >每日听写目标（句）
       <input type="number" id="setDictGoal" min="3" max="50" />
     </label>
-    <label
+    <label class="desktop-only"
       >每日口语目标（句）
       <input type="number" id="setSpeakGoal" min="3" max="50" />
     </label>

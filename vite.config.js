@@ -17,7 +17,7 @@ const views = {
   transformIndexHtml: {
     order: "pre",
     handler(html, ctx) {
-      return html.replace(/<!-- view:([a-z]+) -->/g, (_, name) => {
+      return html.replace(/<template data-view="([a-z]+)"><\/template>/g, (_, name) => {
         const file = resolve("src/views", name + ".html");
         ctx.server?.watcher.add(file);
         return readFileSync(file, "utf8");

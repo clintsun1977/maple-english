@@ -23,8 +23,12 @@ function pronounce(w, text) {
   return say ? text.replace(w.w, say) : text;
 }
 
+export function exampleText(w) {
+  return pronounce(w, w.ex);
+}
+
 export function speakExample(w, rate = progress.settings.naturalExamples ? 1 : undefined, onPhase) {
-  return speak(pronounce(w, w.ex), 1, { rate, onPhase });
+  return speak(exampleText(w), 1, { rate, onPhase });
 }
 
 const phases = { listen: "先听一遍", repeat: "轮到你读", again: "再听一遍" };

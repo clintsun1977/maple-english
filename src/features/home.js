@@ -1,4 +1,5 @@
 import { $, $$, toast } from "../core/dom.js";
+import { localServer } from "../core/device.js";
 import { progress, save, today } from "../core/store.js";
 import { DAY, dateKey, startOfToday } from "../core/dates.js";
 import { IDIOM_LIST, FOCUS, FOCUS_NOTE } from "./vocabulary/catalog.js";
@@ -72,6 +73,7 @@ function renderHome() {
     },
   ];
   $("#goals").innerHTML = goals
+    .filter((g) => localServer || g.tab !== "speak")
     .map(
       (g) => `
     <div class="card goal ${g.done ? "done" : ""}" data-go="${g.tab}">
@@ -86,15 +88,23 @@ function renderHome() {
   const cards = entries.filter(([k]) => !k.startsWith("i:")).map(([, c]) => c);
   const idiomCards = entries.filter(([k]) => k.startsWith("i:")).length;
   const avg = (s) => (s.n ? Math.round(s.sum / s.n) : "–");
-  $("#stats").innerHTML = [
+  const stats = [
     ["已学单词", cards.length],
     ["已掌握（间隔≥21天）", cards.filter((c) => c.iv >= 21).length],
     ["已学俗语", idiomCards],
-    ["听写总句数", progress.dictStats.n],
-    ["听写平均分", avg(progress.dictStats)],
-    ["口语总句数", progress.speakStats.n],
-    ["口语平均分", avg(progress.speakStats)],
-  ]
+  ];
+  if (localServer) {
+    stats.push(
+      ["听写总句数", progress.dictStats.n],
+      ["听写平均分", avg(progress.dictStats)],
+      ["口语总句数", progress.speakStats.n],
+      ["口语平均分", avg(progress.speakStats)],
+    );
+  } else {
+    const count = Object.values(progress.days).reduce((n, d) => n + (Number(d?.dict) || 0), 0);
+    stats.push(["听写总句数", count]);
+  }
+  $("#stats").innerHTML = stats
     .map(([k, v]) => `<div class="stat"><b>${v}</b><span class="muted small">${k}</span></div>`)
     .join("");
   const dayNum = Math.floor(startOfToday() / DAY);

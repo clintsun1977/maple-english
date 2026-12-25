@@ -1,11 +1,11 @@
 import { $, $$, esc, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
-import { speak, stopSpeech } from "../../speech/index.js";
+import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { IDIOM_CATS } from "../../content/index.js";
 import { wordDeck, isIdiom } from "./deck.js";
 import { keyOf, IDIOM_LIST, TAGS, pronunciation, matchesWord } from "./catalog.js";
 import { listWord, wordHTML, answerHTML } from "./card.js";
-import { bindExample, speakExample } from "./example.js";
+import { bindExample, exampleText, speakExample } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
 let learnedKind = "all",
@@ -86,7 +86,10 @@ function renderLearned() {
     learnedRevealed = false;
     renderLearned();
   };
-  if (!learnedRevealed) speak(pronunciation(w), 0.9);
+  if (!learnedRevealed) {
+    speak(pronunciation(w), 0.9);
+    if (w.ex) prefetchSpeech(exampleText(w));
+  }
   renderLearnedList();
 }
 function renderLearnedList() {

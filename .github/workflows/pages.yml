@@ -1,0 +1,70 @@
+name: Maple English web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: maple-english-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/cache@v6
+        with:
+          path: .models/kokoro-*
+          key: pages-kokoro-${{ hashFiles('server/model-files.js') }}
+      - run: npm run setup:voice
+      - run: npm run build:pages
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .packaging/pages/
+
+      # The repository also publishes main directly. Let that run finish first,
+      # outside the github-pages environment, so it cannot overwrite the built site.
+      - name: Wait for any automatic branch deployment of this commit
+        timeout-minutes: 4
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..30}; do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=dynamic" \
+              --jq '.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment") | .status' || true)
+            if [[ "$status" == completed ]]; then exit 0; fi
+            if [[ -z "$status" && "$attempt" -ge 3 ]]; then exit 0; fi
+            sleep 5
+          done
+          echo "::warning::Branch deployment is still pending. Continuing with the built site."
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

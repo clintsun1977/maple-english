@@ -49,29 +49,30 @@
     </div>
 
     <main>
+      <p id="loadingViews" role="status" class="muted">正在载入 Maple English…</p>
       <!-- 今日 -->
-      <!-- view:home -->
+      <template data-view="home"></template>
 
       <!-- 单词 -->
-      <!-- view:vocab -->
+      <template data-view="vocab"></template>
 
       <!-- 已学：自由复习所有学过的单词和俗语（不影响复习计划） -->
-      <!-- view:learned -->
+      <template data-view="learned"></template>
 
       <!-- 听写 -->
-      <!-- view:listen -->
+      <template data-view="listen"></template>
 
       <!-- 口语 -->
-      <!-- view:speak -->
+      <template data-view="speak"></template>
 
       <!-- CBC 计划 -->
-      <!-- view:cbc -->
+      <template data-view="cbc"></template>
 
       <!-- 设置 -->
-      <!-- view:settings -->
+      <template data-view="settings"></template>
     </main>
 
-    <!-- view:shadow -->
+    <template data-view="shadow"></template>
     <!-- 添加生词弹窗 -->
     <dialog id="addDlg">
       <form method="dialog" class="form">
@@ -104,6 +105,6 @@
     <div id="speechBusy" role="status" hidden>正在合成语音…</div>
     <div id="toast" role="status"></div>
 
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="./src/main.js"></script>
   </body>
 </html>
