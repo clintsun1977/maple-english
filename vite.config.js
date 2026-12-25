@@ -33,7 +33,8 @@ export default defineConfig(({ mode }) => ({
   preview: localhost,
   build:
     mode === "artifact"
-      ? { target: "es2022", assetsInlineLimit: 100000, modulePreload: false, chunkSizeWarningLimit: 2000 }
+      ? // 单文件预览没有配套的 assets 目录，原图也要一并内联。
+        { target: "es2022", assetsInlineLimit: () => true, modulePreload: false, chunkSizeWarningLimit: 2000 }
       : {
           target: "es2022",
           rolldownOptions: {
