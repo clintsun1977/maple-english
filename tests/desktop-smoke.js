@@ -76,7 +76,7 @@ function cleanup() {
       if (result.status !== 0) {
         console.error("测试启动进程未能关闭", child.pid);
         process.exitCode = 1;
-      }
+      } else children.delete(child);
     } else {
       try {
         process.kill(-child.pid, "SIGTERM");

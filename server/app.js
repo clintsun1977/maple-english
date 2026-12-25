@@ -39,10 +39,12 @@ async function servePage(req, res) {
   const target = publicFile(req.url.split("?")[0]);
   if (target) {
     try {
-      // 同时拒绝文件本身及上级目录的符号链接，避免指向项目私有文件。
-      // relative 遵循当前平台规则，兼容 Windows 的盘符和文件名大小写。
-      if (relative(target.file, await fs.realpath(target.file)) === "") {
-        const bytes = await fs.readFile(target.file);
+      // Windows 的用户目录和 TEMP 可能采用 8.3 短路径或目录联接。先统一项目根目录，
+      // 再核对文件，仍拒绝 dist、assets 或文件本身的符号链接。
+      const [base, file] = await Promise.all([fs.realpath(root), fs.realpath(target.file)]);
+      const expected = resolve(base, relative(root, target.file));
+      if (relative(expected, file) === "") {
+        const bytes = await fs.readFile(file);
         res.writeHead(200, {
           "Content-Type": target.type,
           "Content-Length": bytes.length,

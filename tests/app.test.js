@@ -123,6 +123,21 @@ test("正式版只读构建产物并提供正确 MIME、长度和 HEAD", async (
   assert.equal(post.status, 405);
 });
 
+test("安装目录有长短路径两种写法时能打开首页和资源，仍拒绝指向其他位置的链接", async (t) => {
+  const app = createAppServer(env);
+  const long = resolve(root, "../Maple English 长路径");
+  t.mock.method(fs, "realpath", async (file) => file.replace(root, long));
+  const read = t.mock.method(fs, "readFile", async (file) => Buffer.from(file));
+  for (const name of ["index.html", "assets/card-1.js"]) {
+    const page = await request(app, "/" + name);
+    assert.equal(page.status, 200);
+    assert.equal(page.body, resolve(long, "dist", name));
+  }
+  fs.realpath.mock.mockImplementation(async (file) => (file === root ? long : resolve(long, ".env.local")));
+  assert.equal((await request(app, "/")).status, 404);
+  assert.equal(read.mock.callCount(), 2);
+});
+
 test("拒绝私有文件、路径穿越和符号链接，读取失败不回显路径", async (t) => {
   const app = createAppServer(env);
   const lookup = t.mock.method(fs, "realpath", async () => resolve(root, ".env.local"));
