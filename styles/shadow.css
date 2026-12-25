@@ -8,6 +8,21 @@
 #dictResult [data-shadow] {
   margin-top: 12px;
 }
+#webPractice {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+#webPractice h3 {
+  margin: 0;
+}
+#webPractice p {
+  margin-block: 8px 12px;
+}
+#prepareRecognition {
+  color: var(--ex);
+  min-height: 44px;
+}
 #shadow {
   width: min(534px, 94vw);
   max-height: 92dvh;
@@ -64,6 +79,10 @@ body:has(#shadow[open]) {
 #shadowActivity:not(:empty) {
   margin: 16px 0 8px;
   font-size: 15px;
+}
+#shadowPreparation {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
 }
 #shadowMeter {
   font-size: 14px;
@@ -170,6 +189,17 @@ body:has(#shadow[open]) {
 }
 .shadow-info summary {
   font-weight: normal;
+}
+@media (pointer: coarse) {
+  .line .acts [data-rec],
+  .example-actions button,
+  .shadow-listen button,
+  #shadowClose {
+    min-height: 44px;
+  }
+  #shadowClose {
+    min-width: 44px;
+  }
 }
 @media (max-width: 600px) {
   .example-actions:has([data-shadow]:not([hidden])) {

@@ -5,11 +5,20 @@ import { prepareClips, installRecordings, readRecording } from "./recordings.js"
 // 一次只合成一句。明确点播优先，预热最多保留下一句，翻卡不会积压一串推理。
 const asset = (name) => new URL("./web-voice/" + name, document.baseURI);
 let worker, ready, running, timer;
+let canRelease = false;
 const waiting = [];
 let progress = "正在准备示范音频…";
 
 export function webProgress() {
   return progress;
+}
+
+// 跟读的两个大模型即将加载。只回收已缓存、没有任务的合成器，示范音频仍可播放。
+export function releaseIdleVoice() {
+  if (!canRelease || !ready || running || waiting.length) return;
+  worker.terminate();
+  worker = undefined;
+  ready = canRelease = false;
 }
 
 function status(message) {
@@ -34,6 +43,7 @@ async function finishSetup(activeWorker, cached) {
   setupNote("Kokoro 已就绪 · 正在准备课程示范，可边听边练。");
   const saved = await installRecordings().catch(() => false);
   if (worker !== activeWorker || !ready) return;
+  canRelease = true;
   setupNote(
     saved
       ? "Kokoro 已就绪 · 模型和课程示范已保存在这台设备。"
@@ -45,7 +55,7 @@ function fail(error) {
   clearTimeout(timer);
   worker?.terminate();
   worker = undefined;
-  ready = false;
+  ready = canRelease = false;
   status("模型暂未就绪。可先听已准备好的示范，联网后点其他词句重试。");
   running?.reject(error);
   running = undefined;

@@ -1,4 +1,5 @@
 /* global MAPLE_WASM, MAPLE_MODEL, MAPLE_WEIGHTS */
+import { runtime } from "./runtime.js";
 import { KokoroTTS } from "kokoro-js";
 import { env } from "@huggingface/transformers";
 import { forKokoro } from "../server/pronunciation.js";
@@ -44,16 +45,6 @@ async function weights() {
   if (cached?.hash === hash && cached.bytes?.length === size) return { bytes: cached.bytes, saved: true };
   const bytes = await downloadWeights(new URL(MAPLE_MODEL + "/" + file, base));
   const saved = await saveModel("kokoro", { hash, bytes });
-  return { bytes, saved };
-}
-
-async function runtime() {
-  const cached = await readCached("models", "runtime");
-  if (cached?.name === MAPLE_WASM && cached.bytes?.length) return { bytes: cached.bytes, saved: true };
-  const res = await fetch(wasm.wasmPaths.wasm);
-  if (!res.ok) throw new Error("语音运行库下载失败");
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  const saved = await saveModel("runtime", { name: MAPLE_WASM, bytes });
   return { bytes, saved };
 }
 

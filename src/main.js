@@ -10,7 +10,7 @@ import { initDict, renderDict } from "./features/listen.js";
 import { initSpeaking, resetScene, renderSpeak, stopScene } from "./features/speaking/index.js";
 import { initVocabulary, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
 import { initCoach, clearCoachCache } from "./features/vocabulary/coach.js";
-import { initShadow } from "./features/shadow/practice.js";
+import { canPractice, initShadow } from "./features/shadow/practice.js";
 import { initLearned, shuffleLearned, renderLearned } from "./features/vocabulary/learned.js";
 import { localServer } from "./core/device.js";
 import { mountViews } from "./core/views.js";
@@ -18,10 +18,12 @@ import { EXAMS, isExam } from "./content/topics.js";
 
 await mountViews();
 if (!localServer) {
-  $$(".desktop-only").forEach((el) => (el.hidden = true));
   $("#home .hero-text p").textContent =
     "枪牌和 CASI 各有 9 个考场场景。默认 Bella 声音可直接听全部考场词句，点「听整句」练听力。";
-  $("#shadowStatus").textContent = "网页版支持慢听和留白跟读。录音评分请使用电脑完整版。";
+}
+if (!canPractice) {
+  $$(".practice-only").forEach((el) => (el.hidden = true));
+  $("#shadowStatus").textContent = "要录音跟读，请打开 Maple English 网页版或电脑完整版。";
 }
 
 function showTab(navTab, detail = "") {
@@ -69,7 +71,7 @@ function restoreProfile(tab, detail) {
 }
 
 initLayout();
-const speechReady = Promise.all([initSpeech(), localServer && initShadow()]).then(
+const speechReady = Promise.all([initSpeech(), canPractice && initShadow()]).then(
   ([speechError, shadowError]) => {
     const message = speechError || shadowError;
     if (!message) return;

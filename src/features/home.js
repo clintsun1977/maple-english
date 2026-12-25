@@ -7,6 +7,7 @@ import { wordDeck, studyTopic } from "./vocabulary/deck.js";
 import { dueCards } from "./vocabulary/review.js";
 import { selectTopic, resetVocabulary } from "./vocabulary/index.js";
 import { setDictFocus } from "./listen.js";
+import { canPractice } from "./shadow/practice.js";
 const TIPS = [
   "听不懂的时候，大胆说：<b>Sorry, could you say that again?</b> 加拿大人非常习惯这句话。",
   "CBC 新闻的开头一句就是摘要，先抓住它：<b>谁、发生了什么、在哪里</b>。",
@@ -73,7 +74,7 @@ function renderHome() {
     },
   ];
   $("#goals").innerHTML = goals
-    .filter((g) => localServer || g.tab !== "speak")
+    .filter((g) => canPractice || g.tab !== "speak")
     .map(
       (g) => `
     <div class="card goal ${g.done ? "done" : ""}" data-go="${g.tab}">
@@ -94,16 +95,13 @@ function renderHome() {
     ["已学俗语", idiomCards],
   ];
   if (localServer) {
-    stats.push(
-      ["听写总句数", progress.dictStats.n],
-      ["听写平均分", avg(progress.dictStats)],
-      ["口语总句数", progress.speakStats.n],
-      ["口语平均分", avg(progress.speakStats)],
-    );
+    stats.push(["听写总句数", progress.dictStats.n], ["听写平均分", avg(progress.dictStats)]);
   } else {
     const count = Object.values(progress.days).reduce((n, d) => n + (Number(d?.dict) || 0), 0);
     stats.push(["听写总句数", count]);
   }
+  if (canPractice)
+    stats.push(["口语总句数", progress.speakStats.n], ["口语平均分", avg(progress.speakStats)]);
   $("#stats").innerHTML = stats
     .map(([k, v]) => `<div class="stat"><b>${v}</b><span class="muted small">${k}</span></div>`)
     .join("");

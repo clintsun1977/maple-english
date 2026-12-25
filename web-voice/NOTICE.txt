@@ -30,3 +30,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+English speech recognition and IPA phoneme recognition (Apache License 2.0)
+Wav2Vec2 by Meta AI, English ONNX conversion by Xenova
+https://huggingface.co/Xenova/wav2vec2-base-960h/tree/a19f851b3d42865797e410752b4c570c871e4825
+https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft
+Phoneme ONNX conversion by KXRM
+https://huggingface.co/KXRM/wav2vec2-lv-60-espeak-cv-ft-onnx/tree/e778443e0e8b6326c3f3971fabf9105a563b0610
+The quantized files are distributed in chunks and reassembled unchanged on the device.

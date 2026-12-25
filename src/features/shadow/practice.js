@@ -7,8 +7,68 @@ import { analyzeReference, decodeSpeech, hear } from "./audio.js";
 import { analyzeSpeech } from "./prosody.js";
 import { assess, updateHistory } from "./assessment.js";
 import { showResult } from "./feedback.js";
+import { prepareRecognition } from "./web-recognition.js";
+import { releaseIdleVoice } from "../../speech/web-voice.js";
 
+export const canPractice = localServer || import.meta.env?.MODE === "pages";
 let available = false;
+let preparation;
+
+function reportPreparation(message) {
+  $("#shadowStatus").textContent = message;
+  $("#shadowPreparation").textContent = message;
+}
+
+// 预下载和第一次录音共用准备任务。退出时只保留公开模型下载，不保留录音。
+async function setupRecognition() {
+  releaseIdleVoice();
+  const button = $("#prepareRecognition");
+  button.disabled = true;
+  button.textContent = "正在准备…";
+  reportPreparation("正在检查这台设备上的跟读模型…");
+  try {
+    const saved = await prepareRecognition(reportPreparation);
+    reportPreparation(
+      saved
+        ? "跟读模型已保存在这台设备。打开例句，点「录音跟读」开始。"
+        : "跟读模型已就绪。浏览器未能保存模型，下次打开可能需要重新下载。",
+    );
+    button.hidden = true;
+    return true;
+  } catch (error) {
+    reportPreparation(
+      /[\u4e00-\u9fff]/.test(error.message)
+        ? error.message
+        : "跟读模型下载失败，请检查网络和设备可用空间后重试。",
+    );
+    button.textContent = "重试下载";
+    button.disabled = false;
+    button.hidden = false;
+    return false;
+  }
+}
+
+function prepare(signal) {
+  preparation ??= setupRecognition().finally(() => {
+    // 后台线程空闲一段时间会自动释放，下次练习重新确认状态。
+    preparation = null;
+  });
+  if (!signal) return preparation;
+  // 用户关闭后让本次练习立即释放录音，不等大文件全部下完。
+  const cancelled = new Promise((resolve) =>
+    signal.addEventListener("abort", () => resolve(false), { once: true }),
+  );
+  return Promise.race([preparation, cancelled]);
+}
+
+function canRecord() {
+  return (
+    navigator.mediaDevices?.getUserMedia &&
+    window.MediaRecorder &&
+    window.AudioContext &&
+    window.OfflineAudioContext
+  );
+}
 
 export async function initShadow() {
   const status = $("#shadowStatus");
@@ -18,8 +78,13 @@ export async function initShadow() {
     status.textContent = message;
     return message;
   }
-  if (!localServer) return fail(unavailable);
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !window.OfflineAudioContext) {
+  if (!localServer) {
+    available = true;
+    $("#webPractice").hidden = false;
+    $("#prepareRecognition").onclick = () => prepare();
+    return;
+  }
+  if (!canRecord()) {
     return fail("此浏览器无法录音。请使用新版 Chrome 打开本机地址后重试。");
   }
   try {
@@ -44,13 +109,13 @@ function messageFor(error) {
     NotFoundError: "找不到麦克风。连接设备后再试。",
     NotReadableError: "无法读取麦克风，请检查设备是否被其他程序占用。",
     TimeoutError: "本地识别超时，请稍后再试。",
-    EncodingError: "无法解码录音，请用新版 Chrome 再试。",
+    EncodingError: "无法解码录音，请使用新版 Safari 或 Chrome 再试。",
   };
   return (
     errors[error.name] ||
     (/[\u4e00-\u9fff]/.test(error.message)
       ? error.message
-      : "未能处理这段录音，请检查麦克风和本机服务后重试。")
+      : "未能处理这段录音，请检查麦克风和跟读模型后重试。")
   );
 }
 
@@ -82,6 +147,7 @@ function openPractice({ key, text, pronounce, onPass }) {
     finish = $("#shadowFinish"),
     activity = $("#shadowActivity");
   const out = $("#shadowResult"),
+    setup = $("#shadowPreparation"),
     meter = $("#shadowMeter");
   const demo = $("#shadowDemo"),
     slow = $("#shadowSlow"),
@@ -155,7 +221,7 @@ function openPractice({ key, text, pronounce, onPass }) {
     round = new AbortController();
     const { signal } = round;
     clearRecording();
-    out.hidden = finish.hidden = meter.hidden = true;
+    out.hidden = finish.hidden = meter.hidden = setup.hidden = true;
     out.replaceChildren();
     buttons(true);
     record.disabled = true;
@@ -163,6 +229,9 @@ function openPractice({ key, text, pronounce, onPass }) {
     record.classList.remove("recording");
     activity.textContent = "请允许使用麦克风，看到「正在录音」后开始读。";
     try {
+      if (!canRecord())
+        throw new Error("此页面无法打开麦克风。请在新版 Safari 或 Chrome 中通过 HTTPS 打开网页版。");
+      let models;
       const blob = await capture({
         signal,
         onStart(end) {
@@ -174,9 +243,23 @@ function openPractice({ key, text, pronounce, onPass }) {
           $("#shadowLevel").value = 0;
           $("#shadowTime").textContent = "0 / 20 秒";
           meter.hidden = false;
+          // 麦克风授权成功后才开始自动下载，避免拒绝授权也消耗流量。
+          if (!localServer) {
+            models = prepare(signal);
+            setup.hidden = false;
+            models.then(() => {
+              if (!signal.aborted) setup.hidden = true;
+            });
+          }
           // 本机示范也做一次转写，减少专名、缩写被识别模型听错带来的干扰。
-          if (!referenceTask)
-            referenceTask = analyzeReference(text, spoken, voice, session.signal).catch(() => null);
+          if (!referenceTask) {
+            const reference = async () => {
+              if (models && !(await models)) return null;
+              session.signal.throwIfAborted();
+              return analyzeReference(text, spoken, voice, session.signal);
+            };
+            referenceTask = reference().catch(() => null);
+          }
         },
         onLevel(elapsed, value) {
           $("#shadowLevel").value = value;
@@ -195,21 +278,36 @@ function openPractice({ key, text, pronounce, onPass }) {
       signal.throwIfAborted();
       const recording = analyzeSpeech(samples);
       if (!recording.valid) throw new Error("没听清这一句。请靠近麦克风，等录音开始后再试。");
+      if (models) {
+        activity.textContent = "已录好，正在准备评分。";
+        setup.hidden = false;
+        const ready = await models;
+        signal.throwIfAborted();
+        setup.hidden = true;
+        if (!ready) throw new Error(setup.textContent);
+        activity.textContent = "正在这台设备上比对发音、词句和节奏…";
+      }
       const [analysis, reference] = await Promise.all([hear(samples, signal), referenceTask]);
       signal.throwIfAborted();
       if (!reference?.phones?.length) referenceTask = null;
       if (!analysis.text) throw new Error("没能辨认出英文，请靠近麦克风再试。");
+      if (!localServer && (!reference?.transcript || !reference.phones?.length || !analysis.phones?.length)) {
+        throw new Error("词句或音素识别结果不完整，本次不计分。请先听示范，再读一次。");
+      }
       if (dialog.open && progress === owner)
         display(analysis.text, { ...recording, phones: analysis.phones }, reference, signal);
     } catch (err) {
-      if (!signal.aborted) activity.textContent = messageFor(err);
+      if (!signal.aborted) {
+        if (!localServer) referenceTask = null;
+        activity.textContent = messageFor(err);
+      }
     } finally {
       if (!signal.aborted) {
         stop = null;
         buttons(false);
-        meter.hidden = true;
+        meter.hidden = setup.hidden = true;
         record.disabled = false;
-        record.textContent = "🎙 再读一次";
+        record.textContent = recordingURL ? "🎙 再读一次" : "🎙 重试录音";
         record.classList.remove("recording");
       }
     }

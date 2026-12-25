@@ -115,7 +115,8 @@ try {
   assert.ok(snow.seconds > 2);
   assert.ok(await page.innerText("#flash .ex-zh"));
   assert.ok(await page.isVisible("#flash [data-repeat]"));
-  assert.ok(!(await page.isVisible("#flash [data-shadow]")));
+  assert.ok(await page.isVisible("#flash [data-shadow]"));
+  assert.ok(!requests.some((url) => url.includes("/web-voice/shadow/")), "只听示范不加载录音评分模型");
   await tap("#vocabDock [data-q='2']");
   assert.notEqual(await page.innerText("#flash .word"), "show me");
   await tap("#tabs [data-tab=listen]");

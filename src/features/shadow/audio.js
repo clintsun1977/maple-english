@@ -1,4 +1,6 @@
+import { recognizeRecording } from "./web-recognition.js";
 import { fetchAudio } from "../../speech/audio.js";
+import { trimSilence } from "../../speech/trim.js";
 import { analyzeSpeech } from "./prosody.js";
 
 export async function decodeSpeech(blob) {
@@ -20,12 +22,31 @@ async function fetchPlan(text, spoken, voice, signal) {
   return response.json();
 }
 
+const web = import.meta.env?.MODE === "pages";
+// 同一示范再次练习时复用已完成的音素分析。音频被清出内存后，结果也可一起回收。
+const references = new WeakMap();
 export async function analyzeReference(text, spoken, voice, signal) {
   const audio = await fetchAudio(spoken, voice, signal, "reference");
+  const cached = references.get(audio);
+  if (web && cached?.text === text) return cached.result;
   const samples = await decodeSpeech(audio);
   signal.throwIfAborted();
   const metrics = analyzeSpeech(samples);
   if (!metrics.valid) return null;
+  if (web) {
+    const {
+      text: transcript,
+      phones,
+      plan,
+    } = await recognizeRecording(samples, signal, {
+      text,
+      spoken,
+      british: /^b[fm]_/.test(voice),
+    });
+    const result = { ...metrics, transcript, phones, plan };
+    if (transcript && phones?.length && plan?.length) references.set(audio, { text, result });
+    return result;
+  }
   const [result, plan] = await Promise.all([
     hear(samples, signal).catch(() => null),
     fetchPlan(text, spoken, voice, signal).catch(() => []),
@@ -44,6 +65,8 @@ export function encodePCM(samples) {
 }
 
 export async function hear(samples, signal) {
+  // 停顿和用时已按原始录音统计。推理时跳过录音开始及自动停止前的静音。
+  if (web) return recognizeRecording(trimSilence(samples, 16000), signal);
   const response = await fetch("/api/listen", {
     method: "POST",
     headers: { "Content-Type": "application/octet-stream" },

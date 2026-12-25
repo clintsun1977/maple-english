@@ -3,7 +3,7 @@ import globals from "globals";
 export default [
   js.configs.recommended,
   {
-    files: ["src/**/*.js", "web-voice/worker.js", "tests/*browser.js"],
+    files: ["src/**/*.js", "web-voice/*.js", "tests/*browser.js"],
     languageOptions: { globals: globals.browser },
   },
   {

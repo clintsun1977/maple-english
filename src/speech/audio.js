@@ -29,7 +29,8 @@ export function clearAudioCache() {
 
 export async function fetchAudio(text, voice, signal, prefetch = false) {
   const key = JSON.stringify([voice, text]);
-  const usable = (blob) => blob && (prefetch !== "reference" || blob.type !== "audio/mp4");
+  const usable = (blob) =>
+    blob && (loadAudio !== desktopAudio || prefetch !== "reference" || blob.type !== "audio/mp4");
   const audio = cache.get(key);
   if (usable(audio)) {
     cache.delete(key);

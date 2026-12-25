@@ -1,4 +1,5 @@
-// 独立发布目录只放浏览器需要的静态资产。模型已经在 setup:voice 中按桌面版清单校验。
+// 独立发布目录只放浏览器需要的静态资产。模型已经在 setup:all 中按桌面版清单校验。
+import { buildRecognition } from "./build-recognition.js";
 import { build } from "vite";
 import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -6,7 +7,7 @@ import { revision, files, modelDir, installed } from "../server/model-files.js";
 import { voices } from "../src/speech/voices.js";
 import { createHash } from "node:crypto";
 
-if (!installed()) throw new Error("请先运行 npm run setup:voice");
+if (!installed()) throw new Error("请先运行 npm run setup:all");
 // 首次安装一次下载整组示范，避免逐个请求千余个小文件。安装完成前仍能单独点播。
 const clips = JSON.parse(await readFile("server/recordings.json", "utf8"));
 const offsets = {};
@@ -78,3 +79,4 @@ await cp("server/recordings", resolve(output, "clips"), { recursive: true });
 await copyFile("server/recordings.json", resolve(output, "clips.json"));
 await writeFile(resolve(output, "course-" + version + ".json"), index);
 await writeFile(resolve(output, "course-" + version + ".bin"), pack);
+await buildRecognition(output, runtime);

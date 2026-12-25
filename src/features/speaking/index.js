@@ -5,7 +5,7 @@ import { DAY, dateKey } from "../../core/dates.js";
 import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { SCENARIOS, SCENE_CATS } from "../../content/index.js";
 import { EXAMS, isExam } from "../../content/topics.js";
-import { bindPractice } from "../shadow/practice.js";
+import { bindPractice, canPractice } from "../shadow/practice.js";
 // ---------- 口语情景 ----------
 // 今日推荐：一个没练过的新情景 + 一个 3 天以上没练的旧情景
 function todayScenes() {
@@ -39,7 +39,7 @@ function renderSpeak(requestedId) {
   const list = SCENARIOS.filter((s) => sceneCat === "all" || s.cat === sceneCat);
   const summary = isExam(sceneCat)
     ? ""
-    : localServer
+    : canPractice
       ? `<div class="today-scenes">${pick(fresh, "🆕 今日新情景")}${pick(old, "🔁 今日复习")}
       <div class="muted small">已练 ${doneN} / ${SCENARIOS.length} 个情景</div></div>`
       : `<p class="muted small">选一个情景，听整段对话，也可以逐句慢听、跟读。</p>`;
@@ -64,7 +64,7 @@ function renderSpeak(requestedId) {
         <button id="playAll">${playlist ? "■ 停止" : "▶ 整段播放"}</button>
       </div>
     </div>
-    <p class="muted small">${exam ? "考场模拟对话。听考官怎么问，试着用英语回答。" : "🧑 是对方，🙋 是你。"}${localServer ? "先听示范，再点「录音跟读」。" : ""}挑战模式下只看中文，试着自己说出英文。</p>
+    <p class="muted small">${exam ? "考场模拟对话。听考官怎么问，试着用英语回答。" : "🧑 是对方，🙋 是你。"}${canPractice ? "先听示范，再点「录音跟读」。" : ""}挑战模式下只看中文，试着自己说出英文。</p>
     ${sc.lines
       .map(
         (l, i) => `
@@ -75,7 +75,7 @@ function renderSpeak(requestedId) {
           <div class="zhline">${esc(l.zh)}</div>
         </div>
         <div class="acts">
-          ${localServer && l.who === "you" ? `<button class="rec" data-rec="${i}" hidden>🎙 录音跟读</button>` : ""}
+          ${canPractice && l.who === "you" ? `<button class="rec" data-rec="${i}" hidden>🎙 录音跟读</button>` : ""}
           <button data-play="${i}">🔊 ${l.who === "you" ? "示范" : "听"}</button>
           <button data-slow="${i}">🐢 慢速</button>
         </div>

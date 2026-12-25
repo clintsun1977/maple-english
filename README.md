@@ -4,13 +4,15 @@
 
 ## iPad 网页版
 
-在 Safari 打开 [Maple English 网页版](https://clintsun1977.github.io/maple-english/)，输入名字，点「单词」即可听示范。点「显示答案」听例句，点「0.8× 慢听」或「留白跟读」练习。可在 Safari 里点分享，选择「添加到主屏幕」。无需电脑开机或 API 密钥。
+在 Safari 打开 [Maple English 网页版](https://clintsun1977.github.io/maple-english/)，输入名字，点「单词」即可听示范。点「显示答案」听例句，点「录音跟读」可检查发音，点「留白跟读」可不开麦自行练习。可在 Safari 里点分享，选择「添加到主屏幕」。无需电脑开机或 API 密钥。
 
 - 默认美式女声 Bella，可在「设置」试听和切换六种美式、英式声音。电脑版和网页版共用 Kokoro-82M v1.0 及同一套英文读法。
 - **第一次打开建议连 Wi-Fi。** 网页会自动在后台准备约 105 MB 的模型和运行文件，再保存约 24 MB 的课程示范。期间可以直接点播。首页和「设置 → 朗读设置」显示进度，看到「模型和课程示范已保存在这台设备」就配置好了。
 - 同一浏览器再次打开会复用本机文件。1,030 条示范包括全部考场专栏的 Bella 词卡、例句和模拟对话。其他新句子或音色由设备现场合成，可能需要几秒，最近 80 条合成的教材音频会保留供复听。
 - 打开网页仍需联网。清除网站数据、浏览器回收存储空间、使用无痕模式或更换设备时，可能需要重新配置。模型与课程示范按版本分别更新。
-- 支持听写和整段对话。录音评分及可选 Claude 讲解仍使用电脑完整版。进度保存在当前浏览器里，可在「设置」导入或导出备份。
+- **跟读评分单独准备。** 在「设置 → 录音跟读」点「提前下载跟读模型」，或第一次点「录音跟读」并允许麦克风。首次需额外下载约 450 MB，建议用 Wi-Fi。下载期间保持网页打开。中断后可重试，校验通过且已保存的分段会复用。只听示范时不会下载评分模型。
+- 词卡例句、已学复习、听写答案和对话中自己的台词都可以录音。录音和识别留在当前设备。网页保留练习次数、得分和通过状态，关闭面板就清除录音。可选 Claude 讲解仍需电脑完整版。
+- 首次加载以及长句分析需要一定时间，较旧平板可先关闭其他标签页。麦克风被禁用时，在 Safari 的网站设置中允许访问，再点「再读一次」。
 
 ## Windows 怎么开始
 
@@ -88,7 +90,7 @@
 
 ## 隐私与可选服务
 
-默认使用 [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) 合成示范，用 [Wav2Vec2 英文识别](https://huggingface.co/Xenova/wav2vec2-base-960h) 核对词句，用 [Wav2Vec2 音素识别](https://huggingface.co/KXRM/wav2vec2-lv-60-espeak-cv-ft-onnx) 比较两段语音。录音仅在本机浏览器和本机服务间传递，重录或退出时释放，不写入学习档案。跟读历史记录练习次数、分数和是否通过。启动时会联网检查更新，安装或修复时会下载所需组件。
+默认使用 [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) 合成示范，用 [Wav2Vec2 英文识别](https://huggingface.co/Xenova/wav2vec2-base-960h) 核对词句，用 [Wav2Vec2 音素识别](https://huggingface.co/KXRM/wav2vec2-lv-60-espeak-cv-ft-onnx) 比较两段语音。网页版使用浏览器本机后台线程处理录音，电脑版只交给本机服务。重录或退出时释放录音，不写入学习档案。跟读历史记录练习次数、分数和是否通过。启动时会联网检查更新，安装或修复时会下载所需组件。
 
 ### 可选的 Claude 讲解
 
@@ -117,9 +119,9 @@ npm run dev
 
 ### 构建和验证网页版
 
-运行 `npm run setup:voice` 和 `npm run build:pages`，将静态页面、语音工作线程、运行库和校验后的同版模型输出到 `.packaging/pages/`。推送到 main 后由 `.github/workflows/pages.yml` 发布，不把模型本身提交到 Git。维护预合成示范时在 Mac 上运行 `node scripts/generate-web-clips.js`。电脑端直接从 `server/recordings/` 播放，录音评分仍使用原始 WAV。网页构建会另外生成按版本缓存的整套音频和索引。
+运行 `npm run setup:all` 和 `npm run build:pages`，将静态页面、语音工作线程、运行库和校验后的同版模型输出到 `.packaging/pages/`。推送到 main 后由 `.github/workflows/pages.yml` 发布，不把模型本身提交到 Git。维护预合成示范时在 Mac 上运行 `node scripts/generate-web-clips.js`。电脑端直接从 `server/recordings/` 播放，录音评分仍使用原始 WAV。网页构建会另外生成按版本缓存的整套音频和索引。
 
-运行 `node tests/pages-browser.js` 用 Chrome 测试构建结果，设置 `MAPLE_WEBKIT=1` 可用已安装的 Playwright WebKit 测试。测试会实际播放音频，检查新句合成、切换音色、复听以及刷新后模型和例句缓存是否命中。可追加网页正式地址验证线上发布。
+运行 `node tests/pages-browser.js` 用 Chrome 测试构建结果，设置 `MAPLE_WEBKIT=1` 可用已安装的 Playwright WebKit 测试。测试会实际播放音频，检查新句合成、切换音色、复听以及刷新后模型和例句缓存是否命中。另用 `node tests/web-shadow-browser.js` 验证录音评分、错误示例、重试、权限和模型复用，输入使用课程音轨，不会调用真实麦克风。两项测试可追加网页正式地址验证线上发布。
 
 ### 在 Mac 上制作 Windows x64 完整包
 

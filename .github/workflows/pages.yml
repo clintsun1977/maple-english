@@ -30,9 +30,9 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - uses: actions/cache@v6
         with:
-          path: .models/kokoro-*
-          key: pages-kokoro-${{ hashFiles('server/model-files.js') }}
-      - run: npm run setup:voice
+          path: .models/
+          key: pages-speech-${{ hashFiles('server/*-files.js') }}
+      - run: npm run setup:all
       - run: npm run build:pages
       - uses: actions/upload-pages-artifact@v5
         with:
