@@ -14,6 +14,7 @@ import { initShadow } from "./features/shadow/practice.js";
 import { initLearned, shuffleLearned, renderLearned } from "./features/vocabulary/learned.js";
 import { localServer } from "./core/device.js";
 import { mountViews } from "./core/views.js";
+import { EXAMS, isExam } from "./content/topics.js";
 
 await mountViews();
 if (!localServer) {
@@ -23,14 +24,21 @@ if (!localServer) {
   $("#shadowStatus").textContent = "网页版支持慢听和留白跟读。录音评分请使用电脑完整版。";
 }
 
-function showTab(t) {
-  const navTab = t; // 导航高亮用：俗语也是单词页，只是换成俗语库
-  if (t === "idioms") {
-    setDeck("idioms");
-    t = "vocab";
-  } else if (t === "vocab") setDeck("words");
+function showTab(navTab, detail = "") {
+  const exam = isExam(navTab);
+  const t = navTab === "idioms" || exam ? "vocab" : navTab;
+  if (exam) {
+    if (!Object.hasOwn(EXAMS[navTab].sections, detail)) detail = "";
+    setDeck(navTab, detail || "all");
+  } else if (t === "vocab") setDeck(navTab === "idioms" ? "idioms" : "words");
+  if (t !== "speak" && !exam) detail = "";
   document.body.dataset.tab = t;
-  $$("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === navTab));
+  $$("#tabs button").forEach((b) => {
+    const active = b.dataset.tab === navTab;
+    b.classList.toggle("active", active);
+    if (active) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === t));
   stopScene();
   if (t === "home") renderHome();
@@ -40,22 +48,24 @@ function showTab(t) {
     shuffleLearned();
     renderLearned();
   }
-  if (t === "speak") renderSpeak();
-  history.replaceState(null, "", "#" + navTab);
+  if (t === "speak") renderSpeak(detail);
+  history.replaceState(null, "", "#" + navTab + (detail ? "/" + detail : ""));
+  window.scrollTo(0, 0);
+  $("#tabs .active").scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 $("#tabs").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (b) showTab(b.dataset.tab);
 });
 
-function restoreProfile(tab) {
+function restoreProfile(tab, detail) {
   clearAudioCache();
   clearCoachCache();
   rememberExample("");
   resetScene();
   bindSettings();
   applyFocus();
-  showTab(tab);
+  showTab(tab, detail);
 }
 
 initLayout();
@@ -79,10 +89,10 @@ initHome(showTab);
 initVocabulary(showTab);
 initLearned();
 initDict();
-initSpeaking();
+initSpeaking(showTab);
 initSettings(() => restoreProfile("home"));
 initLogin(async () => {
   await speechReady;
-  const tab = location.hash.slice(1);
-  restoreProfile($$("#tabs button").some((b) => b.dataset.tab === tab) ? tab : "home");
+  const [tab, detail] = location.hash.slice(1).split("/");
+  restoreProfile($$("#tabs button").some((b) => b.dataset.tab === tab) ? tab : "home", detail);
 });

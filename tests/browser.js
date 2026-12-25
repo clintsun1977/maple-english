@@ -21,9 +21,9 @@ const upstream = createServer(async (req, res) => {
         drill: "单独练习 federal government 两遍，再连上后半句。",
       }
     : {
-        stress: ["CASI", "course", "winter"],
-        linking: "轻读 the，接到 CASI。",
-        intonation: "说到 winter 时收低。",
+        stress: ["Show", "turns", "speed"],
+        linking: "轻读 me，接到 a。",
+        intonation: "说到 speed 时收低。",
       };
   res.end(
     JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(hints) }] }),
@@ -146,21 +146,25 @@ try {
   assert.equal(await page.locator("#speechSource option[value=browser]").count(), 0);
   if (installed()) await page.route("**/api/speech", fakeLocalAudio);
   await tab("vocab");
-  assert.equal(await text("#deckCount"), "6414");
+  assert.equal(await text("#deckCount"), "6614");
   for (const [tag, word, n] of [
-    ["firearms", "PAL", 40],
-    ["casi", "CASI", 60],
+    ["firearms", "walk me through", 100],
+    ["casi", "show me", 100],
     ["slang", "meme", 40],
     ["chat", "LOL", 40],
   ]) {
-    await click("[data-topic=" + tag + "]");
+    if (tag === "firearms" || tag === "casi") await tab(tag);
+    else {
+      await tab("vocab");
+      await click("[data-topic=" + tag + "]");
+    }
     assert.equal(await text("#flash .word"), word);
     assert.equal(await page.locator("#deckList .deckitem").count(), n);
     await click("#fReveal");
     assert.ok(await text("#flash .ex-zh"));
     if (tag === "casi") {
-      // 翻卡前刚读过单词 Cassie。等例句实际播放后再测语速，避免取到单词的 0.855×。
-      const example = "I'm taking the Cassie Level 1 course this winter.";
+      // 翻卡前刚读过短语 show me。等例句实际播放后再测语速，避免取到单词的 0.855×。
+      const example = "Show me a few beginner turns at walking speed.";
       await page.waitForFunction((line) => window.spoken.at(-1)?.text === line, example);
       const first = await page.evaluate(() => window.spoken.at(-1));
       assert.equal(first.rate, 1);
@@ -175,14 +179,14 @@ try {
       await page.waitForSelector('#flash [data-repeat][aria-pressed="false"]');
       assert.equal(await page.evaluate(() => window.spoken.length), before + 2);
       await click("#flash [data-tip]");
-      assert.ok((await text("#fExTip")).includes("taking"));
+      assert.ok((await text("#fExTip")).includes("show"));
       assert.equal(coachCalls.length, 0);
       await click("#fExTip .coach-request button");
       await page.waitForSelector("#fExTip mark");
-      assert.equal(await text("#fExTip mark"), "CASI");
+      assert.equal(await text("#fExTip mark"), "Show");
       assert.equal(coachCalls.length, 1);
       assert.equal(coachCalls[0].model, "claude-sonnet-5-6");
-      assert.equal(coachCalls[0].messages[0].content, "I'm taking the CASI Level 1 course this winter.");
+      assert.equal(coachCalls[0].messages[0].content, example);
       assert.equal(await text("#fExTip [lang=en]"), coachCalls[0].messages[0].content);
       const beforeReplay = await page.evaluate(() => window.spoken.length);
       await click("#fExPlay");
@@ -228,12 +232,42 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await tab("vocab");
   await click("[data-topic=casi]");
-  assert.equal(await text("#flash .word"), "Level 1 instructor");
+  assert.equal(await text("#flash .word"), "link your turns");
   await click("#fReveal");
   await page.waitForFunction(() => Math.abs(window.spoken.at(-1)?.rate - 0.95) < 0.001);
   await click("#flash [data-tip]");
   assert.equal(coachCalls.length, 1);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await click("#examSections [data-section=feedback]");
+  assert.match(page.url(), /#casi\/feedback$/);
+  assert.equal(await text("#deckCount"), "20");
+  assert.equal(await text("#flash .word"), "what did you notice");
+  await click('#vocabMode [data-mode="listen"]');
+  assert.equal(await text("#fPlay"), "🔊 重听整句");
+  assert.equal(await page.locator("#flash .ex").count(), 0);
+  await page.waitForFunction(() =>
+    window.spoken.at(-1)?.text.toLowerCase().startsWith("what did you notice"),
+  );
+  await click("#fReveal");
+  assert.equal((await text("#fEx mark")).toLowerCase(), "what did you notice");
+  await click("#examDialog");
+  assert.equal(await page.locator("#dialog .line").count(), 8);
+  assert.equal(await text("#dialog .exam-role"), "考官");
+  assert.ok(await page.isVisible('#scenes [data-s="casi-feedback"].active'));
+  await click("#backToExam");
+  assert.equal(await text("#examProgress"), "已学 0 / 20");
+  await page.reload();
+  await page.waitForSelector("#examHeader");
+  assert.equal(await text("#flash .word"), "what did you notice");
+  await tab("firearms");
+  assert.equal(await text("#examProgress"), "已学 1 / 100");
+  await click("#examSections [data-section=identify]");
+  await click("#vocab details summary");
+  await page.fill("#deckSearch", "dummy round");
+  assert.ok((await text("#deckList")).includes("dummy round"));
+  await tab("vocab");
+  assert.equal(await text("#deckCount"), "6614");
+  assert.ok(await page.isHidden("#examHeader"));
   assert.deepEqual(errors, []);
   console.log("PASS profiles, export/import, vocabulary, speaking, listening and mobile");
 } finally {

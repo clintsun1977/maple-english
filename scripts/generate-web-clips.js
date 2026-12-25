@@ -40,6 +40,13 @@ function addCards(cards) {
 }
 for (const focus of ["balanced", "life", "news"]) addCards(computeBase(focus).slice(0, 15));
 for (const tag of Object.keys(VOCAB_TOPICS)) addCards(VOCAB_SPLIT.groups[tag].slice(0, 5));
+// 考试练习会连续播放整句，即使设备还在准备模型也能跟上。
+for (const tag of ["firearms", "casi"]) {
+  addCards(VOCAB_SPLIT.groups[tag].filter((word) => word.section));
+  for (const scene of SCENARIOS.filter((scene) => scene.cat === tag)) {
+    for (const line of scene.lines) texts.add(line.en);
+  }
+}
 addCards(IDIOM_LIST.slice(0, 5));
 for (const level of [1, 2, 3]) {
   for (const line of DICTATION.filter((d) => d.lv === level).slice(0, 5)) texts.add(line.en);

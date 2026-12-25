@@ -1,13 +1,14 @@
 import { $, $$, toast, esc } from "../../core/dom.js";
 import { layout } from "../../core/layout.js";
+import { EXAMS } from "../../content/topics.js";
 import { progress, today, save } from "../../core/store.js";
 import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { TAGS, keyOf, pronunciation } from "./catalog.js";
-import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday } from "./deck.js";
+import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday, vocabDeck } from "./deck.js";
 import { nextState, ivLabel, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML } from "./card.js";
-import { bindExample, exampleText, speakExample } from "./example.js";
+import { bindExample, exampleText, speakExample, sentenceHTML } from "./example.js";
 let queue = [],
   qPos = 0,
   revealed = false,
@@ -24,12 +25,19 @@ function renderFlash() {
   $("#vocabQueueInfo").textContent =
     queue.length > qPos ? `剩余 ${queue.length - qPos} 张（新词 ${nNew}）` : "";
   const dock = $("#vocabDock");
+  const exam = EXAMS[vocabDeck];
+  if (exam) {
+    const cards = studyDeck();
+    const seen = cards.filter((w) => progress.cards[keyOf(w)]).length;
+    $("#examProgress").textContent = `已学 ${seen} / ${cards.length}`;
+    $("#examDialog").dataset.section = queue[qPos]?.section || "";
+  }
   if (qPos >= queue.length) {
     stopSpeech();
     if (studyTopic !== "all") {
       const left = studyDeck().filter((w) => !progress.cards[keyOf(w)]).length;
       const n = Math.min(5, left);
-      el.innerHTML = `<h2>${TAGS[studyTopic]}</h2><p class="muted">${
+      el.innerHTML = `<h2>${exam?.title || TAGS[studyTopic]}</h2><p class="muted">${
         left
           ? `今日新词目标已完成，本专题还有 ${left} 个新词可加练。`
           : "本专题已全部学过，目前没有到期的复习词。"
@@ -52,16 +60,22 @@ function renderFlash() {
   }
   const w = queue[qPos],
     c = progress.cards[keyOf(w)];
-  const tagName = tagsFor()[w.tag] || w.tag;
+  const tagName = exam?.sections[w.section] || tagsFor()[w.tag] || w.tag;
   const isNew = !c;
+  const hearSentence = exam && vocabMode === "listen" && !revealed;
   let html = `<span class="tagpill">${isNew ? (isIdiom() ? "🆕 新俗语 · " : "🆕 新词 · ") : "🔁 复习 · "}${esc(tagName)}</span>`;
   if (vocabMode === "listen" && !revealed) {
-    html += `<div class="word">🎧</div><p class="muted">先听，在心里想它的意思${isIdiom() ? "" : "和拼写"}，再点「显示答案」。</p>`;
+    html += hearSentence
+      ? `<div class="word">🎧</div><p class="muted">听一遍考场原句，想想这句话是什么意思，再看答案。</p>`
+      : `<div class="word">🎧</div><p class="muted">先听，在心里想它的意思${isIdiom() ? "" : "和拼写"}，再点「显示答案」。</p>`;
   } else {
     html += wordHTML(w);
+    if (exam && !revealed) {
+      html += `<button class="ex" id="examPreview" lang="en" title="听考场例句">🔈 ${sentenceHTML(w)}</button>`;
+    }
   }
   // 主要按钮放在 dock 里（右手/左手布局时固定在屏幕边上，方便大拇指点）
-  let dockHtml = `<button id="fPlay">🔊 发音</button>`;
+  let dockHtml = `<button id="fPlay">🔊 ${hearSentence ? "重听整句" : "发音"}</button>`;
   if (revealed) {
     html += answerHTML(w, "fEx");
     // 只保留"记得 / 忘了"两档：记得=按记忆规律拉长间隔，忘了=几张后再出现
@@ -83,13 +97,15 @@ function renderFlash() {
   el.innerHTML = html;
   dock.innerHTML = dockHtml;
   dock.classList.toggle("pre", !revealed); // 显示答案前不画底板，避免占位处出现空白框
-  $("#fPlay").onclick = () => speak(pronunciation(w), 0.9);
+  const play = () => (hearSentence ? speakExample(w) : speak(pronunciation(w), 0.9));
+  $("#fPlay").onclick = play;
+  if ($("#examPreview")) $("#examPreview").onclick = () => speakExample(w);
   if ($("#fReveal")) $("#fReveal").onclick = reveal;
   bindExample(w, "fEx");
   $$("[data-q]", dock).forEach((b) => (b.onclick = () => rate(+b.dataset.q)));
   if (!revealed) {
-    speak(pronunciation(w), 0.9);
-    if (w.ex) prefetchSpeech(exampleText(w));
+    play();
+    if (w.ex) prefetchSpeech(hearSentence ? pronunciation(w) : exampleText(w));
   }
 }
 function extraNew(n) {
@@ -114,7 +130,9 @@ function reveal() {
   }
   const w = queue[qPos];
   if (w && w.ex) speakExample(w);
-  if (queue[qPos + 1]) prefetchSpeech(pronunciation(queue[qPos + 1]));
+  const next = queue[qPos + 1];
+  if (next)
+    prefetchSpeech(EXAMS[vocabDeck] && vocabMode === "listen" ? exampleText(next) : pronunciation(next));
 }
 function rate(q) {
   const w = queue[qPos],

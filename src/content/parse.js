@@ -17,11 +17,12 @@ export function parseDefinitions(text) {
 }
 
 // 完整词卡按 单词|中文|音标|英文释义|例句|例句中文|可选朗读文本 编写。
-export function parseCards(tag, text) {
+export function parseCards(tag, text, section) {
   const words = [];
   const definitions = {};
   for (const [w, zh, ipa, en, ex, exZh, say] of rows(text)) {
     const word = { w, zh, ex, tag };
+    if (section) word.section = section;
     words.push(word);
     definitions[vocabKey(word)] = { ipa, en, exZh, say };
   }

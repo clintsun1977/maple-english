@@ -4,6 +4,7 @@ import { progress, save } from "../../core/store.js";
 import { DAY, dateKey } from "../../core/dates.js";
 import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { SCENARIOS, SCENE_CATS } from "../../content/index.js";
+import { EXAMS, isExam } from "../../content/topics.js";
 import { bindPractice } from "../shadow/practice.js";
 // ---------- 口语情景 ----------
 // 今日推荐：一个没练过的新情景 + 一个 3 天以上没练的旧情景
@@ -19,7 +20,12 @@ let sceneId = null,
   sceneCat = "all",
   hideEn = false,
   playlist = null;
-function renderSpeak() {
+function renderSpeak(requestedId) {
+  const requested = requestedId && SCENARIOS.find((s) => s.id === requestedId);
+  if (requested) {
+    sceneId = requested.id;
+    sceneCat = requested.cat;
+  }
   const { fresh, old } = todayScenes();
   if (!sceneId || !SCENARIOS.some((s) => s.id === sceneId)) sceneId = (fresh || old || SCENARIOS[0]).id;
   const doneN = SCENARIOS.filter((s) => progress.sceneDone[s.id]).length;
@@ -31,10 +37,12 @@ function renderSpeak() {
     .map(([k, n]) => `<button data-c="${k}" class="${k === sceneCat ? "active" : ""}">${n}</button>`)
     .join("");
   const list = SCENARIOS.filter((s) => sceneCat === "all" || s.cat === sceneCat);
-  const summary = localServer
-    ? `<div class="today-scenes">${pick(fresh, "🆕 今日新情景")}${pick(old, "🔁 今日复习")}
+  const summary = isExam(sceneCat)
+    ? ""
+    : localServer
+      ? `<div class="today-scenes">${pick(fresh, "🆕 今日新情景")}${pick(old, "🔁 今日复习")}
       <div class="muted small">已练 ${doneN} / ${SCENARIOS.length} 个情景</div></div>`
-    : `<p class="muted small">选一个情景，听整段对话，也可以逐句慢听、跟读。</p>`;
+      : `<p class="muted small">选一个情景，听整段对话，也可以逐句慢听、跟读。</p>`;
   $("#scenes").innerHTML = `${summary}
     <div class="filters">${cats}</div>
     <div class="scene-grid">${list
@@ -44,6 +52,10 @@ function renderSpeak() {
       )
       .join("")}</div>`;
   const sc = SCENARIOS.find((s) => s.id === sceneId);
+  const exam = EXAMS[sc.cat];
+  const back = $("#backToExam");
+  back.hidden = !exam;
+  if (exam) back.textContent = "← " + exam.title + " · " + exam.sections[sc.id.slice(sc.cat.length + 1)];
   $("#dialog").innerHTML = `
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <h3 style="margin:0">${sc.icon} ${esc(sc.title)}</h3>
@@ -52,12 +64,12 @@ function renderSpeak() {
         <button id="playAll">${playlist ? "■ 停止" : "▶ 整段播放"}</button>
       </div>
     </div>
-    <p class="muted small">🧑 是对方，🙋 是你。${localServer ? "先听示范，再点「录音跟读」。" : ""}挑战模式下只看中文，试着自己说出英文。</p>
+    <p class="muted small">${exam ? "考场模拟对话。听考官怎么问，试着用英语回答。" : "🧑 是对方，🙋 是你。"}${localServer ? "先听示范，再点「录音跟读」。" : ""}挑战模式下只看中文，试着自己说出英文。</p>
     ${sc.lines
       .map(
         (l, i) => `
       <div class="line ${l.who}" data-i="${i}">
-        <div class="who">${l.who === "you" ? "🙋" : "🧑"}</div>
+        <div class="who${exam ? " exam-role" : ""}">${exam ? (l.who === "you" ? "你" : "考官") : l.who === "you" ? "🙋" : "🧑"}</div>
         <div class="body">
           <div class="en ${hideEn ? "hidden" : ""}" title="${hideEn ? "点击显示" : ""}">${esc(l.en)}</div>
           <div class="zhline">${esc(l.zh)}</div>
@@ -137,11 +149,18 @@ export function resetScene() {
   sceneCat = "all";
   hideEn = false;
 }
-export function initSpeaking() {
+export function initSpeaking(showTab) {
+  $("#backToExam").onclick = () => {
+    const scene = SCENARIOS.find((s) => s.id === sceneId);
+    showTab(scene.cat, scene.id.slice(scene.cat.length + 1));
+  };
   $("#scenes").addEventListener("click", (e) => {
     const c = e.target.closest("[data-c]");
     if (c) {
+      stopScene();
       sceneCat = c.dataset.c;
+      if (sceneCat !== "all") sceneId = SCENARIOS.find((s) => s.cat === sceneCat).id;
+      history.replaceState(null, "", "#speak" + (sceneCat === "all" ? "" : "/" + sceneId));
       renderSpeak();
       return;
     }
@@ -149,6 +168,7 @@ export function initSpeaking() {
     if (!b) return;
     stopScene();
     sceneId = b.dataset.s;
+    history.replaceState(null, "", "#speak/" + sceneId);
     renderSpeak();
     $("#dialog").scrollIntoView({ behavior: "smooth", block: "start" });
   });

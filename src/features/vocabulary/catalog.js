@@ -5,6 +5,7 @@ const pronunciation = (w) => extraOf(w).say || w.w;
 function matchesWord(w, q) {
   if (!q || w.w.toLowerCase().includes(q) || (w.zh || "").toLowerCase().includes(q)) return true;
   const x = extraOf(w);
+  if (w.section && (w.ex.toLowerCase().includes(q) || x.exZh.includes(q))) return true;
   return x.say && (x.en.toLowerCase().includes(q) || w.w.replace(/[.;]/g, "").toLowerCase().includes(q));
 }
 // 词库分组：基础词单独放最前，其余按类别分组，核心词用固定种子打乱
@@ -31,6 +32,11 @@ const VOCAB_SPLIT = (() => {
   }
   return { initial, groups };
 })();
+
+// 考场练习只收录带场景的听说词卡，原课程术语和缩写仍可在总词库查阅。
+export function examCards(tag, section = "all") {
+  return VOCAB_SPLIT.groups[tag].filter((w) => w.section && (section === "all" || w.section === section));
+}
 // 学习方向：决定新词出现顺序。均衡=各类按比例穿插；新闻/生活为主=该类出现得更早更密
 const FOCUS = { balanced: "⚖️ 均衡", news: "📰 新闻为主", life: "🏠 生活为主" };
 const FOCUS_NOTE = {

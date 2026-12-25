@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync, statSync } from "node:fs";
 import test from "node:test";
+import { EXAMS, isExam } from "../src/content/topics.js";
+import { examCards, extraOf, matchesWord } from "../src/features/vocabulary/catalog.js";
 import {
   VOCAB,
   VOCAB_INITIAL,
@@ -18,7 +21,7 @@ test("词库按原学习顺序加载，每张词卡都有释义、音标和双�
   assert.equal(VOCAB_INITIAL, 124);
   assert.equal(VOCAB[0].w, "federal");
   assert.equal(VOCAB[VOCAB_INITIAL].w, "apartment");
-  assert.equal(new Set(VOCAB.map(vocabKey)).size, 6414);
+  assert.equal(new Set(VOCAB.map(vocabKey)).size, 6614);
   for (const word of VOCAB) {
     const key = vocabKey(word);
     const info = EXTRA[key];
@@ -33,7 +36,7 @@ test("四个专题独立计数，缩写保留英文全称和朗读提示", () =>
     counts[tag] = words.length;
     assert.equal(new Set(words.map(vocabKey)).size, words.length);
   }
-  assert.deepEqual(counts, { firearms: 40, casi: 60, slang: 40, chat: 40 });
+  assert.deepEqual(counts, { firearms: 140, casi: 160, slang: 40, chat: 40 });
   assert.equal(EXTRA["chat:lol"].en, "laughing out loud");
   assert.equal(EXTRA["chat:lol"].say, "L O L");
 });
@@ -62,7 +65,7 @@ test("三级听写和情景对话完整，情景 ID 可继续关联学习进度"
     [363, 347, 294],
   );
   assert.ok(DICTATION.every((line) => line.en && line.zh));
-  assert.equal(SCENARIOS.length, 100);
+  assert.equal(SCENARIOS.length, 110);
   assert.equal(new Set(SCENARIOS.map((scene) => scene.id)).size, SCENARIOS.length);
   const categories = new Set(SCENE_CATS.map(([tag]) => tag));
   for (const scene of SCENARIOS) {
@@ -71,5 +74,39 @@ test("三级听写和情景对话完整，情景 ID 可继续关联学习进度"
       scene.lines.every((line) => ["them", "you"].includes(line.who) && line.en && line.zh),
       scene.id,
     );
+  }
+});
+
+test("考试专栏每组 20 张，考官与学员轮流对话，词卡能从整句查到", () => {
+  for (const [tag, { sections }] of Object.entries(EXAMS)) {
+    assert.equal(examCards(tag).length, 100);
+    for (const section of Object.keys(sections)) {
+      const cards = examCards(tag, section);
+      assert.equal(cards.length, 20);
+      for (const card of cards) {
+        assert.doesNotMatch(card.w, /[A-Z]{2}|[A-Z]\./);
+        assert.ok(!extraOf(card).say);
+        assert.ok(card.ex.toLowerCase().includes(card.w.toLowerCase()), card.w);
+        assert.ok(matchesWord(card, card.ex.toLowerCase()));
+        assert.ok(matchesWord(card, extraOf(card).exZh));
+      }
+      const scene = SCENARIOS.find((s) => s.id === tag + "-" + section);
+      assert.equal(scene.cat, tag);
+      assert.equal(scene.lines.length, 8);
+      scene.lines.forEach(({ who }, i) => assert.equal(who, i % 2 ? "you" : "them"));
+    }
+  }
+  const shared = Object.keys(EXAMS).map((tag) => examCards(tag).find((card) => card.w === "show me"));
+  assert.notEqual(vocabKey(shared[0]), vocabKey(shared[1]));
+});
+
+test("两个考场专栏所有词、例句和对话都有可直接播放的默认音频", () => {
+  const folder = new URL("../web-voice/", import.meta.url);
+  const clips = JSON.parse(readFileSync(new URL("clips.json", folder), "utf8"));
+  const cards = VOCAB.filter((w) => w.section);
+  const lines = SCENARIOS.filter((s) => isExam(s.cat)).flatMap((s) => s.lines.map((l) => l.en));
+  for (const text of [...cards.flatMap((w) => [w.w, w.ex]), ...lines]) {
+    assert.match(clips[text] || "", /^[a-f0-9]{16}\.m4a$/, text);
+    assert.ok(statSync(new URL("clips/" + clips[text], folder)).size > 512, text);
   }
 });

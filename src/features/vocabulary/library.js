@@ -2,8 +2,10 @@ import { $, $$, esc, askConfirm, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
 import { lastEx } from "../../core/examples.js";
 import { speak } from "../../speech/index.js";
-import { tagsFor, deck, wordDeck, deckFilter, filterDeck } from "./deck.js";
-import { keyOf, matchesWord } from "./catalog.js";
+import { tagsFor, deck, wordDeck, deckFilter, filterDeck, vocabDeck } from "./deck.js";
+import { extraOf, keyOf, matchesWord } from "./catalog.js";
+import { isExam } from "../../content/topics.js";
+import { sentenceHTML } from "./example.js";
 import { listWord } from "./card.js";
 function renderDeck() {
   const tags = [["all", "全部"], ...Object.entries(tagsFor())];
@@ -32,6 +34,13 @@ function renderDeck() {
               : `<span class="muted">${new Date(c.due).toLocaleDateString()} 复习</span>`;
         const del =
           w.tag === "mine" ? `<button class="del" data-del="${esc(w.w)}" title="删除">✕</button>` : "";
+        if (isExam(vocabDeck)) {
+          return `<div class="exam-entry">
+            <div class="deckitem">${listWord(w)}${st}</div>
+            <button class="exam-line" data-say="${esc(w.ex)}" lang="en">🔈 ${sentenceHTML(w)}</button>
+            <div class="muted small">${esc(extraOf(w).exZh)}</div>
+          </div>`;
+        }
         return `<div class="deckitem">${listWord(w)}<span class="st">${st}</span>${del}</div>`;
       })
       .join("") || `<p class="muted">还没有内容</p>`;
@@ -65,7 +74,7 @@ export function initLibrary(onChange) {
   $("#deckSearch").addEventListener("input", () => renderDeck());
   $("#deckList").addEventListener("click", async (e) => {
     const s = e.target.closest("[data-say]");
-    if (s) speak(s.dataset.say, 0.9);
+    if (s) speak(s.dataset.say, s.classList.contains("exam-line") ? 1 : 0.9);
     const d = e.target.closest("[data-del]");
     if (d && (await askConfirm(`删除生词 "${d.dataset.del}"？`))) {
       progress.custom = progress.custom.filter((w) => w.w !== d.dataset.del);

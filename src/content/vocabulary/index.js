@@ -34,6 +34,8 @@ import firearms from "./topics/firearms.js";
 import casi from "./topics/casi.js";
 import slang from "./topics/slang.js";
 import chat from "./topics/chat.js";
+import firearmsExam from "./topics/firearms-exam.js";
+import casiExam from "./topics/casi-exam.js";
 
 // 顺序会影响新词的学习顺序和同名词的释义，新增内容追加到对应列表末尾。
 const wordLists = [
@@ -43,7 +45,7 @@ const wordLists = [
 ];
 const cardSets = [
   law, currentAffairs, dailyLife, outdoors, advanced, spoken, firearms, casi, slang,
-  chat,
+  chat, ...firearmsExam, ...casiExam,
 ];
 
 export const VOCAB_INITIAL = initial.length;

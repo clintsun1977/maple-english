@@ -1,5 +1,11 @@
 // 每次只练一个听点。按短语优先级匹配，避免跨标点建议连读。
 const cues = [
+  [
+    /\bwalk me through\b/i,
+    "把 walk me through 连成一组。听清 through 的 th 气流声，再听考官要你解释哪件事。",
+  ],
+  [/\bshow me\b/i, "重读 show，轻读 me，把 Show me 和后面要示范的动作连起来说。"],
+  [/\blink your turns\b/i, "把 link 的尾音 k 接到轻读的 your，重音落在 turns 上。"],
   [/\bcan i\b/i, "试着把 Can 末尾的 n 接到 I 的开头，先连说 Can I，再接后面的动词。"],
   [/\bdid you\b/i, "留意 did you。说得快时，d 和后面的 y 音可能合成类似 jump 开头的音。"],
   [/\bcould you\b/i, "先慢读 could you，再试着把 d 和 y 音连起来，听听是否像 jump 开头的音。"],

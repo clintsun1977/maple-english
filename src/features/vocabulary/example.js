@@ -5,9 +5,18 @@ import { extraOf, keyOf } from "./catalog.js";
 import { bindPractice } from "../shadow/practice.js";
 import { bindCoach } from "./coach.js";
 
+export function sentenceHTML(w) {
+  const start = w.section ? w.ex.toLowerCase().indexOf(w.w.toLowerCase()) : -1;
+  if (start < 0) return esc(w.ex);
+  const end = start + w.w.length;
+  return (
+    esc(w.ex.slice(0, start)) + "<mark>" + esc(w.ex.slice(start, end)) + "</mark>" + esc(w.ex.slice(end))
+  );
+}
+
 export function exampleHTML(w, id) {
   const { exZh } = extraOf(w);
-  return `<button class="ex" id="${id}" lang="en" title="点击朗读例句">🔈 ${esc(w.ex)}</button>
+  return `<button class="ex" id="${id}" lang="en" title="点击朗读例句">🔈 ${sentenceHTML(w)}</button>
     ${exZh ? `<div class="ex-zh">${esc(exZh)}</div>` : ""}
     <div class="example-actions" id="${id}Actions">
       <button data-slow>0.8× 慢听</button>

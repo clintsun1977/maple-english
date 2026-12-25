@@ -42,6 +42,11 @@ export default defineConfig(({ mode }) => ({
               codeSplitting: {
                 groups: [
                   {
+                    name: "exam-english",
+                    priority: 10,
+                    test: /src[/\\]content[/\\](vocabulary[/\\]topics[/\\](firearms|casi)-exam|scenarios[/\\]exams)\.js$/,
+                  },
+                  {
                     name: "definitions",
                     priority: 10,
                     test: /src[/\\]content[/\\]vocabulary[/\\]definitions/,
