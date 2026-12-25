@@ -1,7 +1,7 @@
 import { $, esc } from "../../core/dom.js";
 import { progress } from "../../core/store.js";
 import { speak, stopSpeech } from "../../speech/index.js";
-import { extraOf, keyOf } from "./catalog.js";
+import { extraOf, keyOf, pronunciation } from "./catalog.js";
 import { bindPractice } from "../shadow/practice.js";
 import { bindCoach } from "./coach.js";
 
@@ -42,7 +42,15 @@ export function speakExample(w, rate = progress.settings.naturalExamples ? 1 : u
 
 const phases = { listen: "先听一遍", repeat: "轮到你读", again: "再听一遍" };
 
-export function bindExample(w, id) {
+export function cardAudio(card, sentenceFirst = false) {
+  if (!card) return [];
+  const word = pronunciation(card);
+  if (!card.ex) return [word];
+  const sentence = exampleText(card);
+  return sentenceFirst ? [sentence, word] : [word, sentence];
+}
+
+export function bindExample(w, id, upcoming) {
   const actions = $("#" + id + "Actions");
   if (!actions) return;
   $("#" + id).onclick = $("#" + id + "Play").onclick = () => speakExample(w);
@@ -64,6 +72,7 @@ export function bindExample(w, id) {
   bindPractice($("[data-shadow]", actions), {
     key: "card:" + keyOf(w),
     text: w.ex,
+    upcoming,
     pronounce: (text) => pronounce(w, text),
   });
 }

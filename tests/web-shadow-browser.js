@@ -22,9 +22,27 @@ const downloads = [];
 
 // 音轨只连接到 MediaStream，不连接到扬声器。无论浏览器有无麦克风权限都不使用真实设备。
 function fakeMic() {
+  // 记录实际交给 Kokoro 的文本和完成事件，验证慢听复用了后台准备的音频。
+  window.synthesized = [];
+  window.played = [];
+  const WorkerClass = window.Worker;
+  window.Worker = class extends WorkerClass {
+    constructor(...args) {
+      super(...args);
+      this.addEventListener("message", ({ data }) => {
+        if (data.type === "audio") window.synthesized.push(this.line);
+      });
+    }
+    postMessage(data, ...args) {
+      this.line = data.text;
+      super.postMessage(data, ...args);
+    }
+  };
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function () {
     this.muted = true;
+    if (this.src.startsWith("blob:"))
+      this.addEventListener("playing", () => window.played.push(this.playbackRate), { once: true });
     return play.call(this);
   };
   const mic = (window.mic = { tracks: [], buffers: {}, sample: "wrong", calls: 0 });
@@ -75,6 +93,18 @@ try {
   await page.addInitScript(fakeMic);
   const tap = (selector) => page.locator(selector).tap();
   const start = "#flash [data-shadow]";
+  const noRecording = async () => {
+    assert.equal(await page.evaluate(() => window.mic.calls), 0, "加载模型不应请求麦克风");
+    assert.equal(await page.isVisible("#shadow"), false, "加载模型不应打开录音面板");
+  };
+  const waitUntilPrepared = async () => {
+    await page.waitForFunction(
+      () => document.querySelector("#shadowStatus").textContent.includes("跟读模型已保存在这台设备"),
+      null,
+      { timeout: 240000 },
+    );
+    await noRecording();
+  };
   const attempt = async (selector, sample) => {
     await page.evaluate((s) => (window.mic.sample = s), sample);
     const began = Date.now();
@@ -112,11 +142,35 @@ try {
   await tap("#fReveal");
   assert.equal(await page.innerText("#flash .word"), "federal");
   await page.evaluate(loadClips, { wrong, right });
-  assert.equal(await page.evaluate(() => window.mic.calls), 0);
+  await noRecording();
   assert.equal(downloads.length, 0, "普通朗读不应下载跟读模型");
+  await tap(start);
+  await page.waitForSelector("#shadowLoadNotice");
+  assert.match(await page.innerText("#shadowLoadNotice"), /加载完成|加载中/);
+  await tap(start);
+  await noRecording();
+  await page.waitForFunction(
+    () => /\d+%/.test(document.querySelector("#shadowLoadNotice").innerText),
+    null,
+    { timeout: 240000 },
+  );
+  await noRecording();
+  await waitUntilPrepared();
+  // 下载结束后仍需用户主动再点一次，才允许进入录音面板。
   assert.match(await attempt(start, "wrong"), /再练词句/);
   assert.ok(!(await page.isVisible("#shadowFinish")));
   assert.ok(await page.isVisible("[data-chunk]"));
+  const chunk = (await page.innerText(".shadow-tip")).match(/「(.+?)」/)[1];
+  const played = await page.evaluate(() => window.played.length);
+  await page.waitForFunction((text) => window.synthesized.includes(text), chunk);
+  assert.equal(await page.evaluate(() => window.played.length), played, "预加载不应播放");
+  await tap("[data-chunk]");
+  await page.waitForFunction(() => window.played.at(-1) === 0.8);
+  assert.equal(
+    await page.evaluate((text) => window.synthesized.filter((item) => item === text).length, chunk),
+    1,
+  );
+  console.log("PASS 反馈短句提前合成、慢听复用", chunk);
   await tap("#shadowMine");
   await page.waitForFunction(() => document.querySelector("#shadowMine").textContent.includes("停止"));
   await tap("#shadowMine");
@@ -134,6 +188,12 @@ try {
   assert.doesNotMatch(JSON.stringify(state.shadow), /refund|government|blob:|data:audio/i);
 
   await page.reload();
+  await tap("#tabs [data-tab=settings]");
+  await tap("#prepareRecognition:enabled");
+  await noRecording();
+  await waitUntilPrepared();
+  assert.equal(downloads.length, 28, "设置页应复用本机保存的跟读模型");
+  await tap("#tabs [data-tab=vocab]");
   await tap("#fReveal");
   assert.match(await page.innerText(start), /已通过/);
   await page.evaluate(loadClips, { right });

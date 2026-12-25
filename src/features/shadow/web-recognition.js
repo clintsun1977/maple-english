@@ -1,5 +1,6 @@
 // 录音只移交给同源的后台线程。串行处理示范和用户录音，限制平板上的峰值内存。
 let worker, ready, timer, pending, lastProgress;
+let initialized = false;
 let sequence = 0;
 let queue = Promise.resolve();
 const observers = new Set();
@@ -8,6 +9,7 @@ function shutdown(error) {
   clearTimeout(timer);
   worker?.terminate();
   worker = ready = undefined;
+  initialized = false;
   pending?.reject(error);
   pending = undefined;
   observers.clear();
@@ -30,7 +32,9 @@ function boot() {
   return new Promise((resolve, reject) => {
     pending = { resolve, reject };
     arm(240000, "跟读模型下载超时。请联网后重试。");
-    engine.onerror = () => shutdown(new Error("无法加载跟读程序，请检查网络并刷新网页。"));
+    engine.onerror = () => {
+      if (engine === worker) shutdown(new Error("无法加载跟读程序，请检查网络并刷新网页。"));
+    };
     engine.onmessage = ({ data }) => {
       if (engine !== worker) return;
       if (data.type === "progress") {
@@ -41,6 +45,7 @@ function boot() {
       }
       if (data.type === "failed") return shutdown(new Error(data.message));
       if (data.type === "ready") {
+        initialized = true;
         lastProgress = "跟读模型已就绪";
         observers.clear();
         pending.resolve(data.cached);
@@ -52,6 +57,12 @@ function boot() {
       idle();
     };
   });
+}
+
+// ready 是加载中的 Promise。只有两个识别器都完成初始化后，才允许开始录音。
+export function recognitionReady() {
+  if (initialized && !pending) idle();
+  return initialized;
 }
 
 export async function prepareRecognition(onProgress) {

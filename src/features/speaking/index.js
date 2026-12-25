@@ -102,7 +102,12 @@ function renderSpeak(requestedId) {
       progress.sceneDone[sc.id] = dateKey();
       save();
     };
-    bindPractice(b, { key: "scene:" + sc.id + ":" + i, text: lines[i].en, onPass });
+    bindPractice(b, {
+      key: "scene:" + sc.id + ":" + i,
+      text: lines[i].en,
+      upcoming: lines.slice(i + 1, i + 3).map((line) => line.en),
+      onPass,
+    });
   });
   $$("#dialog .en.hidden").forEach((el) => (el.onclick = () => el.classList.remove("hidden")));
   $("#hideEn").onchange = (e) => {

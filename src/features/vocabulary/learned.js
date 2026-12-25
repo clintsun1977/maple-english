@@ -1,11 +1,11 @@
 import { $, $$, esc, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
-import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
+import { prefetchCard, prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { IDIOM_CATS } from "../../content/index.js";
 import { wordDeck, isIdiom } from "./deck.js";
 import { keyOf, IDIOM_LIST, TAGS, pronunciation, matchesWord } from "./catalog.js";
 import { listWord, wordHTML, answerHTML } from "./card.js";
-import { bindExample, exampleText, speakExample } from "./example.js";
+import { bindExample, cardAudio, exampleText, speakExample } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
 let learnedKind = "all",
@@ -64,13 +64,15 @@ function renderLearned() {
   dock.innerHTML = dk;
   dock.classList.toggle("pre", !learnedRevealed);
   $("#lPlay").onclick = () => speak(pronunciation(w), 0.9);
+  const upcoming = cardAudio(learnedOrder[learnedPos + 1]);
   if ($("#lReveal"))
     $("#lReveal").onclick = () => {
       learnedRevealed = true;
       renderLearned();
       if (w.ex) speakExample(w);
+      if (upcoming.length) prefetchCard(...upcoming);
     };
-  bindExample(w, "lEx");
+  bindExample(w, "lEx", upcoming);
   if ($("#lAgain"))
     $("#lAgain").onclick = () => {
       progress.cards[keyOf(w)].due = Date.now();

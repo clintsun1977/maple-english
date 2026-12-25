@@ -1,65 +1,16 @@
 import { $, toast } from "../../core/dom.js";
 import { localServer } from "../../core/device.js";
 import { progress, save, today } from "../../core/store.js";
-import { selectedVoice, speak, stopSpeech } from "../../speech/index.js";
+import { selectedVoice, speak, stopSpeech, prefetchPractice, prefetchCard } from "../../speech/index.js";
 import { capture } from "./recorder.js";
 import { analyzeReference, decodeSpeech, hear } from "./audio.js";
 import { analyzeSpeech } from "./prosody.js";
 import { assess, updateHistory } from "./assessment.js";
 import { showResult } from "./feedback.js";
-import { prepareRecognition } from "./web-recognition.js";
-import { releaseIdleVoice } from "../../speech/web-voice.js";
+import { allowPractice, initPreparation } from "./preparation.js";
 
 export const canPractice = localServer || import.meta.env?.MODE === "pages";
 let available = false;
-let preparation;
-
-function reportPreparation(message) {
-  $("#shadowStatus").textContent = message;
-  $("#shadowPreparation").textContent = message;
-}
-
-// 预下载和第一次录音共用准备任务。退出时只保留公开模型下载，不保留录音。
-async function setupRecognition() {
-  releaseIdleVoice();
-  const button = $("#prepareRecognition");
-  button.disabled = true;
-  button.textContent = "正在准备…";
-  reportPreparation("正在检查这台设备上的跟读模型…");
-  try {
-    const saved = await prepareRecognition(reportPreparation);
-    reportPreparation(
-      saved
-        ? "跟读模型已保存在这台设备。打开例句，点「录音跟读」开始。"
-        : "跟读模型已就绪。浏览器未能保存模型，下次打开可能需要重新下载。",
-    );
-    button.hidden = true;
-    return true;
-  } catch (error) {
-    reportPreparation(
-      /[\u4e00-\u9fff]/.test(error.message)
-        ? error.message
-        : "跟读模型下载失败，请检查网络和设备可用空间后重试。",
-    );
-    button.textContent = "重试下载";
-    button.disabled = false;
-    button.hidden = false;
-    return false;
-  }
-}
-
-function prepare(signal) {
-  preparation ??= setupRecognition().finally(() => {
-    // 后台线程空闲一段时间会自动释放，下次练习重新确认状态。
-    preparation = null;
-  });
-  if (!signal) return preparation;
-  // 用户关闭后让本次练习立即释放录音，不等大文件全部下完。
-  const cancelled = new Promise((resolve) =>
-    signal.addEventListener("abort", () => resolve(false), { once: true }),
-  );
-  return Promise.race([preparation, cancelled]);
-}
 
 function canRecord() {
   return (
@@ -80,8 +31,7 @@ export async function initShadow() {
   }
   if (!localServer) {
     available = true;
-    $("#webPractice").hidden = false;
-    $("#prepareRecognition").onclick = () => prepare();
+    initPreparation();
     return;
   }
   if (!canRecord()) {
@@ -119,7 +69,7 @@ function messageFor(error) {
   );
 }
 
-export function bindPractice(button, { key, text, pronounce = (s) => s, onPass }) {
+export function bindPractice(button, { key, text, pronounce = (s) => s, upcoming = [], onPass }) {
   if (!available) {
     button.hidden = true;
     return;
@@ -129,25 +79,27 @@ export function bindPractice(button, { key, text, pronounce = (s) => s, onPass }
     button.textContent = progress.shadow[key]?.passed ? "✓ 已通过 · 再练" : "🎙 录音跟读";
   };
   label();
-  button.onclick = () =>
+  button.onclick = () => {
+    if (!allowPractice(button)) return;
     openPractice({
       key,
       text,
       pronounce,
+      upcoming,
       onPass() {
         label();
         onPass?.();
       },
     });
+  };
 }
 
-function openPractice({ key, text, pronounce, onPass }) {
+function openPractice({ key, text, pronounce, upcoming, onPass }) {
   const dialog = $("#shadow");
   const record = $("#shadowRecord"),
     finish = $("#shadowFinish"),
     activity = $("#shadowActivity");
   const out = $("#shadowResult"),
-    setup = $("#shadowPreparation"),
     meter = $("#shadowMeter");
   const demo = $("#shadowDemo"),
     slow = $("#shadowSlow"),
@@ -179,6 +131,7 @@ function openPractice({ key, text, pronounce, onPass }) {
     recordingURL = undefined;
   };
   function exit() {
+    dialog.querySelector("#shadowLoadNotice")?.remove();
     session.abort();
     round?.abort();
     clearRecording();
@@ -187,6 +140,7 @@ function openPractice({ key, text, pronounce, onPass }) {
     for (const b of [$("#shadowClose"), demo, slow, mine, finish, record]) b.onclick = null;
     dialog.onclose = null;
     if (dialog.open) dialog.close();
+    if (upcoming.length && !document.hidden && progress === owner) prefetchCard(...upcoming);
   }
   function play(text, rate) {
     stopPlayback();
@@ -208,12 +162,14 @@ function openPractice({ key, text, pronounce, onPass }) {
     save();
     activity.textContent = "";
     finish.hidden = !result.passed;
-    showResult(
+    const clips = showResult(
       out,
       { text, heard, recording, reference, result, previous, history },
       (chunk) => play(pronounce(chunk), 0.8),
       signal,
     );
+    // 先准备本次反馈里能点读的内容，然后准备下一张卡或下一句。
+    prefetchPractice([...clips.map(pronounce), ...upcoming], signal);
   }
 
   async function start() {
@@ -221,7 +177,7 @@ function openPractice({ key, text, pronounce, onPass }) {
     round = new AbortController();
     const { signal } = round;
     clearRecording();
-    out.hidden = finish.hidden = meter.hidden = setup.hidden = true;
+    out.hidden = finish.hidden = meter.hidden = true;
     out.replaceChildren();
     buttons(true);
     record.disabled = true;
@@ -231,7 +187,6 @@ function openPractice({ key, text, pronounce, onPass }) {
     try {
       if (!canRecord())
         throw new Error("此页面无法打开麦克风。请在新版 Safari 或 Chrome 中通过 HTTPS 打开网页版。");
-      let models;
       const blob = await capture({
         signal,
         onStart(end) {
@@ -243,23 +198,8 @@ function openPractice({ key, text, pronounce, onPass }) {
           $("#shadowLevel").value = 0;
           $("#shadowTime").textContent = "0 / 20 秒";
           meter.hidden = false;
-          // 麦克风授权成功后才开始自动下载，避免拒绝授权也消耗流量。
-          if (!localServer) {
-            models = prepare(signal);
-            setup.hidden = false;
-            models.then(() => {
-              if (!signal.aborted) setup.hidden = true;
-            });
-          }
           // 本机示范也做一次转写，减少专名、缩写被识别模型听错带来的干扰。
-          if (!referenceTask) {
-            const reference = async () => {
-              if (models && !(await models)) return null;
-              session.signal.throwIfAborted();
-              return analyzeReference(text, spoken, voice, session.signal);
-            };
-            referenceTask = reference().catch(() => null);
-          }
+          referenceTask ??= analyzeReference(text, spoken, voice, session.signal).catch(() => null);
         },
         onLevel(elapsed, value) {
           $("#shadowLevel").value = value;
@@ -278,15 +218,6 @@ function openPractice({ key, text, pronounce, onPass }) {
       signal.throwIfAborted();
       const recording = analyzeSpeech(samples);
       if (!recording.valid) throw new Error("没听清这一句。请靠近麦克风，等录音开始后再试。");
-      if (models) {
-        activity.textContent = "已录好，正在准备评分。";
-        setup.hidden = false;
-        const ready = await models;
-        signal.throwIfAborted();
-        setup.hidden = true;
-        if (!ready) throw new Error(setup.textContent);
-        activity.textContent = "正在这台设备上比对发音、词句和节奏…";
-      }
       const [analysis, reference] = await Promise.all([hear(samples, signal), referenceTask]);
       signal.throwIfAborted();
       if (!reference?.phones?.length) referenceTask = null;
@@ -305,7 +236,7 @@ function openPractice({ key, text, pronounce, onPass }) {
       if (!signal.aborted) {
         stop = null;
         buttons(false);
-        meter.hidden = setup.hidden = true;
+        meter.hidden = true;
         record.disabled = false;
         record.textContent = recordingURL ? "🎙 再读一次" : "🎙 重试录音";
         record.classList.remove("recording");
@@ -338,7 +269,7 @@ function openPractice({ key, text, pronounce, onPass }) {
     if (stop) {
       record.disabled = true;
       stop();
-    } else start();
+    } else if (allowPractice(record)) start();
   };
   document.addEventListener(
     "visibilitychange",

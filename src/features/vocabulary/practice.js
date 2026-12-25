@@ -2,13 +2,13 @@ import { $, $$, toast, esc } from "../../core/dom.js";
 import { layout } from "../../core/layout.js";
 import { EXAMS } from "../../content/topics.js";
 import { progress, today, save } from "../../core/store.js";
-import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
+import { prefetchCard, prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { TAGS, keyOf, pronunciation } from "./catalog.js";
 import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday, vocabDeck } from "./deck.js";
 import { nextState, ivLabel, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML } from "./card.js";
-import { bindExample, exampleText, speakExample, sentenceHTML } from "./example.js";
+import { bindExample, cardAudio, exampleText, speakExample, sentenceHTML } from "./example.js";
 let queue = [],
   qPos = 0,
   revealed = false,
@@ -101,16 +101,11 @@ function renderFlash() {
   $("#fPlay").onclick = play;
   if ($("#examPreview")) $("#examPreview").onclick = () => speakExample(w);
   if ($("#fReveal")) $("#fReveal").onclick = reveal;
-  bindExample(w, "fEx");
+  bindExample(w, "fEx", cardAudio(queue[qPos + 1], exam && vocabMode === "listen"));
   $$("[data-q]", dock).forEach((b) => (b.onclick = () => rate(+b.dataset.q)));
   if (!revealed) {
     play();
-    const next = queue[qPos + 1];
-    prefetchSpeech(
-      w.ex && (hearSentence ? pronunciation(w) : exampleText(w)),
-      next && pronunciation(next),
-      next?.ex && exampleText(next),
-    );
+    prefetchSpeech(w.ex && (hearSentence ? pronunciation(w) : exampleText(w)), ...cardAudio(queue[qPos + 1]));
   }
 }
 function extraNew(n) {
@@ -138,10 +133,7 @@ function reveal() {
   const next = queue[qPos + 1];
   if (next) {
     const listen = EXAMS[vocabDeck] && vocabMode === "listen";
-    prefetchSpeech(
-      listen ? exampleText(next) : pronunciation(next),
-      listen ? pronunciation(next) : next.ex && exampleText(next),
-    );
+    prefetchCard(...cardAudio(next, listen));
   }
 }
 function rate(q) {

@@ -112,9 +112,15 @@ export function showResult(out, data, playChunk, signal) {
       ${chunk ? "<button data-chunk>▶ 慢听这一段</button>" : ""}
     </div>`;
   if (chunk) $("[data-chunk]", out).onclick = () => playChunk(chunk);
-  for (const btn of out.querySelectorAll("[data-phone-word]"))
-    btn.onclick = () => playChunk(btn.dataset.phoneWord);
+  const clips = [];
+  for (const btn of out.querySelectorAll("[data-phone-word]")) {
+    const word = btn.dataset.phoneWord;
+    btn.onclick = () => playChunk(word);
+    clips.push(word);
+  }
+  if (chunk) clips.push(chunk);
   if (!result.review && coachEnabled() && data.text.length <= 500 && heard.length <= 500)
     offerCoach(out, coachInput(data), signal);
   out.hidden = false;
+  return clips;
 }

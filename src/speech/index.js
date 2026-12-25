@@ -8,16 +8,37 @@ import { webAudio, webProgress, prepareWebVoice } from "./web-voice.js";
 const unavailable = "本机朗读服务未就绪。请重新启动 Maple English 完整版后刷新重试。";
 let current, prediction;
 
-export function prefetchSpeech(text, ...upcoming) {
-  if (localServer || !selectedVoice()) return;
+function nextPrediction() {
   prediction?.abort();
   prediction = new AbortController();
+  return prediction.signal;
+}
+
+export function prefetchSpeech(text, ...upcoming) {
+  if (localServer || !selectedVoice()) return;
+  const signal = nextPrediction();
   const voice = selectedVoice();
-  if (text) fetchAudio(text, voice, prediction.signal, true).catch(() => {});
+  if (text) fetchAudio(text, voice, signal, true).catch(() => {});
   // 仅对下一句做推理。更远的内容只取现成音频，不让点播排在推理队列后。
   for (const line of upcoming.filter(Boolean)) {
-    fetchAudio(line, voice, prediction.signal, "recorded").catch(() => {});
+    fetchAudio(line, voice, signal, "recorded").catch(() => {});
   }
+}
+
+// 练习面板控制自己的预热，不影响正在播放的语音。一次只排一个词或短句。
+export async function prefetchPractice(lines, signal) {
+  if (localServer || signal.aborted || $("#speechSource").value !== "kokoro") return;
+  const voice = selectedVoice();
+  const unique = new Set(lines.map((line) => (typeof line === "string" ? line.trim() : "")));
+  for (const text of unique) {
+    if (signal.aborted || !voice || selectedVoice() !== voice) return;
+    if (text) await fetchAudio(text, voice, signal, true).catch(() => {});
+  }
+}
+
+export function prefetchCard(first, second) {
+  if (localServer || !selectedVoice()) return;
+  return prefetchPractice([first, second], nextPrediction());
 }
 
 export function stopSpeech() {

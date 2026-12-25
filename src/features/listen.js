@@ -106,15 +106,14 @@ function showDictResult() {
     <div class="dict-en" title="点击再听">${esc(d.en)}</div>
     <div class="dict-zh">${esc(d.zh)}</div>
     <button data-shadow hidden>🎙 录音跟读</button></div>`;
+  const next = dictList()[(dictPos() + 1) % dictList().length].en;
   bindPractice($("#dictResult [data-shadow]"), {
     key: "dict:" + dictKey() + ":" + (dictPos() % dictList().length),
     text: d.en,
+    upcoming: [next],
   });
   $("#dictResult .dict-en").onclick = () => speak(d.en);
-  if (!localServer) {
-    const lines = dictList();
-    prefetchSpeech(lines[(dictPos() + 1) % lines.length].en);
-  }
+  if (!localServer) prefetchSpeech(next);
   renderDict();
   renderDictDock();
 }

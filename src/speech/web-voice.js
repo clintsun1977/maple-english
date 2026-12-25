@@ -2,10 +2,11 @@ import { progress as profile } from "../core/store.js";
 import { readCached, saveSound } from "./voice-cache.js";
 import { prepareClips, installRecordings, readRecording } from "./recordings.js";
 
-// 一次只合成一句。明确点播优先，预热最多保留下一句，翻卡不会积压一串推理。
+// 一次只合成一句。点播和跟读示范优先，翻卡不会积压一串推理。
 const asset = (name) => new URL("./web-voice/" + name, document.baseURI);
 let worker, ready, running, timer;
 let canRelease = false;
+let foreground = 0;
 const waiting = [];
 let progress = "正在准备示范音频…";
 
@@ -65,6 +66,8 @@ function fail(error) {
 function processNext() {
   if (!ready || running) return;
   while (waiting.length) {
+    // 点播查缓存也是异步的。等它确认是否需要推理，再启动下一条预热。
+    if (waiting[0].warm && foreground) return;
     const job = waiting.shift();
     if (!job.signals.some((s) => !s.aborted)) {
       job.reject(new DOMException("已取消", "AbortError"));
@@ -113,11 +116,18 @@ function startWorker() {
   }
 }
 
-function synthesize(text, voice, signal, prefetch) {
+function synthesize(text, voice, signal, warm) {
   const same = (job) => job && job.text === text && job.voice === voice;
   const existing = same(running) ? running : waiting.find(same);
   if (existing) {
     existing.signals.push(signal);
+    // 点中了排队中的词，直接把它提到队首，复用计算结果。
+    if (!warm && existing !== running) {
+      existing.warm = false;
+      waiting.splice(waiting.indexOf(existing), 1);
+      waiting.unshift(existing);
+      processNext();
+    }
     return existing.result;
   }
   for (const job of waiting.slice()) {
@@ -126,9 +136,9 @@ function synthesize(text, voice, signal, prefetch) {
       job.reject(new DOMException("已取消", "AbortError"));
     }
   }
-  const job = { text, voice, signals: [signal] };
+  const job = { text, voice, warm, signals: [signal] };
   job.result = new Promise((resolve, reject) => Object.assign(job, { resolve, reject }));
-  if (prefetch) waiting.push(job);
+  if (warm) waiting.push(job);
   else waiting.unshift(job);
   startWorker();
   processNext();
@@ -142,6 +152,19 @@ export function prepareWebVoice() {
 }
 
 export async function webAudio(text, voice, signal, prefetch) {
+  const warm = prefetch === true || prefetch === "recorded";
+  if (!warm) foreground++;
+  try {
+    return await loadAudio(text, voice, signal, prefetch);
+  } finally {
+    if (!warm) {
+      foreground--;
+      processNext();
+    }
+  }
+}
+
+async function loadAudio(text, voice, signal, prefetch) {
   // 自定义词和例句只放在标签页内存，教材音频在复习时可直接取用。
   const custom = profile.custom.some((w) => w.w === text || w.ex === text);
   const key = JSON.stringify(["kokoro-v1-q8", voice, text]);
@@ -152,7 +175,7 @@ export async function webAudio(text, voice, signal, prefetch) {
   signal.throwIfAborted();
   if (saved?.bytes?.byteLength) return new Blob([saved.bytes], { type: saved.type });
   if (prefetch === "recorded") return;
-  const audio = await synthesize(text, voice, signal, prefetch);
+  const audio = await synthesize(text, voice, signal, prefetch === true);
   if (!custom && !signal.aborted) saveSound(key, audio).catch(() => {});
   return audio;
 }

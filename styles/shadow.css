@@ -80,9 +80,28 @@ body:has(#shadow[open]) {
   margin: 16px 0 8px;
   font-size: 15px;
 }
-#shadowPreparation {
-  margin: 4px 0;
-  overflow-wrap: anywhere;
+#shadowLoadNotice {
+  padding: 10px 14px;
+  margin: 10px auto;
+  max-width: 38em;
+  background: var(--bg);
+  color: var(--ex);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  border-radius: 10px;
+  scroll-margin-block: 75px 16px;
+}
+.loading-recognition :is([data-shadow], [data-rec], #shadowRecord) {
+  opacity: 0.65;
+  cursor: progress;
+}
+@media (max-width: 600px) {
+  #shadowLoadNotice {
+    scroll-margin-bottom: 160px;
+  }
 }
 #shadowMeter {
   font-size: 14px;
