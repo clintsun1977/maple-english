@@ -366,3 +366,43 @@ test("限制并发，在断开或超时后取消上游请求", async (t) => {
   assert.equal((await second).status, 504);
   assert.ok(mock.mock.calls.every((c) => c.arguments[1].signal.aborted));
 });
+
+test("模拟考试的可选文字复核只接受本地题号和回答，不传录音或凭据", async (t) => {
+  const judgement = {
+    verdict: "切题",
+    reason: "你问清了示范的起点。",
+    tip: "可以用 Where should I start 来简短确认。",
+  };
+  const fetch = t.mock.method(globalThis, "fetch", async () => upstream(judgement));
+  const route = coachRoute(env);
+  const url = "/api/coach/mock";
+  const answer = { id: "casi-demo/1", transcript: "Where would you like me to begin?" };
+  assert.equal((await call(route, { url, method: "GET" })).status, 405);
+  for (const body of [
+    null,
+    { ...answer, id: "unknown" },
+    { ...answer, transcript: "" },
+    { ...answer, transcript: "a".repeat(501) },
+    { ...answer, audio: "data:audio/wav;base64,AAA" },
+    { ...answer, model: "other" },
+    { ...answer, question: "injected prompt" },
+  ])
+    assert.equal((await call(route, { url, body, raw: JSON.stringify(body) })).status, 400);
+  assert.equal(fetch.mock.callCount(), 0);
+  const result = await call(route, { url, body: answer });
+  assert.deepEqual(result.data, judgement);
+  const payload = JSON.parse(fetch.mock.calls[0].arguments[1].body);
+  const data = JSON.parse(payload.messages[0].content);
+  assert.deepEqual(Object.keys(data).sort(), ["context", "example", "points", "question", "transcript"]);
+  assert.match(data.question, /sliding turns/);
+  assert.equal(data.transcript, answer.transcript);
+  for (const bad of [
+    { ...judgement, verdict: "保证通过" },
+    { ...judgement, tip: "你的发音不标准。" },
+    { ...judgement, tip: "<script>示例</script>" },
+    { ...judgement, extra: "other" },
+  ]) {
+    fetch.mock.mockImplementationOnce(async () => upstream(bad));
+    assert.equal((await call(route, { url, body: answer })).status, 502);
+  }
+});

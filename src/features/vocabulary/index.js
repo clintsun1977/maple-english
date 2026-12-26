@@ -108,6 +108,7 @@ export function initVocabulary(showTab) {
     const section = e.target.closest("[data-section]")?.dataset.section;
     if (section && section !== studySection) showTab(vocabDeck, section);
   };
+  $("#examMock").onclick = () => showTab(vocabDeck, "mock");
   $("#examDialog").onclick = () => {
     const group = studySection === "all" ? $("#examDialog").dataset.section : studySection;
     showTab("speak", vocabDeck + "-" + (group || Object.keys(EXAMS[vocabDeck].sections)[0]));

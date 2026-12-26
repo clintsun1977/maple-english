@@ -1,5 +1,5 @@
 // 只在明确点录音后请求麦克风。关闭面板时，即使授权弹窗未结束也要释放迟到的音轨。
-export async function capture({ signal, onStart, onLevel }) {
+export async function capture({ signal, onStart, onLevel, silenceMs = 1800 }) {
   signal.throwIfAborted();
   // 在点按回调内启动音频上下文，避免 iPad 授权返回后音量检测器仍被挂起。
   const context = new AudioContext();
@@ -59,7 +59,7 @@ export async function capture({ signal, onStart, onLevel }) {
           voiced++;
           lastVoice = elapsed;
         }
-        if (voiced >= 5 && elapsed - lastVoice > 1800) stop();
+        if (voiced >= 5 && elapsed - lastVoice > silenceMs) stop();
       }, 50);
       limit = setTimeout(stop, 20000);
       onStart(stop);

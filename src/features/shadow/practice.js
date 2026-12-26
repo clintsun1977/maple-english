@@ -13,8 +13,9 @@ import { recordAttempt } from "../pronunciation/history.js";
 
 export const canPractice = localServer || import.meta.env?.MODE === "pages";
 let available = false;
+export const recordingAvailable = () => available;
 
-function canRecord() {
+export function canRecord() {
   return (
     navigator.mediaDevices?.getUserMedia &&
     window.MediaRecorder &&
@@ -55,7 +56,7 @@ export async function initShadow() {
   }
 }
 
-function messageFor(error) {
+export function messageFor(error) {
   const errors = {
     NotAllowedError: "未获得麦克风权限，请在浏览器和系统设置中允许使用麦克风后重试。",
     NotFoundError: "找不到麦克风。连接设备后再试。",

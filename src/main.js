@@ -8,6 +8,7 @@ import { initSettings, bindSettings } from "./features/settings.js";
 import { initHome, applyFocus, renderHome } from "./features/home.js";
 import { initDict, renderDict } from "./features/listen.js";
 import { initSpeaking, resetScene, renderSpeak, stopScene } from "./features/speaking/index.js";
+import { openMock } from "./features/mock/index.js";
 import { initVocabulary, openWordTopic, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
 import { initCoach, clearCoachCache } from "./features/vocabulary/coach.js";
 import { canPractice, initShadow } from "./features/shadow/practice.js";
@@ -21,7 +22,8 @@ await mountViews();
 if (!localServer) {
   const sections = Object.keys(EXAMS.casi.sections).length;
   $("#home .hero-text p").textContent =
-    `枪牌和 CASI 各有 ${sections} 个考场场景。点「考官问答」听问题，自己回答后再听示范。`;
+    `枪牌和 CASI 各有 ${sections} 个考场场景。` +
+    (canPractice ? "点「模拟考试」用英语作答，检查内容和发音。" : "点「考官问答」听问题和示范。");
 }
 if (!canPractice) {
   $$(".practice-only").forEach((el) => (el.hidden = true));
@@ -31,13 +33,14 @@ if (!canPractice) {
 function showTab(navTab, detail = "") {
   if (navTab === "pronounce" && !canPractice) navTab = "home";
   const exam = isExam(navTab);
-  const t = navTab === "idioms" || exam ? "vocab" : navTab;
-  if (exam) {
+  const mock = canPractice && exam && detail === "mock";
+  const t = mock ? "speak" : navTab === "idioms" || exam ? "vocab" : navTab;
+  if (exam && !mock) {
     if (!Object.hasOwn(EXAMS[navTab].sections, detail)) detail = "";
     setDeck(navTab, detail || "all");
   } else if (navTab === "vocab") {
     detail = openWordTopic(detail);
-  } else {
+  } else if (!mock) {
     if (navTab === "idioms") setDeck("idioms");
     if (t !== "speak" && t !== "pronounce") detail = "";
   }
@@ -57,7 +60,8 @@ function showTab(navTab, detail = "") {
     shuffleLearned();
     renderLearned();
   }
-  if (t === "speak") renderSpeak(detail);
+  if (mock) openMock(navTab, showTab);
+  else if (t === "speak") renderSpeak(detail);
   if (t === "pronounce") renderPronunciation(detail);
   history.replaceState(null, "", "#" + navTab + (detail ? "/" + detail : ""));
   window.scrollTo(0, 0);

@@ -7,6 +7,7 @@ import { SCENARIOS, SCENE_CATS } from "../../content/index.js";
 import { EXAMS, isExam } from "../../content/topics.js";
 import { bindPractice, canPractice } from "../shadow/practice.js";
 import { renderInterview } from "./interview.js";
+import { stopMock } from "../mock/index.js";
 // ---------- 口语情景 ----------
 // 今日推荐：一个没练过的新情景 + 一个 3 天以上没练的旧情景
 function todayScenes() {
@@ -161,6 +162,7 @@ function playLine({ en, who }, rate) {
   return speak(en, rate, { who });
 }
 export function stopScene() {
+  stopMock();
   playlist = null;
   stopSpeech();
 }

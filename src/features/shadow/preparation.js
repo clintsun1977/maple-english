@@ -10,7 +10,7 @@ import {
 
 // 只保留模型准备任务，不保存要打开的练习，也不在下载完成回调里请求麦克风。
 let preparation, notice;
-const wait = "请等跟读模型加载完成后再打开录音跟读。";
+const wait = "请等跟读模型加载完成后再开始录音。";
 
 function report(message) {
   $("#shadowStatus").textContent = message;
@@ -76,7 +76,7 @@ export function allowPractice(button) {
   const anchor =
     button.id === "shadowRecord"
       ? $("#shadowActivity")
-      : button.closest(".example-actions, .line, .dict-answer, .drill-controls") || button;
+      : button.closest(".example-actions, .line, .dict-answer, .drill-controls, .mock-response") || button;
   anchor.after(notice);
   prepare();
   report($("#shadowStatus").textContent);

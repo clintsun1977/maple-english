@@ -99,7 +99,7 @@ export async function prepareRecognition(onProgress) {
   }
 }
 
-export function recognizeRecording(samples, signal, { reference, scorePlan } = {}) {
+export function recognizeRecording(samples, signal, { reference, scorePlan, transcript } = {}) {
   const task = queue.then(async () => {
     signal.throwIfAborted();
     await prepareRecognition();
@@ -112,7 +112,7 @@ export function recognizeRecording(samples, signal, { reference, scorePlan } = {
         pending = { id, resolve, reject };
         arm(120000, "跟读分析超时，请选择短一些的句子再试。");
         const pcm = samples.slice();
-        worker.postMessage({ id, samples: pcm, reference, scorePlan }, [pcm.buffer]);
+        worker.postMessage({ id, samples: pcm, reference, scorePlan, transcript }, [pcm.buffer]);
       });
     } finally {
       signal.removeEventListener("abort", cancel);

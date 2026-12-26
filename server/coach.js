@@ -1,4 +1,5 @@
 import { isLocalRequest, json, readBody } from "./http.js";
+import { mockInput, mockProperties, mockSystem, validateMock } from "./mock-coach.js";
 
 const DEFAULT_MODEL = "claude-sonnet-5-6";
 const DEFAULT_URL = "https://api.anthropic.com/v1/messages";
@@ -151,8 +152,14 @@ function validateAdvice(result, text) {
   return { tip: tip.trim(), drill: drill.trim() };
 }
 
-async function requestHints({ url, key, model }, data, attempt, signal) {
-  const output = { format: attempt ? ATTEMPT_FORMAT : FORMAT };
+const tasks = {
+  hints: { system: SYSTEM, format: FORMAT, validate: validateHints },
+  attempt: { system: ATTEMPT_SYSTEM, format: ATTEMPT_FORMAT, validate: validateAdvice },
+  mock: { system: mockSystem, format: outputFormat(mockProperties), validate: validateMock },
+};
+async function requestHints({ url, key, model }, data, task, signal) {
+  const { system, format, validate } = tasks[task];
+  const output = { format };
   if (!/(?:haiku|sonnet)[-.]?4[-.]5/i.test(model)) output.effort = "low";
   const response = await fetch(url, {
     method: "POST",
@@ -166,8 +173,8 @@ async function requestHints({ url, key, model }, data, attempt, signal) {
     body: JSON.stringify({
       model,
       max_tokens: 1024,
-      system: attempt ? ATTEMPT_SYSTEM : SYSTEM,
-      messages: [{ role: "user", content: attempt ? JSON.stringify(data) : data.text }],
+      system,
+      messages: [{ role: "user", content: task === "hints" ? data.text : JSON.stringify(data) }],
       output_config: output,
     }),
   });
@@ -186,7 +193,7 @@ async function requestHints({ url, key, model }, data, attempt, signal) {
   if (blocks.length !== 1) throw new Error();
   const result = JSON.parse(blocks[0].text);
   if (JSON.stringify(result).includes(key)) throw new Error();
-  return attempt ? validateAdvice(result, data.text) : validateHints(result, data.text);
+  return validate(result, data.text);
 }
 
 export function coachRoute(env) {
@@ -206,14 +213,16 @@ export function coachRoute(env) {
   return async function coach(req, res, next) {
     const path = req.url.split("?")[0];
     const attempt = path === "/api/coach/attempt";
-    if (!attempt && path !== "/api/coach") return next();
+    const mock = path === "/api/coach/mock";
+    if (!attempt && !mock && path !== "/api/coach") return next();
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     const fail = (status, error) => json(res, status, { error });
     if (!isLocalRequest(req)) return fail(403, "仅允许本机同源访问跟读指导。");
-    if (!attempt && req.method === "GET") return json(res, 200, { enabled, model: enabled ? model : "" });
+    if (!attempt && !mock && req.method === "GET")
+      return json(res, 200, { enabled, model: enabled ? model : "" });
     if (req.method !== "POST") {
-      res.setHeader("Allow", attempt ? "POST" : "GET, POST");
+      res.setHeader("Allow", attempt || mock ? "POST" : "GET, POST");
       return fail(405, "不支持该请求方法。");
     }
     if (!enabled) return fail(503, "请先检查跟读指导的模型、接口地址和密钥配置。");
@@ -226,7 +235,10 @@ export function coachRoute(env) {
       if (res.destroyed) return;
       return error instanceof RangeError ? fail(413, "请求内容过大。") : fail(400, "无法读取 JSON 请求。");
     }
-    if (attempt) {
+    if (mock) {
+      body = mockInput(body);
+      if (!body) return fail(400, "请检查口试题号与回答文字。");
+    } else if (attempt) {
       if (!validAttempt(body)) return fail(400, "请检查原句、识别文字与本次跟读数据。");
     } else if (!isText(body?.text) || Object.keys(body).length !== 1)
       return fail(400, "请只提交 1 到 500 个字符的英文原句。");
@@ -241,7 +253,12 @@ export function coachRoute(env) {
     const timer = setTimeout(cancel, 30_000);
     res.once("close", cancel);
     try {
-      const hints = await requestHints({ url, key, model }, body, attempt, controller.signal);
+      const hints = await requestHints(
+        { url, key, model },
+        body,
+        mock ? "mock" : attempt ? "attempt" : "hints",
+        controller.signal,
+      );
       if (!res.destroyed) json(res, 200, hints);
     } catch {
       if (res.destroyed) return;

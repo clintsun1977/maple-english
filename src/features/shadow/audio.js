@@ -77,14 +77,16 @@ export function restoreOffsets(result, offset) {
   return result;
 }
 
-export async function hear(samples, signal, scorePlan) {
+async function webHearing(samples, signal, options) {
   // 停顿和用时已按原始录音统计。推理时跳过录音开始及自动停止前的静音。
-  if (web) {
-    const trimmed = trimSilence(samples, 16000);
-    const result = await recognizeRecording(trimmed, signal, { scorePlan });
-    const offset = (trimmed.byteOffset - samples.byteOffset) / samples.BYTES_PER_ELEMENT / 16000;
-    return restoreOffsets(result, offset);
-  }
+  const trimmed = trimSilence(samples, 16000);
+  const result = await recognizeRecording(trimmed, signal, options);
+  const offset = (trimmed.byteOffset - samples.byteOffset) / samples.BYTES_PER_ELEMENT / 16000;
+  return restoreOffsets(result, offset);
+}
+
+export async function hear(samples, signal, scorePlan) {
+  if (web) return webHearing(samples, signal, { scorePlan });
   return desktopHearing(samples, signal, scorePlan, false);
 }
 
@@ -102,22 +104,36 @@ async function postAudio(path, body, signal, timeout) {
   return result;
 }
 
+// 自由口试只对照自己说的英文。音素峰值仍来自先前的独立识别，不把校对文本传给转写器。
+export async function scoreTranscript(samples, text, voice, signal) {
+  signal.throwIfAborted();
+  if (web) {
+    return webHearing(samples, signal, {
+      transcript: { text, british: /^b[fm]_/.test(voice) },
+    });
+  }
+  const plan = await fetchPlan(text, text, voice, AbortSignal.any([signal, AbortSignal.timeout(15000)]));
+  const ratings = await desktopScores(samples, encodePCM(samples), signal, plan, false);
+  return { plan, ratings };
+}
+
+async function desktopScores(samples, pcm, signal, planTask, reference) {
+  const plan = await planTask;
+  if (!plan?.length || signal.aborted) return;
+  const speech = reference ? samples : trimSilence(samples, 16000);
+  const skip = (speech.byteOffset - samples.byteOffset) / samples.BYTES_PER_ELEMENT;
+  const bytes = new Uint8Array(pcm, skip * 2, speech.length * 2);
+  const packet = new Blob([JSON.stringify(plan), "\n", bytes]);
+  const result = await postAudio("/api/score-words", packet, signal, 15000);
+  if (result.ratings?.length === plan.length) return restoreOffsets(result, skip / 16000).ratings;
+}
+
 async function desktopHearing(samples, signal, planTask, reference) {
   const pcm = encodePCM(samples);
   // 即使示范还在分析，独立转写也可立即开始。只在另一个本机请求中传递目标读音。
-  const scores = async () => {
-    const plan = await planTask;
-    if (!plan?.length || signal.aborted) return;
-    const speech = reference ? samples : trimSilence(samples, 16000);
-    const skip = (speech.byteOffset - samples.byteOffset) / samples.BYTES_PER_ELEMENT;
-    const bytes = new Uint8Array(pcm, skip * 2, speech.length * 2);
-    const packet = new Blob([JSON.stringify(plan), "\n", bytes]);
-    const result = await postAudio("/api/score-words", packet, signal, 15000);
-    if (result.ratings?.length === plan.length) return restoreOffsets(result, skip / 16000).ratings;
-  };
   const [result, ratings] = await Promise.all([
     postAudio("/api/listen", pcm, signal, 45000),
-    scores().catch(() => undefined),
+    desktopScores(samples, pcm, signal, planTask, reference).catch(() => undefined),
   ]);
   signal.throwIfAborted();
   return { text: result.text?.trim().toLowerCase(), phones: result.phones, ratings };

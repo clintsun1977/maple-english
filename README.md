@@ -80,6 +80,17 @@
 
 共有 7390 张单词卡、2015 条俗语、1004 句分级听写、100 段生活对话和 38 段考场模拟对话。「CBC 计划」提供新闻听力练习路线。
 
+### 模拟考试
+
+点 [CASI 模拟考试](https://clintsun1977.github.io/maple-english/#casi/mock) 或 [枪牌模拟考试](https://clintsun1977.github.io/maple-english/#firearms/mock)，也能在对应词库顶部找到「模拟考试」。网页版和电脑完整版各有这两套口试练习，每套 50 题，每轮随机抽 5 个不同场景。使用已有语音模型，不用额外配置密钥。
+
+1. 听考官提问，可以重听、慢听或点「看中文」。这时还看不到回答和评分要点。
+2. 点「开始回答」，看到「正在录音」再说英语。可以停顿思考，点「我答完了」提交，最长 20 秒。未录到清楚的英语时可以重试。
+3. 交卷后听另一种声音的示范回答。页面会列出听到和遗漏的要点，另按本人回答复核单词发音与重音。点「听我的」回听原录音。默认本机音色下，点能定位的红词可听原录音片段和单词示范。
+4. 如果听错了，点「校对转写」，只改实际说过的词，再点「重新评估」。也可以重答本题。最后一题结束后查看本轮结果，重练未答、要点不全、发音需复核的题。
+
+本机按每题的要点、常见改写和反义表达做初步判断，可能误判或漏掉其他正确答案。发音检查依赖录音和转写，证据不足的词不作结论。题目用于英语口试练习，结果不能用作正式考试、安全操作或法规判定。切题、重答、退出时清除本题录音与转写。本轮统计不计入跟读通过率。
+
 ### 考官怎么问，学员怎么答
 
 侧栏的 [枪牌](https://clintsun1977.github.io/maple-english/#firearms) 和 [CASI](https://clintsun1977.github.io/maple-english/#casi) 各有 19 个场景，每个场景 20 张词卡和 1 段对话。每个专题的 5 段新对话各有 10 轮问答，原有 14 段各有 4 轮。专栏集中练习考官指令、追问和考生回答。原有课程术语与缩写仍可在「单词 → 我的词库」里查到。
@@ -115,6 +126,7 @@
 
 - 「发音提示 → 分析这句」发送英文原句，讲解重音、连读和语调。
 - 「请 Claude 点评」还会发送本机识别文字、练习轮次、本次和上次词句匹配分、节奏数据及音素匹配结果，包含最多三处音素差异。
+- 「请 Claude 复核内容」只在电脑上主动点按后发送本题情境、英文提问、示范、要点和当前回答转写。它提供另一份内容意见，不改动本机统计，不发送录音。
 
 要启用时，参照 `.env.example` 在项目根目录的 `.env.local` 中填写 `ANTHROPIC_API_KEY`，保存后重启。默认使用 `claude-sonnet-5-6`，也可按账户权限设置 `ANTHROPIC_MODEL=claude-haiku-5-5`。自有网关可通过 `ANTHROPIC_MESSAGES_URL` 指定完整的 HTTPS 地址，需支持 Anthropic Messages、`x-api-key` 及[结构化输出](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)。
 
@@ -154,6 +166,7 @@ python3 scripts/package-windows.py
 | `npm run setup:all` | 下载缺失的模型并按固定版本、文件大小和 SHA-256 校验 |
 | `npm run check` | 运行 ESLint、Node 单元测试和生产构建 |
 | `npm run test:browser` | 使用本机 Chrome 和临时用户验证界面，使用合成音轨测试跟读，无需真实麦克风 |
+| `node tests/mock-browser.js` | 构建后测试电脑版模拟考试。网页构建后用 `node tests/mock-browser.js pages`，设置 `MAPLE_WEBKIT=1` 可用已安装的 Playwright WebKit 测试 |
 | `node tests/shadow-calibration.js` | 用两种本机音色测试转写错误、漏读、重复、替换单词和读错句子的评分 |
 | `node tests/word-sound-calibration.js` | 用三种本地音色核对正确发音、漏掉词尾 /s/、单词标红和回放区间 |
 | `node tests/word-sound-calibration.js --all af_heart` | 合成 36 句专项示范并逐句复测，另在 30 句中替换易混词，统计是否标对目标词。可换用 `am_fenrir` 等音色。合成样本只用于回归测试 |

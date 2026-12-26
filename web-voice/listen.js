@@ -27,8 +27,15 @@ async function start() {
   const score = await createWordScorer().catch(() => null);
   self.postMessage({ type: "ready", cached: cached && Boolean(binary.saved), scoring: Boolean(score) });
   // 自由转写和音素识别均不传入目标文本。单词级辅助评分最后单独对齐。
-  self.onmessage = async ({ data: { id, samples, reference, scorePlan } }) => {
+  self.onmessage = async ({ data: { id, samples, reference, scorePlan, transcript } }) => {
     try {
+      // 自由回答已经做过独立识别。校对后只重新对齐本人的用词，不重复跑两个识别模型。
+      if (transcript) {
+        const plan = score ? await wordPlan(transcript.text, transcript.text, transcript.british) : [];
+        const ratings = score?.(samples, plan);
+        self.postMessage({ type: "result", id, result: { plan, ratings } });
+        return;
+      }
       const text = await transcribe(samples);
       const sounds = await phones(samples);
       const plan = reference
