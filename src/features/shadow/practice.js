@@ -7,6 +7,7 @@ import { analyzeReference, decodeSpeech, hear } from "./audio.js";
 import { analyzeSpeech } from "./prosody.js";
 import { assess, updateHistory } from "./assessment.js";
 import { showResult } from "./feedback.js";
+import { showComparisons } from "./word-compare.js";
 import { allowPractice, initPreparation } from "./preparation.js";
 
 export const canPractice = localServer || import.meta.env?.MODE === "pages";
@@ -96,6 +97,8 @@ export function bindPractice(button, { key, text, pronounce = (s) => s, upcoming
 
 function openPractice({ key, text, pronounce, upcoming, onPass }) {
   const dialog = $("#shadow");
+  const target = $("#shadowTarget"),
+    status = $("#shadowCompare");
   const record = $("#shadowRecord"),
     finish = $("#shadowFinish"),
     activity = $("#shadowActivity");
@@ -113,6 +116,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     stop,
     recordingURL,
     playback,
+    comparison,
     referenceTask,
     counted = false;
   const buttons = (busy) => {
@@ -121,12 +125,18 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
   };
   const stopPlayback = () => {
     stopSpeech();
+    comparison?.stop();
     playback?.pause();
     playback = null;
     mine.textContent = "听我的";
   };
   const clearRecording = () => {
     stopPlayback();
+    comparison = null;
+    status.hidden = true;
+    status.replaceChildren();
+    out.replaceChildren();
+    target.textContent = session.signal.aborted ? "" : text;
     if (recordingURL) URL.revokeObjectURL(recordingURL);
     recordingURL = undefined;
   };
@@ -135,8 +145,6 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     session.abort();
     round?.abort();
     clearRecording();
-    out.replaceChildren();
-    $("#shadowTarget").textContent = "";
     for (const b of [$("#shadowClose"), demo, slow, mine, finish, record]) b.onclick = null;
     dialog.onclose = null;
     if (dialog.open) dialog.close();
@@ -161,12 +169,9 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     }
     save();
     activity.textContent = "";
-    const clips = showResult(
-      out,
-      { text, heard, recording, reference, result, previous, history },
-      (chunk) => play(pronounce(chunk), 0.8),
-      signal,
-    );
+    const data = { text, heard, recording, reference, result, previous, history };
+    comparison = showComparisons(target, status, data, stopPlayback);
+    const clips = showResult(out, data, (chunk) => play(pronounce(chunk), 0.8), signal, comparison);
     // 先准备本次反馈里能点读的内容，然后准备下一张卡或下一句。
     prefetchPractice([...clips.map(pronounce), ...upcoming], signal);
   }
@@ -177,7 +182,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     const { signal } = round;
     clearRecording();
     out.hidden = meter.hidden = true;
-    out.replaceChildren();
+    dialog.scrollTop = 0;
     buttons(true);
     record.disabled = true;
     record.textContent = "准备中…";
@@ -230,7 +235,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
       if (dialog.open && progress === owner)
         display(
           analysis.text,
-          { ...recording, phones: analysis.phones, ratings: analysis.ratings },
+          { ...recording, samples, phones: analysis.phones, ratings: analysis.ratings },
           reference,
           signal,
         );
@@ -253,7 +258,6 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
 
   dialog.onclose = exit;
   $("#shadowClose").onclick = finish.onclick = exit;
-  $("#shadowTarget").textContent = text;
   demo.onclick = () => play(spoken, 1);
   slow.onclick = () => play(spoken, 0.8);
   mine.onclick = () => {
@@ -281,7 +285,9 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
   document.addEventListener(
     "visibilitychange",
     () => {
-      if (document.hidden && (stop || record.disabled)) exit();
+      if (!document.hidden) return;
+      if (stop || record.disabled) exit();
+      else stopPlayback();
     },
     { signal: session.signal },
   );

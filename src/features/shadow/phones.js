@@ -157,7 +157,7 @@ export function comparePhones(reference, attempt, plan = [], baseline, recording
           ref.confidence >= 0.85 &&
           contrasts.has(key(expected) + "/" + key(user.alternative))
         )
-          warnings.push({ word: label.word, expected, heard: user.alternative });
+          warnings.push({ word: label.word, expected, heard: user.alternative, index: label.index });
         continue;
       }
       if (
@@ -182,18 +182,28 @@ export function comparePhones(reference, attempt, plan = [], baseline, recording
     if (evidence[index]) evidence[index].focus = true;
   }
   const alignment = [];
+  // 听对比时还需要读错的音，不能只截取下面用于节奏分析的正确音素。
+  const wordTimes = plan.map(() => ({ demo: [], mine: [], anchors: 0 }));
   for (const [i, label] of labels.map.entries()) {
-    if (!label || !evidence[label.index]?.credit) continue;
+    if (!label) continue;
     const ref = reference[i],
       user = map[i];
+    const times = wordTimes[label.index];
+    if (Number.isFinite(ref.time)) times.demo.push(ref.time);
+    if (Number.isFinite(user?.time)) times.mine.push(user.time);
     if (!user || !Number.isFinite(ref.time) || !Number.isFinite(user.time)) continue;
     if (ref.confidence < 0.55 || user.confidence < 0.55) continue;
     if (distance(ref, label) > 0.2 || distance(ref, user) > 0.2) continue;
+    times.anchors++;
+    if (!evidence[label.index]?.credit) continue;
     alignment.push({ ...label, refTime: ref.time, userTime: user.time });
   }
   return {
     score,
     alignment,
+    wordTimes,
+    issueIndices: issues.slice(0, 3).map(({ index }) => index),
+    problemIndices: [...new Set(issues.map(({ index }) => index))],
     issues: issues.slice(0, 3).map(({ word, expected, heard }) => ({ word, expected, heard })),
     review,
     warning: warnings[0],

@@ -66,6 +66,49 @@ body:has(#shadow[open]) {
   margin: 12px 0 16px;
   overflow-wrap: anywhere;
 }
+#shadow [data-compare-word] {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 32%, transparent);
+  background: color-mix(in srgb, var(--bad) 9%, transparent);
+}
+#shadowTarget [data-compare-word] {
+  display: inline;
+  position: relative;
+  font: inherit;
+  padding: 0;
+  max-width: 100%;
+  border: 0;
+  border-radius: 5px;
+  text-decoration: underline 2px;
+  text-underline-offset: 0.16em;
+  overflow-wrap: anywhere;
+}
+#shadowTarget [data-compare-word]::after {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
+#shadow [data-compare-word][aria-pressed="true"] {
+  background: var(--bad);
+  color: var(--card);
+}
+#shadowCompare {
+  margin: -4px 0 12px;
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#shadowCompare span {
+  margin-inline-end: 12px;
+}
+#shadowCompare b {
+  white-space: nowrap;
+  font-weight: 500;
+}
+#shadowCompare .playing {
+  color: var(--ex);
+  font-weight: 700;
+}
 .shadow-listen button,
 .shadow-coach button,
 .shadow-tip button {

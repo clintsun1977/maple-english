@@ -1,7 +1,7 @@
 import { forKokoro } from "../../../server/pronunciation.js";
-import { plannedWord } from "./phone-units.js";
+import { plannedWord, wordSpans } from "./phone-units.js";
 
-const words = (text) => text.match(/[\p{Script=Latin}0-9]+(?:['’.-][\p{Script=Latin}0-9]+)*/gu) || [];
+const words = (text) => wordSpans(text).map(([word]) => word);
 
 // eSpeak 提供单词位置和词典主重音。最终对比的两条音素序列都来自音频。
 export async function wordPlan(text, spoken, british = false) {

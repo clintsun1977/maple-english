@@ -42,7 +42,7 @@ export async function analyzeReference(text, spoken, voice, signal) {
     } = await recognizeRecording(samples, signal, {
       reference: { text, spoken, british: /^b[fm]_/.test(voice) },
     });
-    const result = { ...metrics, transcript, phones, plan, ratings };
+    const result = { ...metrics, samples, transcript, phones, plan, ratings };
     if (transcript && phones?.length && plan?.length) references.set(audio, { text, result });
     return result;
   }
@@ -50,7 +50,7 @@ export async function analyzeReference(text, spoken, voice, signal) {
     hear(samples, signal).catch(() => null),
     fetchPlan(text, spoken, voice, signal).catch(() => []),
   ]);
-  return { ...metrics, transcript: result?.text, phones: result?.phones, plan };
+  return { ...metrics, samples, transcript: result?.text, phones: result?.phones, plan };
 }
 
 // 与服务端约定为 16 kHz 单声道、小端有符号 16 位 PCM。
@@ -63,15 +63,26 @@ export function encodePCM(samples) {
   return pcm.buffer;
 }
 
+// 音高、能量、停顿和单词回放都使用原始录音的时间轴。不能把去除的开头静音算进第一个词。
+export function restoreOffsets(result, offset) {
+  if (!offset) return result;
+  for (const token of result.phones || []) token.time += offset;
+  for (const word of result.ratings || []) {
+    for (const span of [word, ...(word.phones || [])]) {
+      if (Number.isFinite(span.start)) span.start += offset;
+      if (Number.isFinite(span.end)) span.end += offset;
+    }
+  }
+  return result;
+}
+
 export async function hear(samples, signal, scorePlan) {
   // 停顿和用时已按原始录音统计。推理时跳过录音开始及自动停止前的静音。
   if (web) {
     const trimmed = trimSilence(samples, 16000);
     const result = await recognizeRecording(trimmed, signal, { scorePlan });
-    // 音高、能量和停顿按原录音计时。将识别器的峰值帧还原到同一时间轴。
     const offset = (trimmed.byteOffset - samples.byteOffset) / samples.BYTES_PER_ELEMENT / 16000;
-    for (const token of result.phones || []) token.time += offset;
-    return result;
+    return restoreOffsets(result, offset);
   }
   const response = await fetch("/api/listen", {
     method: "POST",

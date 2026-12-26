@@ -20,6 +20,7 @@ export function reviewWords(evidence, plan, baseline, recording, insertions) {
       if (weak.length) {
         item.focus = true;
         focus.push({
+          index: i,
           word,
           phones: weak.slice(0, 2).map((p) => p.ipa),
           clear: item.credit < 0.6 && user.score < 7 && weak.some((p) => p.score < 0.8),

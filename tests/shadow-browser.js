@@ -3,6 +3,70 @@ import { installed } from "../server/asr-files.js";
 import { installed as hasPhones } from "../server/phones-files.js";
 import { installed as hasVoice } from "../server/model-files.js";
 
+// 用音量峰值附近的 10 ms 波形核对来源。允许放大、淡入淡出和 PCM 量化。
+function comesFrom(clip, source) {
+  let peak = 80;
+  for (let i = peak; i < clip.length - 80; i++) if (Math.abs(clip[i]) > Math.abs(clip[peak])) peak = i;
+  const wave = clip.slice(peak - 80, peak + 80);
+  const power = wave.reduce((sum, v) => sum + v * v, 0);
+  if (!power) return false;
+  for (let i = 0; i <= source.length - wave.length; i++) {
+    let dot = 0,
+      energy = 0;
+    for (let j = 0; j < wave.length; j++) {
+      dot += source[i + j] * wave[j];
+      energy += source[i + j] ** 2;
+    }
+    if (dot > 0.98 * Math.sqrt(power * energy)) return true;
+  }
+  return false;
+}
+
+async function checkPair(page, selector, originals) {
+  await page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const decoder = new OfflineAudioContext(1, 1, 16000);
+      const decoded = fetch(this.src)
+        .then((res) => res.arrayBuffer())
+        .then((data) => decoder.decodeAudioData(data));
+      const pair = (window.pair = { audio: this, decoded });
+      this.addEventListener("playing", () => (pair.started = true), { once: true });
+      return play.call(this);
+    };
+  });
+  await page.click(selector);
+  await page.waitForFunction(() => window.pair?.started);
+  assert.equal(await page.getAttribute(selector, "aria-pressed"), "true");
+  await page.click(selector);
+  assert.ok(await page.evaluate(() => window.pair.audio.paused));
+  const samples = await page.evaluate(async () => Array.from((await window.pair.decoded).getChannelData(0)));
+  // 编码器可能裁掉录音的静音，不能按总时长猜来源。示范的 three 含 /θ/，录音的 tree 含 /t/。
+  assert.equal(originals.length, 2);
+  const sources = await Promise.all(originals);
+  const demo = sources.find(({ phones }) => phones.some((p) => p.phone === "θ"));
+  const mine = sources.find(({ phones }) => phones.some((p) => p.phone === "t"));
+  assert.ok(mine && demo && mine !== demo);
+  let run = 0,
+    silence = 0,
+    end = 0;
+  for (let i = 0; i < samples.length; i++) {
+    run = samples[i] === 0 ? run + 1 : 0;
+    if (run > silence) {
+      silence = run;
+      end = i + 1;
+    }
+  }
+  assert.ok(silence >= 0.32 * 16000 && silence < 0.5 * 16000);
+  const first = samples.slice(0, end - silence),
+    second = samples.slice(end);
+  assert.ok(
+    [first, second].every((clip) => clip.length > 0.08 * 16000 && clip.length < demo.pcm.length * 0.7),
+  );
+  assert.ok(comesFrom(first, mine.pcm), "前半段应来自刚才的录音");
+  assert.ok(comesFrom(second, demo.pcm), "后半段应来自本句示范");
+}
+
 // 只给浏览器注入本机合成的音轨，验证真实的 MediaRecorder、解码、转写和评分。
 // 测试不请求电脑麦克风权限。
 export async function testShadow(browser, url, coachCalls) {
@@ -12,6 +76,7 @@ export async function testShadow(browser, url, coachCalls) {
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(15000);
   const click = (selector) => p.locator(selector).first().click();
+  const compare = "#shadowTarget button[data-compare-word]";
   await p.goto(url + "#vocab");
   await p.fill("#loginName", "local-shadow");
   await click("#loginForm button");
@@ -51,6 +116,7 @@ export async function testShadow(browser, url, coachCalls) {
   if (process.env.MAPLE_SNAPSHOTS) await p.screenshot({ path: "/private/tmp/maple-shadow-record.png" });
   await p.waitForSelector("#shadowResult:not([hidden])");
   assert.match(await p.innerText(".shadow-verdict"), /再练词句/);
+  assert.equal(await p.locator(compare).count(), 0, "读成无关句时不能给出错位的词音对比");
   assert.ok(await p.isVisible("[data-chunk]"));
   assert.equal(coachCalls.length, prior);
   await click("#shadowMine");
@@ -118,13 +184,40 @@ export async function testShadow(browser, url, coachCalls) {
   await p.reload();
   await p.waitForSelector("#fReveal");
   await p.evaluate(fakeMic, { wrong: "I saw tree ships." });
+  const originals = [];
+  p.on("response", (res) => {
+    const req = res.request();
+    if (originals.length >= 2 || req.method() !== "POST" || !req.url().endsWith("/api/listen")) return;
+    const bytes = req.postDataBuffer();
+    const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
+    originals.push(res.json().then(({ phones }) => ({ pcm, phones })));
+  });
   await click("#fReveal");
   await click("#flash [data-shadow]");
   await p.waitForSelector("#shadowResult:not([hidden])");
   if (process.env.MAPLE_SNAPSHOTS) await p.screenshot({ path: "/private/tmp/maple-shadow-sound.png" });
   assert.match(await p.innerText(".sound-feedback"), /three[\s\S]*θ[\s\S]*\/t\//);
+  assert.equal(await p.locator(compare).count(), 1);
+  assert.equal(await p.innerText(compare), "three");
+  assert.equal(await p.textContent("#shadowTarget"), "I saw three ships.");
+  const [red, green, blue] = await p
+    .locator(compare)
+    .evaluate((el) => getComputedStyle(el).color.match(/\d+/g).map(Number));
+  assert.ok(red > green && red > blue);
+  await checkPair(p, compare, originals);
+  await click(compare);
+  await p.waitForFunction(() => window.pair.started);
+  await click("#shadowRecord");
+  await p.waitForSelector("#shadowRecord.recording");
+  assert.ok(await p.evaluate(() => window.pair.audio.paused));
+  assert.equal(await p.locator(compare).count(), 0, "重录时立即移除上轮对比");
+  await p.waitForSelector("#shadowResult:not([hidden])");
+  await click(compare);
+  await p.waitForFunction(() => window.pair.started);
   assert.equal(await p.innerText("#shadowFinish"), "关闭");
   await click("#shadowFinish");
+  assert.ok(await p.evaluate(() => window.pair.audio.paused));
+  assert.equal(await p.locator(compare).count(), 0);
   assert.equal(await p.isVisible("#shadow"), false);
   assert.deepEqual(errors, []);
   await p.close();

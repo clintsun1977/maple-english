@@ -1,3 +1,8 @@
+// 词典、节奏点评和可点读的原句共用同一套分词与字符位置。
+export const wordSpans = (text) => [
+  ...text.matchAll(/[\p{Script=Latin}0-9]+(?:['’.-][\p{Script=Latin}0-9]+)*/gu),
+];
+
 // eSpeak 输出的双元音、破擦音和带长音记号的元音均按一个音统计。
 export const units = (ipa) => ipa.match(/dʒ|tʃ|[aeɔ]ɪ|aʊ|oʊ|əʊ|[ɑɔo]ːɹ|[ɪʊɛ]ɹ|əl|.ː?/gu) || [];
 export const isVowel = (phone) => /^[aeiouɪʊæɑɒɔʌɛɚɜəɐᵻ]/u.test(phone);

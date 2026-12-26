@@ -1,3 +1,5 @@
+import { wordSpans } from "./phone-units.js";
+
 // 只根据示范与录音中能可靠对齐的音素定位。词典重音用于筛选，不能替代声学证据。
 function observe({ energy, hz, perSecond }, time, before, after) {
   const center = Math.floor(time * perSecond);
@@ -131,7 +133,7 @@ function phrasing(anchors, ref, user, between) {
 
 export function compareAccents(ref, user, alignment, text = "") {
   if (!ref || !user || !alignment?.length) return { stress: null, phrasing: null };
-  const words = [...text.matchAll(/[\p{Script=Latin}0-9]+(?:['’.-][\p{Script=Latin}0-9]+)*/gu)];
+  const words = wordSpans(text);
   const between = (a, b) => {
     const first = words[a.index],
       second = words[b.index];

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices, webkit } from "playwright-core";
 import { preview } from "vite";
+import { localVoice } from "../server/local-voice.js";
 
 const published = "https://clintsun1977.github.io/maple-english/";
 const target = process.argv[2];
@@ -173,6 +174,8 @@ try {
   await waitUntilPrepared();
   // 下载结束后仍需用户主动再点一次，才允许进入录音面板。
   assert.match(await attempt(start, "wrong"), /再练词句/);
+  const red = "#shadowTarget [data-compare-word]";
+  assert.equal(await page.locator(red).count(), 0);
   assert.ok(await page.isVisible("#shadowFinish"));
   assert.match(await page.innerText("#shadowFinish"), /关闭/);
   await checkClose();
@@ -192,6 +195,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#shadowMine").textContent.includes("停止"));
   await tap("#shadowMine");
   const retry = await attempt("#shadowRecord", "right");
+  assert.equal(await page.locator(red).count(), 0);
   assert.match(retry, /跟读通过/);
   assert.match(retry, /第 2 次/);
   assert.match(retry, /已用逐词模型复核/);
@@ -226,6 +230,38 @@ try {
   assert.equal(state.speakStats.n, 1);
   assert.equal(state.shadow["card:federal"].attempts, 2);
   assert.doesNotMatch(JSON.stringify(state.shadow), /refund|government|blob:|data:audio/i);
+
+  // 只把 funding 开头的 /f/ 换成 /v/。两端使用真实的录音、音素和逐词评分。
+  const sample = await localVoice().request({
+    text: right.replace("funding", "vunding"),
+    voice: "af_bella",
+    signal: new AbortController().signal,
+  });
+  await page.evaluate(
+    async (wav) => {
+      const decoder = new OfflineAudioContext(1, 1, 24000);
+      const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0));
+      window.mic.buffers.changed = await decoder.decodeAudioData(bytes.buffer);
+    },
+    Buffer.from(await sample.arrayBuffer()).toString("base64"),
+  );
+  await attempt(start, "changed");
+  assert.equal(await page.textContent("#shadowTarget"), right);
+  assert.equal(await page.innerText(red), "funding");
+  assert.match(await page.innerText(".sound-feedback"), /funding[\s\S]*\/f\/[\s\S]*\/v\//);
+  if (process.env.MAPLE_SNAPSHOTS)
+    await page.locator("#shadow").screenshot({ path: ".packaging/compare-word.png", scale: "css" });
+  const before = await page.evaluate(() => window.played.length);
+  await tap(red);
+  await page.waitForFunction((n) => window.played.length > n, before);
+  assert.equal(await page.getAttribute(red, "aria-pressed"), "true");
+  assert.equal(await page.getAttribute("[data-phone-word]", "aria-pressed"), "true");
+  await page.waitForSelector("#shadowCompare b:last-child.playing");
+  await page.waitForSelector(red + '[aria-pressed="false"]');
+  assert.equal(await page.evaluate(() => window.played.length), before + 1);
+  await tap("#shadowFinish");
+  assert.equal(await page.locator(red).count(), 0);
+  console.log("PASS 红词定位、单次触摸连续播放我的录音和原句示范、结束复位");
 
   await page.reload();
   await noRecording();

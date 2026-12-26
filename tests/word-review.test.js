@@ -61,7 +61,9 @@ test("逐词模型须与实测音素互相支持，错位、低基准和弱读�
   low.phones[1].score = 0.4;
   const check = (credit, demo, user) =>
     reviewWords([{ word: "beginner", credit }], [beginner], [demo], [user], false);
-  assert.deepEqual(check(0.5, rating, low).focus, [{ word: "beginner", phones: ["ɪ"], clear: true }]);
+  assert.deepEqual(check(0.5, rating, low).focus, [
+    { index: 0, word: "beginner", phones: ["ɪ"], clear: true },
+  ]);
   assert.deepEqual(check(1, rating, low).focus, []);
   assert.deepEqual(check(0.5, low, low).focus, []);
   assert.deepEqual(check(0.5, rating, { ...low, omitted: true }).focus, []);
