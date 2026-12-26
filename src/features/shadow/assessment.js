@@ -66,8 +66,19 @@ export function assess({ text, spoken, heard, reference, recording }) {
   const rhythm = compareProsody(reference, recording, sounds?.alignment, text);
   // 声学证据明确时优先报告实测差异，两种判断相反时不对同一个词给出断言。
   const stress = sounds?.review?.stress;
-  if (stress && !rhythm.stress) rhythm.stress = stress;
-  else if (stress && rhythm.stress?.similar && rhythm.stress.word === stress.word) rhythm.stress = null;
+  if (stress && rhythm.stress?.similar !== false) {
+    rhythm.stress = rhythm.stress?.nucleus && rhythm.stress.word === stress.word ? null : stress;
+  } else if (!rhythm.stress && sounds?.review?.example) {
+    // 麦克风压平了响度差时，只在两段的重音模型都很肯定、且重读元音也能对上时给出示例。
+    const example = sounds.review.example;
+    const vowel = sounds.alignment.find((p) => p.index === example.index && p.nucleus === example.nucleus);
+    if (vowel && !sounds.evidence[example.index].focus)
+      rhythm.stress = {
+        ...example,
+        similar: true,
+        tip: `「${example.word}」的重音接近示范。留意第 ${example.nucleus} 个元音 /${vowel.phone}/。`,
+      };
+  }
   const complete = !words.incomplete;
   const review = sounds?.score >= 85 && words.score < 60;
   const passed = !review && complete && rhythm.similar && !!sounds?.passed;

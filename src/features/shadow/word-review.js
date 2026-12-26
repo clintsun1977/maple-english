@@ -2,7 +2,7 @@
 export function reviewWords(evidence, plan, baseline, recording, insertions) {
   if (!evidence.length || baseline?.length !== plan.length || recording?.length !== plan.length) return;
   if (plan.some(({ word }, i) => baseline[i]?.text !== word || recording[i]?.text !== word)) return;
-  let stress;
+  let stress, example;
   const focus = [];
   for (const [i, item] of evidence.entries()) {
     const demo = baseline[i],
@@ -29,20 +29,22 @@ export function reviewWords(evidence, plan, baseline, recording, insertions) {
     if (
       primary &&
       demo.stress_prob >= 0.9 &&
-      user.stress_prob <= 0.2 &&
       Number.isFinite(user.stress_prob) &&
       user.score >= 8 &&
       item.credit >= 0.7 &&
       demo.phones.filter((p) => /^[aeiouæɑɔəɛɜɪʊ]/u.test(p.ipa)).length > 1
     ) {
-      stress ??= {
-        word,
-        nucleus: primary,
-        similar: false,
-        chunk: word,
-        tip: `「${word}」的重音和示范可能不同。慢听一遍，试着突出第 ${primary} 个元音。`,
-      };
+      const target = { word, nucleus: primary, chunk: word, index: i };
+      if (user.stress_prob <= 0.2) {
+        stress ??= {
+          ...target,
+          similar: false,
+          tip: `「${word}」的重音和示范可能不同。慢听一遍，试着突出第 ${primary} 个元音。`,
+        };
+      } else if (user.stress_prob >= 0.9 && item.credit >= 0.85) {
+        example ??= target;
+      }
     }
   }
-  return { focus, stress };
+  return { focus, stress, example };
 }

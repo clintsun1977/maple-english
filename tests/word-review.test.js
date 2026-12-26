@@ -82,6 +82,22 @@ test("词内重音变化提供模仿建议，不独自决定是否通过", () =>
   assert.ok(result.passed);
   assert.equal(result.rhythm.stress.nucleus, 2);
   assert.equal(result.rhythm.stress.similar, false);
+  const same = assess({
+    text: "beginner",
+    spoken: "beginner",
+    heard: "beginner",
+    reference,
+    recording: reference,
+  });
+  assert.match(same.rhythm.stress.tip, /beginner.*第 2 个元音/);
+  const uncertain = assess({
+    text: "beginner",
+    spoken: "beginner",
+    heard: "beginner",
+    reference,
+    recording: { ...reference, ratings: [{ ...rating, stress_prob: 0.55 }] },
+  });
+  assert.equal(uncertain.rhythm.stress, null);
 });
 
 test("两个模型支持同一个词时，拆错的转写不算多读，重复、真插词仍然要重试", () => {
