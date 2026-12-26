@@ -17,6 +17,23 @@ test("三种学习方向只改变顺序，每张词卡恰好出现一次", () =>
   }
 });
 
+test("各方向从首批综合新词就穿插流行语和缩写，专题学过的词不会重复算新词", () => {
+  const slang = VOCAB.filter((w) => w.tag === "slang");
+  const chat = VOCAB.filter((w) => w.tag === "chat");
+  const internet = (list) => list.filter((w) => w.tag === "slang" || w.tag === "chat");
+  for (const focus of ["balanced", "news", "life"]) {
+    const words = computeBase(focus);
+    const first = reviewQueue(words, {}, 15);
+    assert.deepEqual(internet(first).map(keyOf), ["slang:meme", "chat:lol"]);
+    assert.deepEqual(
+      internet(words),
+      slang.flatMap((w, i) => [w, chat[i]]),
+    );
+    const seen = { "slang:meme": { due: Number.MAX_SAFE_INTEGER }, "chat:lol": { due: 0 } };
+    assert.deepEqual(internet(reviewQueue(words, seen, 15)).map(keyOf), ["chat:lol"]);
+  }
+});
+
 test("复习按到期时间排序，穿插新词，今日额度耗尽后仍可复习", (t) => {
   t.mock.method(Date, "now", () => 100);
   const list = ["old", "new", "later", "first", "today", "another"].map((w) => ({ w }));

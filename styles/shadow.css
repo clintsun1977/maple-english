@@ -31,6 +31,11 @@
   box-shadow: var(--shadow);
   overscroll-behavior: contain;
 }
+@media (min-width: 700px) and (min-height: 540px) {
+  #shadow {
+    width: min(752px, 92vw);
+  }
+}
 body:has(#shadow[open]) {
   overflow: hidden;
 }
@@ -62,9 +67,41 @@ body:has(#shadow[open]) {
   text-wrap: balance;
   font-size: 23px;
   font-weight: 550;
-  line-height: 1.4;
+  line-height: 1.85;
   margin: 12px 0 16px;
   overflow-wrap: anywhere;
+}
+#shadowTarget .reading-word {
+  position: relative;
+}
+#shadowTarget .reading-stress {
+  font-weight: 750;
+  text-decoration: underline 2px;
+  text-underline-offset: 0.15em;
+}
+#shadowTarget [data-tone] {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.32;
+}
+#shadowTarget [data-tone]::before {
+  position: absolute;
+  left: 50%;
+  bottom: 93%;
+  transform: translateX(-50%);
+  font-size: 0.64em;
+  line-height: 1;
+  font-weight: 700;
+  pointer-events: none;
+}
+#shadowTarget [data-tone="rise"]::before {
+  content: "↗";
+}
+#shadowTarget [data-tone="fall"]::before {
+  content: "↘";
+}
+#shadowTarget .reading-difference::before {
+  color: var(--bad);
 }
 #shadow [data-compare-word] {
   color: var(--bad);
@@ -72,9 +109,9 @@ body:has(#shadow[open]) {
   background: color-mix(in srgb, var(--bad) 9%, transparent);
 }
 #shadowTarget [data-compare-word] {
-  display: inline;
   position: relative;
   font: inherit;
+  line-height: 1.32;
   padding: 0;
   max-width: 100%;
   border: 0;

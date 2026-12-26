@@ -1,4 +1,5 @@
 import { VOCAB, VOCAB_INITIAL, VOCAB_TOPICS, IDIOMS, EXTRA, vocabKey } from "../../content/index.js";
+import { mixInternet } from "../internet-mix.js";
 const keyOf = (w) => (w.idiom ? "i:" + w.w.toLowerCase() : vocabKey(w));
 const extraOf = (w) => (w.idiom ? w : EXTRA[keyOf(w)] || {});
 const pronunciation = (w) => extraOf(w).say || w.w;
@@ -40,7 +41,7 @@ export function examCards(tag, section = "all") {
 // 学习方向：决定新词出现顺序。均衡=各类按比例穿插；新闻/生活为主=该类出现得更早更密
 const FOCUS = { balanced: "⚖️ 均衡", news: "📰 新闻为主", life: "🏠 生活为主" };
 const FOCUS_NOTE = {
-  balanced: "生活、新闻、口语短语、核心词和专题词按比例穿插出现。",
+  balanced: "综合练习穿插生活、新闻、口语、核心词、考场英语、网络流行语和缩写。",
   news: "新词以新闻时事词为主，其次是核心词；听写默认从新闻短句开始。适合想尽快听懂 CBC 新闻。",
   life: "新词以加拿大生活词和口语短语为主；听写换成日常短句、生活对话和新闻短句三级。适合先解决日常交流。",
 };
@@ -49,7 +50,10 @@ const FOCUS_RATE = {
   life: { life: 3, phrasal: 1.2, core: 1.5, news: 0.4 },
 };
 function computeBase(focus) {
-  const { initial, groups: g0 } = VOCAB_SPLIT,
+  const {
+      initial,
+      groups: { slang, chat, ...g0 },
+    } = VOCAB_SPLIT,
     rate = FOCUS_RATE[focus];
   // 选了侧重时，入门词也按各自分类参与加权穿插（同类内仍排在前面）
   let groups = g0;
@@ -64,7 +68,9 @@ function computeBase(focus) {
     return g.map((w, i) => ({ w, pos: (i + 0.5) / weight }));
   });
   spread.sort((a, b) => a.pos - b.pos);
-  return rate ? spread.map((x) => x.w) : [...initial, ...spread.map((x) => x.w)];
+  const words = spread.map((x) => x.w);
+  // 不让入门词或方向权重把两类网络词推到数十张之后。
+  return mixInternet(rate ? words : [...initial, ...words], slang, chat, 3, 8);
 }
 // 俗语库（去重）
 const IDIOM_LIST = (() => {

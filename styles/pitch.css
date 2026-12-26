@@ -86,6 +86,12 @@
   border-color: currentColor;
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
+.pitch-scroll {
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding-top: 4px;
+}
 .pitch-chart {
   display: grid;
   grid-template-columns: 1em minmax(0, 1fr);
@@ -137,6 +143,7 @@
   vector-effect: non-scaling-stroke;
 }
 .pitch-field path.mine {
+  color: inherit;
   stroke-width: 2.4;
   stroke-dasharray: 5 4;
 }
@@ -179,7 +186,8 @@
   padding: 3px 4px;
   height: 44px;
   min-width: 44px;
-  max-width: 58%;
+  max-width: 100%;
+  width: max-content;
   color: var(--ex);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -188,6 +196,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   border: 0;
+}
+.pitch-labels button[data-arrow]::after {
+  content: attr(data-arrow);
+  display: inline-block;
+  margin-left: 2px;
+  font-weight: 650;
+}
+.pitch-labels .pitch-strong {
+  font-weight: 750;
+  text-decoration-thickness: 2px;
+}
+.pitch-labels .pitch-demo-only {
+  text-decoration-style: dotted;
+}
+.pitch-labels button[aria-current="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--track);
 }
 .pitch-labels button[aria-pressed="true"],
 .pitch-labels button:hover {
@@ -215,6 +239,45 @@
   left: -3px;
   border: 4px solid transparent;
   border-top: 6px solid var(--track);
+}
+.pitch-tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.pitch-tips strong {
+  color: var(--ex);
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.pitch-tips b {
+  font-weight: 600;
+}
+.pitch-tips .pitch-difference {
+  flex-basis: 100%;
+}
+.pitch-tips .pitch-difference strong,
+.rhythm-contour .pitch-difference {
+  color: var(--bad);
+}
+.pitch-labels button.pitch-difference {
+  background: color-mix(in srgb, var(--bad) 9%, transparent);
+  text-decoration-thickness: 2px;
+}
+.pitch-swipe,
+.pitch-tap {
+  display: none;
+}
+.pitch-pan .pitch-swipe,
+.rhythm-contour:has(.pitch-labels.interactive) .pitch-tap {
+  display: inline;
+}
+.pitch-caption {
+  margin: 6px 0 0;
 }
 @container (max-width:320px) {
   .pitch-key {

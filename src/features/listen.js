@@ -1,9 +1,11 @@
 import { $, $$, esc } from "../core/dom.js";
 import { progress, today, save } from "../core/store.js";
 import { rememberExample } from "../core/examples.js";
-import { EXAMS, isExam } from "../content/topics.js";
+import { EXAMS, VOCAB_TOPICS, isExam } from "../content/topics.js";
 import { prefetchSpeech, speak, stopSpeech } from "../speech/index.js";
 import { bindPractice } from "./shadow/practice.js";
+import { extraOf } from "./vocabulary/catalog.js";
+import { sentenceHTML } from "./vocabulary/example.js";
 import { examListening, listeningAudio, listeningIndex, normalListening } from "./listening-sets.js";
 
 let source = "all";
@@ -72,11 +74,13 @@ function resetDict() {
   const line = current();
   const context = $("#dictContext");
   context.hidden = !line.source;
-  if (line.source) {
+  if (isExam(line.source)) {
     const title = line.source === "casi" ? "CASI" : "枪牌";
     const section = EXAMS[line.source].sections[line.section];
     const role = line.who === "them" ? "考官" : line.who === "you" ? "回答" : "词卡例句";
     context.textContent = [title, section, role].filter(Boolean).join(" · ");
+  } else if (line.term) {
+    context.textContent = VOCAB_TOPICS[line.source] + " · " + line.term.group;
   } else context.textContent = "";
   $("#dictResult").innerHTML =
     '<div class="dict-hint muted">点「播放」听句子，听清楚后点「显示答案」核对</div>';
@@ -108,13 +112,16 @@ function renderDictDock() {
 
 function showDictResult() {
   const line = current();
+  const word = line.term;
+  const expansion = word?.tag === "chat" ? " · " + esc(extraOf(word).en) : "";
   revealed = true;
   rememberExample(line.en);
   today().dict++;
   save();
   $("#dictResult").innerHTML = `<div class="dict-answer">
-    <div class="dict-en" lang="en" title="点击再听">${esc(line.en)}</div>
+    <div class="dict-en" lang="en" title="点击再听">${word ? sentenceHTML(word) : esc(line.en)}</div>
     <div class="dict-zh">${esc(line.zh)}</div>
+    ${word ? `<div class="dict-term"><b lang="en">${esc(word.w)}</b>${expansion} · ${esc(word.zh)}</div>` : ""}
     <button data-shadow hidden>🎙 录音跟读</button></div>`;
   const upcoming = listeningAudio(next());
   bindPractice($("#dictResult [data-shadow]"), {

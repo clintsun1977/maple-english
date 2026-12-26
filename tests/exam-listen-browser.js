@@ -16,6 +16,14 @@ const errors = [];
 const topics = ["casi", "firearms"];
 const scenes = SCENARIOS.filter((s) => topics.includes(s.cat));
 const examLines = new Map(scenes.flatMap((s) => s.lines.map((line) => [line.en, { ...line, topic: s.cat }])));
+const internetLines = new Map();
+for (const tag of ["slang", "chat"]) {
+  for (const term of VOCAB_SPLIT.groups[tag]) {
+    const { say, exZh } = extraOf(term);
+    const spoken = say ? term.ex.replace(term.w, say) : term.ex;
+    internetLines.set(spoken, { spoken, term, en: term.ex, zh: exZh });
+  }
+}
 let browser;
 try {
   browser =
@@ -74,9 +82,9 @@ try {
     await tap(sel);
     await page.waitForFunction((n) => window.spoken.length > n, before);
     const { voice, text, rate } = await page.evaluate(() => window.spoken.at(-1));
-    const line = expected || examLines.get(text);
+    const line = expected || examLines.get(text) || internetLines.get(text);
     if (line) {
-      assert.equal(text, line.en);
+      assert.equal(text, line.spoken || line.en);
       assert.equal(voice, line.who === "them" ? "am_michael" : "af_bella", text);
     }
     assert.ok(Math.abs(rate - expectedRate) < 0.001, sel + " playback rate " + rate);
@@ -115,6 +123,8 @@ try {
       document.querySelector("#shadowActivity").textContent.includes("麦克风权限"),
     );
     assert.equal(await page.innerText("#shadowTarget"), question.en);
+    assert.ok(await page.locator("#shadowTarget .reading-stress").count());
+    assert.ok(await page.locator("#shadowTarget [data-tone]").count());
     await speech("#shadowDemo", question, 1);
     await tap("#shadowFinish");
     await speech("#dictNext", answer);
@@ -162,9 +172,34 @@ try {
     }
     await fits();
     const played = [];
+    const internet = [];
     for (let i = 0; i < 10; i++) {
       const line = await speech(i === 0 ? "#dictPlay" : "#dictNext");
-      if (line) {
+      if (line?.term) {
+        const { tag, w, zh } = line.term;
+        internet.push(tag);
+        assert.match(await page.innerText("#dictContext"), tag === "chat" ? /网络缩写/ : /网络流行语/);
+        assert.equal(await page.locator(".dict-term").count(), 0);
+        await reveal(line);
+        assert.equal((await page.innerText(".dict-en mark")).toLowerCase(), w.toLowerCase());
+        const details = await page.innerText(".dict-term");
+        assert.ok(details.includes(w) && details.includes(zh));
+        await fits();
+        if (tag === "chat") {
+          assert.ok(details.includes(extraOf(line.term).en));
+          await speech("#dReSlow", line, 0.665);
+          await tap("#dictResult [data-shadow]");
+          await page.waitForFunction(() =>
+            document.querySelector("#shadowActivity").textContent.includes("麦克风权限"),
+          );
+          assert.equal(await page.innerText("#shadowTarget"), line.en);
+          await speech("#shadowDemo", line, 1);
+          await tap("#shadowFinish");
+          await page.reload();
+          await page.waitForSelector("#listen.active");
+          await speech("#dictPlay", line);
+        }
+      } else if (line) {
         played.push([line.topic, line.who]);
         const context = await page.innerText("#dictContext");
         assert.match(context, line.topic === "casi" ? /CASI/ : /枪牌/);
@@ -172,6 +207,7 @@ try {
         await reveal(line);
       }
     }
+    assert.deepEqual(internet, ["slang", "chat"]);
     assert.deepEqual(
       played,
       topics.flatMap((topic) => [
@@ -179,8 +215,19 @@ try {
         [topic, "you"],
       ]),
     );
-    console.log("PASS", focus, "综合听写前十句含两组双人考场对话");
+    console.log("PASS", focus, "综合听写前十句含两组双人考场对话、流行语及缩写，慢听和跟读采用缩写读法");
   }
+  await tap('#tabs [data-tab="home"]');
+  await tap('#goals [data-go="vocab"]');
+  const seen = [];
+  for (let i = 0; i < 10; i++) {
+    const word = await page.innerText("#flash .word");
+    if (word === "meme" || word === "LOL") seen.push(word);
+    await tap("#fReveal");
+    await tap('#vocabDock [data-q="2"]');
+  }
+  assert.deepEqual(seen, ["meme", "LOL"]);
+  console.log("PASS 今日单词默认综合练习穿插流行语与缩写");
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

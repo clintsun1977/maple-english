@@ -1,3 +1,5 @@
+import { pitchGuide } from "./pitch-guide.js";
+
 // 以各自的中位音高为零点，纵轴用同一套半音刻度。无声区和超过 4.8 半音的跳变单独断开。
 function trace(contour) {
   if (!contour?.hz?.length) return;
@@ -34,7 +36,7 @@ function trace(contour) {
       })),
     );
   if (!segments.length) return;
-  return { segments, fraction: (seconds) => (seconds * perSecond - start) / (values.length - 1) };
+  return { segments, middle, fraction: (seconds) => (seconds * perSecond - start) / (values.length - 1) };
 }
 
 // 仅用双方匹配到的同一个音素标记词的位置。优先选重读元音，重复出现的词按原句序号区分。
@@ -92,7 +94,7 @@ function line(track, scale, anchors, side) {
     last = coords.at(-1);
     d += "L" + point(last.x, last.y);
   }
-  return { d, last, position: (seconds) => position(track.fraction(seconds)) };
+  return { d, last, middle: track.middle, position: (seconds) => position(track.fraction(seconds)) };
 }
 
 export function pitchPlot(data) {
@@ -105,10 +107,12 @@ export function pitchPlot(data) {
     .flatMap((track) => track?.segments.flatMap((group) => group.map((p) => Math.abs(p.pitch))) || [])
     .sort((a, b) => a - b);
   const scale = Math.min(12, Math.max(4, Math.ceil(levels[Math.floor(levels.length * 0.98)] + 0.5)));
-  return {
+  const plot = {
     anchors,
     scale,
     demo: line(demo, scale, anchors, "demo"),
     mine: line(mine, scale, anchors, "mine"),
   };
+  plot.words = pitchGuide(data, plot);
+  return plot;
 }

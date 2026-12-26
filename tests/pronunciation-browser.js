@@ -10,15 +10,42 @@ export async function checkPitch(page) {
   assert.match(await page.innerText(".shadow-words summary"), /已用逐词模型复核/);
   const plot = page.locator("#shadowResult .rhythm-contour");
   assert.ok(await plot.isVisible());
+  const stress = page.locator("#shadowTarget .reading-stress").first();
+  assert.ok(await stress.isVisible());
+  assert.ok(
+    await stress.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return Number(style.fontWeight) >= 700 && style.textDecorationLine.includes("underline");
+    }),
+  );
+  assert.ok(
+    await page
+      .locator("#shadowTarget [data-tone]")
+      .first()
+      .evaluate((el) => {
+        const arrow = getComputedStyle(el, "::before");
+        return (
+          /[↗↘]/.test(arrow.content) && parseFloat(arrow.fontSize) < parseFloat(getComputedStyle(el).fontSize)
+        );
+      }),
+  );
   assert.equal(await plot.locator("svg path").count(), 2);
   assert.equal(await plot.locator("xpath=ancestor::details").count(), 0);
   await capture(page, "contour-" + page.viewportSize().width);
   const labels = plot.locator("[data-pitch-index]:visible");
   assert.ok((await labels.count()) >= 2);
+  assert.ok(await plot.locator(".pitch-tips").isVisible());
+  if (page.viewportSize().width >= 768) {
+    assert.ok((await page.locator("#shadow").boundingBox()).width > 640);
+    const visible = await labels.allTextContents();
+    for (const word of ["federal", "government", "announced", "funding", "housing"])
+      assert.ok(visible.includes(word), word + " 应显示在平板的语调图下方");
+  }
   const rects = await labels.evaluateAll((list) =>
     list.map((el) => el.getBoundingClientRect().toJSON()).sort((a, b) => a.left - b.left),
   );
   assert.ok(rects.every((r, i) => !i || r.left >= rects[i - 1].right));
+  assert.ok(rects.every((r) => r.top === rects[0].top));
   for (const side of ["demo", "mine"]) {
     const key = plot.locator('[data-track="' + side + '"]');
     await key.click();
@@ -27,10 +54,11 @@ export async function checkPitch(page) {
     await key.click();
     assert.ok(await plot.locator(".pitch-cursor").isHidden());
   }
-  await labels.first().click();
-  assert.equal(await labels.first().getAttribute("aria-pressed"), "true");
-  await labels.first().click();
-  assert.equal(await labels.first().getAttribute("aria-pressed"), "false");
+  const pair = plot.locator("[data-pitch-index][data-clip-index]:visible").first();
+  await pair.click();
+  assert.equal(await pair.getAttribute("aria-pressed"), "true");
+  await pair.click();
+  assert.equal(await pair.getAttribute("aria-pressed"), "false");
   await panel.locator("summary").click();
   assert.ok(await panel.locator(".rhythm-lexical").count());
   await panel.locator(".rhythm-lexical").first().scrollIntoViewIfNeeded();

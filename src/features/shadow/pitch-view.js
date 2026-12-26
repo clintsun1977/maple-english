@@ -1,6 +1,51 @@
-import { $ } from "../../core/dom.js";
+import { $, esc } from "../../core/dom.js";
+import { labelWords } from "./pitch-labels.js";
 
 const endings = { rise: "句尾上扬 ↗", fall: "句尾下降 ↘", level: "句尾平稳 →" };
+
+const toneNames = { rise: "升调 ↗", fall: "降调 ↘", level: "平调 →" };
+const readings = { rise: "上扬了", fall: "下降了", level: "读平了" };
+
+function coaching(words) {
+  const tips = [];
+  const names = (list) => list.map((w) => `<b lang="en">${esc(w.word)}</b>`).join("、");
+  const stressed = words.filter((w) => w.stress);
+  if (stressed.length) tips.push(`<div><strong>重读</strong>${names(stressed)}</div>`);
+  const focus = !stressed.length && !words.some((w) => w.adjustStress) && words.find((w) => w.nucleus);
+  for (const item of words) {
+    if (item.adjustStress || item === focus)
+      tips.push(`<div><strong>词内重音</strong>${names([item])} 重读第 ${item.nucleus} 个元音</div>`);
+    if (item.difference) {
+      const tip = item.height
+        ? item.height > 0
+          ? "读得偏低，试着抬高一点"
+          : "读得偏高，试着压低一点"
+        : `这次${readings[item.difference]}，${item.entering ? "进入这个词时" : "试试"}${toneNames[item.tone]}`;
+      tips.push(`<div class="pitch-difference"><strong>再练</strong>${names([item])} ${tip}</div>`);
+    }
+  }
+  for (const dir of ["rise", "fall"]) {
+    const group = words.filter((w) => w.tone === dir && !w.difference);
+    if (group.length) tips.push(`<div><strong>${toneNames[dir]}</strong>${names(group)}</div>`);
+  }
+  return tips.length ? `<div class="pitch-tips">${tips.join("")}</div>` : "";
+}
+
+function highlighted(plot) {
+  if (!plot.mine) return "";
+  const areas = plot.words
+    .filter((w) => w.highlight)
+    .map(
+      ({ index, highlight: [left, right] }) =>
+        `<rect data-pitch-region="${index}" x="${400 * left}" y="0" width="${400 * (right - left)}" height="100"/>`,
+    )
+    .join("");
+  if (!areas) return "";
+  return `<defs><clipPath id="pitchDiff">${areas}</clipPath></defs>
+    <g clip-path="url(#pitchDiff)" class="pitch-difference">
+    <rect width="400" height="100" fill="currentColor" opacity="0.10"/>
+    <use href="#pitchMine"/></g>`;
+}
 
 export function pitchPanel({ reference, recording }, plot) {
   if (!plot) return '<p class="small muted">这次没测到稳定的音高，暂时无法画出语调曲线。</p>';
@@ -10,7 +55,8 @@ export function pitchPanel({ reference, recording }, plot) {
       ? `<button type="button" class="pitch-key ${side}" data-track="${side}" aria-pressed="false" aria-label="播放${title}并查看语调">
       <span>${title}</span> ${endings[audio.ending] || (Number.isFinite(audio.duration) ? audio.duration.toFixed(1) + " 秒" : "")}</button>`
       : "";
-  const shape = (track, side) => (track ? `<path class="${side}" d="${track.d}"/>` : "");
+  const shape = (track, side) =>
+    track ? `<path class="${side}" ${side === "mine" ? 'id="pitchMine"' : ""} d="${track.d}"/>` : "";
   const dot = (track, side) =>
     track ? `<i class="pitch-end ${side}" style="left:${track.last.x / 4}%;top:${track.last.y}%"></i>` : "";
   const label = demo && mine ? "蓝色实线为示范，橙色虚线为我的录音" : demo ? "示范" : "我的录音";
@@ -21,102 +67,43 @@ export function pitchPanel({ reference, recording }, plot) {
   return `<section class="rhythm-contour">
     <div class="pitch-title"><h4>语调曲线</h4><span>${anchors.length ? "按单词对齐" : "按朗读进度"} · 相对音高</span></div>
     <div class="pitch-keys">${legend("demo", "示范", reference)}${legend("mine", "我的", recording)}</div>
-    <div class="pitch-chart">
+    <div class="pitch-scroll"><div class="pitch-chart">
       <div class="pitch-axis" aria-hidden="true"><span>高</span><span>中</span><span>低</span></div>
       <div class="pitch-field">
         <svg viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="从开头到结尾的音高起伏，${label}。">
           <line x1="0" x2="400" y1="15" y2="15"/>
           <line x1="0" x2="400" y1="50" y2="50"/>
           <line x1="0" x2="400" y1="85" y2="85"/>
-          ${shape(demo, "demo")}${shape(mine, "mine")}
+          ${shape(demo, "demo")}<g class="mine">${shape(mine, "mine")}</g>${highlighted(plot)}
         </svg>
         ${dot(demo, "demo")}${dot(mine, "mine")}
         <div class="pitch-cursor" hidden></div>
       </div>
       <div class="pitch-labels"><span>开头</span><span>中间</span><span>结尾</span></div>
-    </div>
-    <p class="pitch-caption">${note}</p>
+    </div></div>
+    ${coaching(plot.words)}
+    <p class="pitch-caption"><span class="pitch-swipe">左右滑动看全句。</span><span class="pitch-tap">点词对比发音。</span>${plot.words.some((w) => w.difference) ? "红色表示语调差异较大。" : ""}${note}</p>
   </section>`;
 }
 
-// 词在图上的位置取自两条曲线共用的音素时间。按实际文字宽度稀疏取样，避免手机上相互覆盖。
-function labelWords(panel, anchors, comparison) {
-  if (!anchors.length || !comparison) return;
-  const labels = $(".pitch-labels", panel);
-  const field = $(".pitch-field", panel);
-  const marks = [];
-  for (const { index, word, x } of anchors) {
-    const button = document.createElement("button");
-    if (!comparison.bind(button, index, true)) continue;
-    button.type = "button";
-    button.lang = "en";
-    button.textContent = word;
-    button.dataset.pitchIndex = index;
-    button.setAttribute("aria-label", "对比 " + word + "，先听我的录音，再听示范");
-    labels.append(button);
-    const rule = document.createElement("i");
-    rule.className = "pitch-mark";
-    rule.style.left = x * 100 + "%";
-    field.append(rule);
-    const weak =
-      /^(a|an|and|or|at|the|to|in|on|of|for|by|with|is|are|it|its|i|we|my|you|your|he|she|his|her|they|their)$/i.test(
-        word,
-      );
-    marks.push({ x, button, rule, weak });
-  }
-  if (!marks.length) return;
-  labels.classList.add("interactive");
-  $(".pitch-caption", panel).textContent = "点词对比发音。中线是各自的中间音高，空白处未测到音高。";
-  function layout() {
-    const width = labels.clientWidth;
-    if (!width) return;
-    const used = [];
-    // 优先标出读音需复核的词，再选句尾和句首的实词，余下空间补短词。
-    const candidates = marks
-      .slice()
-      .reverse()
-      .sort((a, b) => Number(a.weak) - Number(b.weak));
-    const head = candidates.findLastIndex((m) => !m.weak);
-    if (head > 1) candidates.splice(1, 0, candidates.splice(head, 1)[0]);
-    candidates.sort(
-      (a, b) =>
-        Number(b.button.hasAttribute("data-compare-word")) -
-        Number(a.button.hasAttribute("data-compare-word")),
-    );
-    for (const { button, rule, x } of candidates) {
-      const size = button.offsetWidth;
-      const left = Math.min(width - size, Math.max(0, x * width - size / 2));
-      const right = left + size;
-      const skip = used.some(([lo, hi]) => right + 6 > lo && left < hi + 6);
-      button.style.left = left + "px";
-      button.style.visibility = skip ? "hidden" : "visible";
-      rule.hidden = skip;
-      if (!skip) used.push([left, right]);
-    }
-  }
-  layout();
-  const observer = new ResizeObserver(layout);
-  observer.observe(labels);
-  return observer;
-}
-
 // 播放头和绘图使用同一个时间映射。读取实际媒体时间，变速、开头静音、暂停都不会令它走快。
-export function bindPitch(out, plot, comparison, signal, stopPlayback) {
+export function bindPitch(out, plot, comparison, signal, stopPlayback, playChunk) {
   const panel = $(".rhythm-contour", out);
   if (!panel) return;
-  const observer = labelWords(panel, plot.anchors, comparison);
+  const labels = labelWords(panel, plot, comparison, playChunk);
   const cursor = $(".pitch-cursor", panel);
   let frame;
   function stop() {
     cancelAnimationFrame(frame);
     cursor.hidden = true;
+    labels?.follow();
     panel.removeAttribute("data-playing");
     for (const button of panel.querySelectorAll("[data-track]")) button.setAttribute("aria-pressed", "false");
   }
   signal.addEventListener(
     "abort",
     () => {
-      observer?.disconnect();
+      labels?.disconnect();
       stop();
     },
     { once: true },
@@ -136,7 +123,9 @@ export function bindPitch(out, plot, comparison, signal, stopPlayback) {
     cursor.hidden = false;
     function update() {
       if (signal.aborted || audio.ended || audio.paused) return stop();
-      cursor.style.left = 100 * plot[side].position(audio.currentTime) + "%";
+      const position = plot[side].position(audio.currentTime);
+      cursor.style.left = 100 * position + "%";
+      labels?.follow(side, audio.currentTime, position);
       frame = requestAnimationFrame(update);
     }
     update();

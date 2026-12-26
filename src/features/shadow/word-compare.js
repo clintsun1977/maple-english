@@ -1,6 +1,7 @@
 import { wordSpans } from "./phone-units.js";
 import { wordClips } from "./word-clips.js";
 import { comparisonAudio } from "./compare-audio.js";
+import { renderReading } from "./reading-cues.js";
 
 // 只标记关键音差异和逐词模型复核过的明显问题。转写、语速或重音提醒本身不能判错。
 function alignedWords({ text, result, recording, reference }) {
@@ -101,16 +102,13 @@ export function showComparisons(target, status, data, stopPlayback) {
   }
 
   // 保留教材原句中的大小写、标点和空格。重复出现的词各自绑定到录音中的那一次。
-  let offset = 0;
-  target.replaceChildren();
-  for (const { index, word, from } of marked) {
+  const markedButtons = new Map();
+  for (const { index } of marked) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = word;
     bind(button, index);
-    target.append(data.text.slice(offset, from), button);
-    offset = from + word.length;
+    markedButtons.set(index, button);
   }
-  target.append(data.text.slice(offset));
-  return { stop, bind, marked: marked.length };
+  renderReading(target, data.text, data.cues, markedButtons);
+  return { stop, bind, marked: marked.length, pair: (index) => words[index]?.pair };
 }

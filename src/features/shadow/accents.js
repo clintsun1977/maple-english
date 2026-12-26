@@ -64,34 +64,39 @@ function emphasis(vowels, ref, user, between) {
     const read = (source, key) =>
       observe(source, v[key], vowels[i - 1]?.[key] ?? -Infinity, vowels[i + 1]?.[key] ?? Infinity);
     if (!words.has(v.index)) words.set(v.index, []);
-    words.get(v.index).push({ ...v, ref: read(ref, "refTime"), user: read(user, "userTime") });
+    words.get(v.index).push({ ...v, ref: read(ref, "refTime"), user: user && read(user, "userTime") });
   }
   const lexical = [],
     peaks = [],
+    demoStress = new Set(),
     prominence = [];
   for (const group of words.values()) {
     const strong = group.find((v) => v.nucleus === v.primary || v.nuclei === 1);
     if (!strong) continue;
     peaks.push(strong);
-    const detail = wordStress(group, strong);
+    const detail = user && wordStress(group, strong);
     if (detail) lexical.push(detail);
   }
   for (let i = 1; i < peaks.length; i++) {
     const a = peaks[i - 1],
       b = peaks[i];
     if (a.word === b.word || between(a, b)?.trim() !== "") continue;
-    if (a.refTime + 0.65 < b.refTime || a.userTime + 0.8 < b.userTime) continue;
+    if (a.refTime + 0.65 < b.refTime) continue;
     if (ref.gaps.some((g) => g.start > a.refTime && g.end < b.refTime && g.duration >= 0.16)) continue;
-    if (user.gaps.some((g) => g.start > a.userTime && g.end < b.userTime && g.duration >= 0.16)) continue;
     const demo = contrast(a.ref, b.ref);
-    const reading = contrast(a.user, b.user);
-    if (!demo || !reading) continue;
-    const chunk = a.word + " " + b.word;
+    if (!demo) continue;
     const target = demo > 0 ? a : b;
-    const learner = reading > 0 ? a : b;
     // 不把偶然响亮的冠词、介词等弱读词当成必须突出的词。
     if (!target.primary || /^(a|an|the|of|to|for|at|and|or|in|on|is|are|was|were)$/i.test(target.word))
       continue;
+    // 即使跟读的两个词一样重，仍可标出示范突出的词。只有双方都能测出反差才比较。
+    demoStress.add(target.index);
+    if (!user || a.userTime + 0.8 < b.userTime) continue;
+    if (user.gaps.some((g) => g.start > a.userTime && g.end < b.userTime && g.duration >= 0.16)) continue;
+    const reading = contrast(a.user, b.user);
+    if (!reading) continue;
+    const chunk = a.word + " " + b.word;
+    const learner = reading > 0 ? a : b;
     const word = target.word;
     const similar = demo === reading;
     const tip = similar
@@ -99,7 +104,7 @@ function emphasis(vowels, ref, user, between) {
       : `你突出了「${learner.word}」。模仿示范时，试着突出「${word}」，另一个词轻一些。`;
     prominence.push({ chunk, word, similar, tip, index: target.index, learnerIndex: learner.index });
   }
-  return { lexical, prominence };
+  return { lexical, prominence, demoStress: [...demoStress] };
 }
 
 // 逐词模型复核每个位置，且重读元音须得到独立识别器支持。同一个词两种
@@ -212,7 +217,8 @@ export function compareAccents(ref, user, alignment, text = "", options = {}) {
   if (!alignment?.length) return { stress: null, phrasing: null };
   const words = wordSpans(text);
   const anchors = alignment.filter(
-    (a) => Number.isFinite(a.refTime) && Number.isFinite(a.userTime) && words[a.index]?.[0] === a.word,
+    (a) =>
+      Number.isFinite(a.refTime) && (!user || Number.isFinite(a.userTime)) && words[a.index]?.[0] === a.word,
   );
   const between = (a, b) => {
     if (a.index + 1 !== b.index) return null;
@@ -220,9 +226,10 @@ export function compareAccents(ref, user, alignment, text = "", options = {}) {
   };
   const vowels = anchors.filter((a) => a.nucleus > 0);
   const covered = new Set(anchors.map((p) => p.index)).size;
-  const measured = ref && user ? emphasis(vowels, ref, user, between) : { lexical: [], prominence: [] };
+  const measured = ref ? emphasis(vowels, ref, user, between) : { lexical: [], prominence: [] };
   return {
     aligned: Boolean(ref && user && vowels.length && covered >= Math.ceil(words.length * 0.65)),
+    demoStress: measured.demoStress || [],
     ...combineStress(measured, vowels, options),
     ...(ref && user ? phrasing(anchors, ref, user, between) : { phrasing: null }),
   };

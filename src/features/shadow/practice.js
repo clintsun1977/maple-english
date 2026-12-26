@@ -10,6 +10,7 @@ import { showResult } from "./feedback.js";
 import { showComparisons } from "./word-compare.js";
 import { bindPitch } from "./pitch-view.js";
 import { pitchPlot } from "./pitch-plot.js";
+import { readingCues, renderReading } from "./reading-cues.js";
 import { allowPractice, initPreparation } from "./preparation.js";
 import { recordAttempt } from "../pronunciation/history.js";
 
@@ -122,6 +123,7 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
   const voice = selectedVoice(who);
   if (!voice) return toast("请先在设置中检查朗读服务，再开始跟读。");
   const owner = progress;
+  let cues = readingCues(text);
   let round,
     stop,
     recordingURL,
@@ -149,7 +151,8 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
     status.hidden = true;
     status.replaceChildren();
     out.replaceChildren();
-    target.textContent = session.signal.aborted ? "" : text;
+    if (session.signal.aborted) target.replaceChildren();
+    else renderReading(target, text, cues);
     if (recordingURL) URL.revokeObjectURL(recordingURL);
     recordingURL = undefined;
   };
@@ -192,10 +195,19 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
     save();
     activity.textContent = "";
     const data = { text, heard, recording, reference, result, previous, history, lessonId };
-    comparison = showComparisons(target, status, data, stopPlayback);
     const plot = pitchPlot(data);
-    const clips = showResult(out, data, (chunk) => play(pronounce(chunk), 0.8), signal, comparison, plot);
-    pitch = bindPitch(out, plot, comparison, signal, stopPlayback);
+    data.cues = cues.map((cue, index) => {
+      const item = plot?.words[index];
+      return {
+        stress: cue.stress || item?.stress,
+        tone: item?.tone || cue.tone,
+        difference: item?.difference,
+      };
+    });
+    comparison = showComparisons(target, status, data, stopPlayback);
+    const playChunk = (chunk) => play(pronounce(chunk), 0.8);
+    const clips = showResult(out, data, playChunk, signal, comparison, plot);
+    pitch = bindPitch(out, plot, comparison, signal, stopPlayback, playChunk);
     // 先准备本次反馈里能点读的内容，然后准备下一张卡或下一句。
     const feedback = clips.map((clip) => ({ en: pronounce(clip), who }));
     prefetchPractice([...feedback, ...upcoming], signal);
@@ -228,7 +240,14 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
           $("#shadowTime").textContent = "0 / 20 秒";
           meter.hidden = false;
           // 本机示范也做一次转写，减少专名、缩写被识别模型听错带来的干扰。
-          referenceTask ??= analyzeReference(text, spoken, voice, session.signal).catch(() => null);
+          if (!referenceTask) {
+            referenceTask = analyzeReference(text, spoken, voice, session.signal).catch(() => null);
+            referenceTask.then((reference) => {
+              if (!reference || session.signal.aborted) return;
+              cues = readingCues(text, reference);
+              renderReading(target, text, cues);
+            });
+          }
         },
         onLevel(elapsed, value) {
           $("#shadowLevel").value = value;
