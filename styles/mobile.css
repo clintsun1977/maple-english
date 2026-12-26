@@ -46,4 +46,8 @@
   #studyTopics button:first-child {
     grid-column: 1 / -1;
   }
+  #topicGroup {
+    width: 100%;
+    text-align: center;
+  }
 }

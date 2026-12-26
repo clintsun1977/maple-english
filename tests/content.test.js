@@ -28,7 +28,7 @@ test("词库按原学习顺序加载，每张词卡都有释义、音标和双�
   assert.equal(VOCAB_INITIAL, 124);
   assert.equal(VOCAB[0].w, "federal");
   assert.equal(VOCAB[VOCAB_INITIAL].w, "apartment");
-  assert.equal(new Set(VOCAB.map(vocabKey)).size, 6774);
+  assert.equal(new Set(VOCAB.map(vocabKey)).size, 7094);
   for (const word of VOCAB) {
     const key = vocabKey(word);
     const info = EXTRA[key];
@@ -43,7 +43,7 @@ test("四个专题独立计数，缩写保留英文全称和朗读提示", () =>
     counts[tag] = words.length;
     assert.equal(new Set(words.map(vocabKey)).size, words.length);
   }
-  assert.deepEqual(counts, { firearms: 220, casi: 240, slang: 40, chat: 40 });
+  assert.deepEqual(counts, { firearms: 320, casi: 340, slang: 100, chat: 100 });
   assert.equal(EXTRA["chat:lol"].en, "laughing out loud");
   assert.equal(EXTRA["chat:lol"].say, "L O L");
 });
@@ -72,7 +72,7 @@ test("三级听写和情景对话完整，情景 ID 可继续关联学习进度"
     [363, 347, 294],
   );
   assert.ok(DICTATION.every((line) => line.en && line.zh));
-  assert.equal(SCENARIOS.length, 118);
+  assert.equal(SCENARIOS.length, 128);
   assert.equal(new Set(SCENARIOS.map((scene) => scene.id)).size, SCENARIOS.length);
   const categories = new Set(SCENE_CATS.map(([tag]) => tag));
   for (const scene of SCENARIOS) {
@@ -86,9 +86,9 @@ test("三级听写和情景对话完整，情景 ID 可继续关联学习进度"
 
 test("考试专栏每组 20 张，考官与学员轮流对话，词卡能从整句查到", () => {
   for (const [tag, { sections }] of Object.entries(EXAMS)) {
-    assert.equal(examCards(tag).length, 180, tag);
-    assert.equal(Object.keys(sections).length, 9, tag);
-    assert.equal(SCENARIOS.filter((scene) => scene.cat === tag).length, 9, tag);
+    assert.equal(examCards(tag).length, 280, tag);
+    assert.equal(Object.keys(sections).length, 14, tag);
+    assert.equal(SCENARIOS.filter((scene) => scene.cat === tag).length, 14, tag);
     for (const section of Object.keys(sections)) {
       const cards = examCards(tag, section);
       assert.equal(cards.length, 20);
@@ -129,6 +129,30 @@ test("两个考场专栏所有词、例句和对话都有可直接播放的默�
   for (const text of [...cards.flatMap((w) => [w.w, w.ex]), ...lines]) {
     checkRecording(clips, "af_bella", text);
   }
+});
+
+test("网络用语分组、例句、全称搜索和实际朗读文本均可用", () => {
+  const clips = readClips();
+  for (const tag of ["chat", "slang"]) {
+    const cards = VOCAB.filter((w) => w.tag === tag);
+    const groups = new Map();
+    for (const w of cards) {
+      assert.ok(w.group && !w.section);
+      groups.set(w.group, (groups.get(w.group) || 0) + 1);
+      const x = extraOf(w);
+      assert.ok(w.ex.toLowerCase().includes(w.w.toLowerCase()), w.w);
+      assert.ok(matchesWord(w, w.ex.toLowerCase()) && matchesWord(w, x.exZh), w.w);
+      if (tag === "chat") {
+        assert.ok(x.say && w.ex.includes(w.w) && matchesWord(w, x.en.toLowerCase()), w.w);
+      }
+      checkRecording(clips, "af_bella", pronunciation(w));
+      checkRecording(clips, "af_bella", w.ex.replace(w.w, pronunciation(w)));
+    }
+    assert.deepEqual([...groups.values()], [40, 12, 12, 12, 12, 12]);
+  }
+  const qa = VOCAB.find((w) => w.tag === "chat" && w.w === "Q&A");
+  assert.ok(matchesWord(qa, "qa"));
+  assert.equal(pronunciation(qa), "Q and A");
 });
 
 test("六种音色的试听和综合、枪牌、单板首卡均有独立录音", () => {

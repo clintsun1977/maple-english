@@ -1,7 +1,7 @@
-import { parseCards } from "../../parse.js";
+import { parseGroup } from "../../parse.js";
 
 // 聊天、社交平台和论坛缩写。英文释义栏保留全称，末列用于朗读。
-export default parseCards("chat", `
+export default parseGroup("chat", "常用缩写", `
 LOL|哈哈；笑死（也用于缓和语气）|/ˌɛl oʊ ˈɛl/|laughing out loud|LOL, I just waved at my own reflection.|哈哈，我刚才冲着自己的倒影挥手了。|L O L
 LMAO|笑死我了（较粗俗）|/ˌɛl ɛm eɪ ˈoʊ/|laughing my ass off|LMAO, the cat turned off your camera again.|笑死我了，猫又把你摄像头关了。|L M A O
 OMG|天哪；我的天|/ˌoʊ ɛm ˈdʒiː/|oh my God|OMG, you passed on your first try!|天哪，你第一次就考过了！|O M G

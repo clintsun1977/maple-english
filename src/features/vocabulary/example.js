@@ -6,7 +6,7 @@ import { bindPractice } from "../shadow/practice.js";
 import { bindCoach } from "./coach.js";
 
 export function sentenceHTML(w) {
-  const start = w.section ? w.ex.toLowerCase().indexOf(w.w.toLowerCase()) : -1;
+  const start = w.section || w.group ? w.ex.toLowerCase().indexOf(w.w.toLowerCase()) : -1;
   if (start < 0) return esc(w.ex);
   const end = start + w.w.length;
   return (

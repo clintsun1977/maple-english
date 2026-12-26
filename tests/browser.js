@@ -172,16 +172,16 @@ try {
   if (installed()) await page.route("**/api/speech", fakeLocalAudio);
   await tab("vocab");
   await checkWordOptions();
-  assert.equal(await text("#deckCount"), "6774");
+  assert.equal(await text("#deckCount"), "7094");
   for (const [tag, word, n] of [
-    ["firearms", "walk me through", 180],
-    ["casi", "show me", 180],
-    ["slang", "meme", 40],
-    ["chat", "LOL", 40],
+    ["firearms", "walk me through", 280],
+    ["casi", "show me", 280],
+    ["slang", "meme", 100],
+    ["chat", "LOL", 100],
   ]) {
     if (tag === "firearms" || tag === "casi") {
       await tab(tag);
-      await checkExamLayout([5, 5]);
+      await checkExamLayout([5, 5, 5]);
     } else {
       await tab("vocab");
       await click("[data-topic=" + tag + "]");
@@ -230,6 +230,33 @@ try {
     if (tag === "chat") await page.waitForFunction(() => window.spoken.at(-1)?.text.startsWith("L O L,"));
     await click('#vocabDock [data-q="2"]');
   }
+  for (const [tag, group, word] of [
+    ["chat", "游戏组队", "GLHF"],
+    ["chat", "日常短信", "WYD"],
+    ["slang", "评论反应", "I'm dead"],
+    ["slang", "短视频日常", "photo dump"],
+  ]) {
+    await click(`[data-topic="${tag}"]`);
+    assert.equal(new URL(page.url()).hash, "#vocab/" + tag);
+    assert.equal(await page.locator("#topicGroup option").count(), 7);
+    await page.selectOption("#topicGroup", group);
+    assert.equal(await text("#flash .word"), word);
+    assert.equal(await page.locator("#deckList .deckitem").count(), 12);
+    await click("#fReveal");
+    assert.equal(await text("#fEx mark"), word);
+    if (word === "WYD") {
+      await page.waitForFunction(() => window.spoken.at(-1)?.text.startsWith("W Y D "));
+      await click("#vocab details summary");
+      await page.fill("#deckSearch", "what are you doing");
+      assert.equal(await page.locator("#deckList .deckitem").count(), 1);
+      assert.match(await text("#deckList"), /WYD/);
+      await click("#vocab details summary");
+    }
+  }
+  await page.selectOption("#topicGroup", "");
+  assert.equal(await page.locator("#deckList .deckitem").count(), 100);
+  await click('[data-topic="all"]');
+  assert.ok(await page.isHidden("#topicGroup"));
   await tab("learned");
   assert.equal(await text("#learnedInfo"), "第 1 / 4 个");
   await click("#lReveal");
@@ -261,7 +288,7 @@ try {
   await tab("vocab");
   await checkWordOptions();
   await tab("casi");
-  await checkExamLayout([2, 4, 4]);
+  await checkExamLayout([3, 4, 4, 4]);
   assert.equal(await text("#flash .word"), "link your turns");
   await click("#fReveal");
   await page.waitForFunction(() => Math.abs(window.spoken.at(-1)?.rate - 0.95) < 0.001);
@@ -290,11 +317,37 @@ try {
   await page.waitForSelector("#examHeader");
   assert.equal(await text("#flash .word"), "what did you notice");
   await tab("firearms");
-  assert.equal(await text("#examProgress"), "已学 1 / 180");
-  await checkExamLayout([2, 4, 4]);
+  assert.equal(await text("#examProgress"), "已学 1 / 280");
+  await checkExamLayout([3, 4, 4, 4]);
   for (const [tag, sections] of [
-    ["firearms", ["briefing", "comparison", "hazards", "reasoning"]],
-    ["casi", ["equipment", "lift", "balance", "adaptation"]],
+    [
+      "firearms",
+      [
+        "briefing",
+        "comparison",
+        "hazards",
+        "reasoning",
+        "wording",
+        "notices",
+        "range",
+        "paperwork",
+        "reporting",
+      ],
+    ],
+    [
+      "casi",
+      [
+        "equipment",
+        "lift",
+        "balance",
+        "adaptation",
+        "onefoot",
+        "transition",
+        "analysis",
+        "delivery",
+        "debrief",
+      ],
+    ],
   ]) {
     await tab(tag);
     for (const section of sections) {
@@ -311,7 +364,7 @@ try {
   }
   await page.setViewportSize({ width: 820, height: 1180 });
   await tab("firearms");
-  await checkExamLayout([5, 5]);
+  await checkExamLayout([5, 5, 5]);
   await click("#examSections [data-section=identify]");
   await click("#vocab details summary");
   await page.fill("#deckSearch", "dummy round");
@@ -319,8 +372,19 @@ try {
   await tab("vocab");
   await checkWordOptions();
   assert.ok(await page.isVisible('#studyTopics [data-topic="all"][aria-pressed="true"]'));
-  assert.equal(await text("#deckCount"), "6774");
+  assert.equal(await text("#deckCount"), "7094");
   assert.ok(await page.isHidden("#examHeader"));
+  for (const [tag, expected] of [
+    ["slang", "slang"],
+    ["chat", "chat"],
+    ["firearms", "all"],
+    ["casi", "all"],
+  ]) {
+    await page.goto(server.resolvedUrls.local[0] + "#vocab/" + tag);
+    await page.reload();
+    await page.waitForSelector(`#studyTopics [data-topic="${expected}"][aria-pressed="true"]`);
+    assert.ok(await page.isHidden("#examHeader"));
+  }
   assert.deepEqual(errors, []);
   console.log("PASS profiles, export/import, vocabulary, speaking, listening and mobile");
 } finally {

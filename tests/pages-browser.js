@@ -112,10 +112,19 @@ try {
   await listen("#examSections [data-section=briefing]", "枪牌新场景");
   assert.equal(await page.innerText("#flash .word"), "safety briefing");
   await listen("#examPreview", "考前说明例句");
+  await listen("#examSections [data-section=reporting]", "事件陈述词卡");
+  assert.equal(await page.innerText("#flash .word"), "firsthand account");
+  await listen("#examPreview", "事件陈述例句");
+  await tap("#examDialog");
+  await listen("#dialog [data-play='0']", "事件陈述对话");
+  await listen("#backToExam", "返回事件陈述");
   await listen("#tabs [data-tab=casi]", "CASI 短语");
   await listen("#examSections [data-section=equipment]", "CASI 新场景");
   assert.equal(await page.innerText("#flash .word"), "equipment check");
   await listen("#examPreview", "装备调整例句");
+  await listen("#examSections [data-section=transition]", "单板换刃时机");
+  assert.equal(await page.innerText("#flash .word"), "transition");
+  await listen("#examPreview", "换刃时机例句");
   await listen("#tabs [data-tab=casi]", "返回 CASI");
   assert.equal(await page.innerText("#flash .word"), "show me");
   const snow = await listen("#fReveal", "CASI 例句");
@@ -174,10 +183,27 @@ try {
   assert.equal(await page.innerText("#learnedCount"), "1");
   assert.equal(await page.innerText("#learnedFlash .word"), "show me");
   await listen("#tabs [data-tab=casi]", "刷新后进入 CASI");
-  await listen("#examSections [data-section=adaptation]", "首次点播已下载的考场词条");
+  await listen("#examSections [data-section=debrief]", "首次点播已下载的考场词条");
+  assert.equal(await page.innerText("#flash .word"), "self-assessment");
   const newExample = await listen("#examPreview", "首次点播已下载的考场例句");
   assert.equal(newExample.rate, 1);
   assert.ok(newExample.seconds > 2);
+  await listen("#tabs [data-tab=vocab]", "返回综合练习");
+  for (const [tag, group, word] of [
+    ["chat", "线上协作", "FYI"],
+    ["slang", "游戏直播", "speedrun"],
+  ]) {
+    await listen(`#studyTopics [data-topic=${tag}]`, tag);
+    const count = await page.evaluate(() => window.sounds.length);
+    await page.selectOption("#topicGroup", group);
+    // 先等切组自动朗读的词开始播放，再单独检查翻卡的例句。
+    await page.waitForFunction((n) => window.sounds.length > n, count);
+    assert.equal(await page.innerText("#flash .word"), word);
+    const sentence = await listen("#fReveal", group + "例句");
+    assert.equal(sentence.rate, 1);
+    assert.ok(sentence.seconds > 1);
+    assert.equal(await page.innerText("#fEx mark"), word);
+  }
   assert.equal(
     requests.filter((url) => url.endsWith(".m4a")).length,
     beforeReload,

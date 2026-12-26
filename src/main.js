@@ -8,7 +8,7 @@ import { initSettings, bindSettings } from "./features/settings.js";
 import { initHome, applyFocus, renderHome } from "./features/home.js";
 import { initDict, renderDict } from "./features/listen.js";
 import { initSpeaking, resetScene, renderSpeak, stopScene } from "./features/speaking/index.js";
-import { initVocabulary, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
+import { initVocabulary, openWordTopic, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
 import { initCoach, clearCoachCache } from "./features/vocabulary/coach.js";
 import { canPractice, initShadow } from "./features/shadow/practice.js";
 import { initPronunciation, renderPronunciation } from "./features/pronunciation/index.js";
@@ -19,8 +19,9 @@ import { EXAMS, isExam } from "./content/topics.js";
 
 await mountViews();
 if (!localServer) {
+  const sections = Object.keys(EXAMS.casi.sections).length;
   $("#home .hero-text p").textContent =
-    "枪牌和 CASI 各有 9 个考场场景。默认 Bella 声音可直接听全部考场词句，点「听整句」练听力。";
+    `枪牌和 CASI 各有 ${sections} 个考场场景。默认 Bella 声音可直接听全部考场词句，点「听整句」练听力。`;
 }
 if (!canPractice) {
   $$(".practice-only").forEach((el) => (el.hidden = true));
@@ -34,8 +35,12 @@ function showTab(navTab, detail = "") {
   if (exam) {
     if (!Object.hasOwn(EXAMS[navTab].sections, detail)) detail = "";
     setDeck(navTab, detail || "all");
-  } else if (t === "vocab") setDeck(navTab === "idioms" ? "idioms" : "words");
-  if (t !== "speak" && t !== "pronounce" && !exam) detail = "";
+  } else if (navTab === "vocab") {
+    detail = openWordTopic(detail);
+  } else {
+    if (navTab === "idioms") setDeck("idioms");
+    if (t !== "speak" && t !== "pronounce") detail = "";
+  }
   document.body.dataset.tab = t;
   $$("#tabs button").forEach((b) => {
     const active = b.dataset.tab === navTab;

@@ -1,7 +1,7 @@
-import { parseCards } from "../../parse.js";
+import { parseGroup } from "../../parse.js";
 
 // 评论区、短视频和聊天中的非正式用法。
-export default parseCards("slang", `
+export default parseGroup("slang", "常用流行语", `
 meme|网络梗；梗图|/miːm/|a joke, image or idea shared and remixed online|Someone turned my cat's photo into a meme.|有人把我家猫的照片做成了梗图。
 go viral|在网上爆火；疯传|/ɡoʊ ˈvaɪrəl/|to spread very quickly online|I didn't expect a clip of my first snowboarding lesson to go viral.|没想到我第一节单板课的视频会在网上爆火。
 low-key|有点；暗暗地（故意说得很轻）|/ˌloʊ ˈkiː/|a little, or more than you want to admit|I low-key miss those early morning classes.|我其实有点想念那些大清早的课。

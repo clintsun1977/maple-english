@@ -3,6 +3,8 @@ import { readCached, saveModel } from "./voice-cache.js";
 import { clipKey } from "./voices.js";
 
 const pack = typeof MAPLE_RECORDINGS === "undefined" ? null : MAPLE_RECORDINGS;
+// Kokoro 和运行库约 105 MB。课程示范随词库扩充，以本次构建的实际字节数估算。
+export const voiceSetupMB = 105 + Math.round((pack?.length || 0) / 1_000_000);
 const path = pack ? "./web-voice/clips" : "./server/recordings";
 const course = pack && "./web-voice/course-" + pack.version;
 const requests = new Map();

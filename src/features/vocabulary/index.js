@@ -26,10 +26,23 @@ export function resetVocabulary(focus) {
   selectTopic("all");
 }
 
-export function selectTopic(tag) {
-  changeTopic(tag);
+export function selectTopic(tag, group = "") {
+  changeTopic(tag, group);
   $("#deckSearch").value = "";
+  $("#deckSearch").placeholder = isExam(tag)
+    ? "搜索单词、中文或例句里的表达……"
+    : "搜索英文、中文、网络例句或缩写全称……";
   $$("#studyTopics button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.topic === tag));
+  const menu = $("#topicGroup");
+  const words = VOCAB_SPLIT.groups[tag] || [];
+  const counts = new Map();
+  for (const word of words) {
+    if (word.group) counts.set(word.group, (counts.get(word.group) || 0) + 1);
+  }
+  menu.hidden = !counts.size;
+  menu.replaceChildren(new Option(`全部分组（${words.length}）`, ""));
+  for (const [name, count] of counts) menu.add(new Option(`${name}（${count}）`, name));
+  menu.value = group;
   buildQueue();
 }
 function configureDeck() {
@@ -38,7 +51,6 @@ function configureDeck() {
   $("#deckSwitch").hidden = $("#btnAddWord").hidden = $("#deckFilters").hidden = !!exam;
   $("#studyTopics").hidden = isIdiom() || !!exam;
   $('#vocabMode [data-mode="listen"]').textContent = exam ? "听整句" : "听词";
-  $("#deckSearch").placeholder = exam ? "搜索单词、中文或例句里的表达……" : "搜索英文、中文或缩写全称……";
   $("#deckTitle").textContent = exam ? "本组词句" : isIdiom() ? "📚 俗语库" : "📚 我的词库";
   $$("#deckSwitch button").forEach((b) => b.classList.toggle("active", b.dataset.deck === vocabDeck));
   if (!exam) return;
@@ -57,6 +69,13 @@ function setDeck(d, section = "all") {
   selectTopic(isExam(d) ? d : "all");
   $("#vocab details").open = false;
 }
+// 允许直接打开网络专题，单词页的网址只接受这里实际提供的练习范围。
+export function openWordTopic(tag) {
+  setDeck("words");
+  const topic = topics.some(([id]) => id === tag) ? tag : "all";
+  if (topic !== studyTopic) selectTopic(topic);
+  return topic === "all" ? "" : topic;
+}
 export function initVocabulary(showTab) {
   initPractice();
   initLibrary(() => {
@@ -70,12 +89,19 @@ export function initVocabulary(showTab) {
       return `<button data-topic="${tag}">${name}${size ? ` <small>${size}</small>` : ""}</button>`;
     })
     .join("");
+  const menu = document.createElement("select");
+  menu.id = "topicGroup";
+  menu.hidden = true;
+  menu.setAttribute("aria-label", "按分组练习");
+  menu.onchange = () => {
+    selectTopic(studyTopic, menu.value);
+    renderVocabulary();
+  };
+  topicBar.append(menu);
   topicBar.addEventListener("click", (e) => {
     const b = e.target.closest("[data-topic]");
     if (!b || b.dataset.topic === studyTopic) return;
-    if (isExam(vocabDeck)) return showTab("vocab");
-    selectTopic(b.dataset.topic);
-    renderVocabulary();
+    showTab("vocab", b.dataset.topic);
   });
   $("#examSections").onclick = (e) => {
     const section = e.target.closest("[data-section]")?.dataset.section;

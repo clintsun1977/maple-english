@@ -14,7 +14,12 @@ const perDay = () => (isIdiom() ? progress.settings.idiomPerDay : progress.setti
 const newToday = () => (isIdiom() ? today().nwI || 0 : today().nw);
 // 专题只限定当前练习，仍共用每日目标和复习记录。词库列表可单独筛选。
 let studyTopic = "all";
-const studyDeck = () => (studyTopic === "all" || isExam(vocabDeck) ? deck() : VOCAB_SPLIT.groups[studyTopic]);
+let studyGroup = "";
+function studyDeck() {
+  if (studyTopic === "all" || isExam(vocabDeck)) return deck();
+  const words = VOCAB_SPLIT.groups[studyTopic];
+  return studyGroup ? words.filter((word) => word.group === studyGroup) : words;
+}
 
 // 考试各有独立导航。保留完整的 TAGS 给词卡和已学记录显示分类。
 const wordFilters = Object.entries(TAGS).filter(([tag]) => !isExam(tag));
@@ -31,8 +36,9 @@ export function changeDeck(value, section = "all") {
   vocabDeck = value;
   studySection = section;
 }
-export function changeTopic(tag) {
+export function changeTopic(tag, group = "") {
   studyTopic = deckFilter = tag;
+  studyGroup = group;
 }
 export function filterDeck(tag) {
   deckFilter = tag;
@@ -48,6 +54,7 @@ export {
   perDay,
   newToday,
   studyTopic,
+  studyGroup,
   studySection,
   studyDeck,
   topics,

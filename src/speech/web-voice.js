@@ -1,6 +1,6 @@
 import { progress as profile } from "../core/store.js";
 import { readCached, saveSound } from "./voice-cache.js";
-import { prepareClips, installRecordings, readRecording } from "./recordings.js";
+import { prepareClips, installRecordings, readRecording, voiceSetupMB } from "./recordings.js";
 
 // 一次只合成一句。点播和跟读示范优先，翻卡不会积压一串推理。
 const asset = (name) => new URL("./web-voice/" + name, document.baseURI);
@@ -93,7 +93,7 @@ function startWorker() {
         status(
           data.percent === 100
             ? "正在启动 Kokoro…"
-            : "首次配置约 130 MB · 模型已下载 " + data.percent + "%，可先听考场示范。",
+            : `首次配置约 ${voiceSetupMB} MB · 模型已下载 ${data.percent}%，可先听课程示范。`,
         );
         return;
       }

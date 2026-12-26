@@ -3,6 +3,7 @@ import { localServer, lsGet, lsSet } from "../core/device.js";
 import { progress } from "../core/store.js";
 import { fetchAudio, playAudio, useWebSpeech } from "./audio.js";
 import { sample, voices } from "./voices.js";
+import { voiceSetupMB } from "./recordings.js";
 import { webAudio, webProgress, prepareWebVoice } from "./web-voice.js";
 
 const unavailable = "本机朗读服务未就绪。请重新启动 Maple English 完整版后刷新重试。";
@@ -183,9 +184,9 @@ export async function initSpeech() {
     source.value = "";
   }
   note.textContent = !localServer
-    ? "首次自动下载约 130 MB 的语音模型和课程示范，建议连接 Wi-Fi。现在就能试听六种声音、听 Bella 考场示范。"
+    ? `首次自动下载约 ${voiceSetupMB} MB 的语音模型和课程示范，建议连接 Wi-Fi。现在就能试听六种声音、听 Bella 的课程示范。`
     : local
-      ? "默认 Bella 可直接播放考场词句。其他内容由本机 Kokoro 模型合成。"
+      ? "默认 Bella 可直接播放考场词句、网络流行语和缩写。其他内容由本机 Kokoro 模型合成。"
       : "启用后，所配置的外部服务会收到全部朗读文本，包括自动朗读的例句和自定义生词，可能产生费用。";
   const voiceKey = "maple-en-speech-voice:" + service.id;
   for (const { id, label } of service.voices) modelVoice.add(new Option(label, id));

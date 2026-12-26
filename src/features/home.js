@@ -3,9 +3,9 @@ import { localServer } from "../core/device.js";
 import { progress, save, today } from "../core/store.js";
 import { DAY, dateKey, startOfToday } from "../core/dates.js";
 import { IDIOM_LIST, FOCUS, FOCUS_NOTE } from "./vocabulary/catalog.js";
-import { wordDeck, studyTopic } from "./vocabulary/deck.js";
+import { wordDeck } from "./vocabulary/deck.js";
 import { dueCards } from "./vocabulary/review.js";
-import { selectTopic, resetVocabulary } from "./vocabulary/index.js";
+import { resetVocabulary } from "./vocabulary/index.js";
 import { setDictFocus } from "./listen.js";
 import { canPractice } from "./shadow/practice.js";
 import { dailyPlan } from "./pronunciation/history.js";
@@ -128,7 +128,6 @@ export function initHome(showTab) {
   $("#goals").addEventListener("click", (e) => {
     const g = e.target.closest("[data-go]");
     if (!g) return;
-    if (g.dataset.go === "vocab" && studyTopic !== "all") selectTopic("all");
     showTab(g.dataset.go);
   });
   $("#focusSeg").addEventListener("click", (e) => {

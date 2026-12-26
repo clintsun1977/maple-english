@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => ({
                   {
                     name: "exam-english",
                     priority: 10,
-                    test: /src[/\\]content[/\\](vocabulary[/\\]topics[/\\](firearms|casi)(-exam|-more)?|scenarios[/\\]exams(-more)?)\.js$/,
+                    test: /src[/\\]content[/\\](vocabulary[/\\]topics[/\\](firearms|casi)(-exam|-more|-field)?|scenarios[/\\](exams(-more)?|(firearms|casi)-field))\.js$/,
                   },
                   {
                     name: "definitions",

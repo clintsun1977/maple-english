@@ -15,6 +15,11 @@ export const EXAMS = {
       comparison: "看图比较",
       hazards: "风险辨识",
       reasoning: "解释依据",
+      wording: "笔试审题",
+      notices: "标识与公告",
+      range: "靶场沟通",
+      paperwork: "证件核对",
+      reporting: "事件陈述",
     },
   },
   casi: {
@@ -29,6 +34,11 @@ export const EXAMS = {
       lift: "缆车动线",
       balance: "平衡示范",
       adaptation: "因材施教",
+      onefoot: "单脚滑行",
+      transition: "换刃时机",
+      analysis: "雪痕分析",
+      delivery: "试讲组织",
+      debrief: "课后复盘",
     },
   },
 };

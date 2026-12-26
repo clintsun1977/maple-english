@@ -44,7 +44,10 @@ function addCards(cards, target = texts) {
   }
 }
 for (const focus of ["balanced", "life", "news"]) addCards(computeBase(focus).slice(0, 15));
-for (const tag of Object.keys(VOCAB_TOPICS)) addCards(VOCAB_SPLIT.groups[tag].slice(0, 5));
+for (const tag of Object.keys(VOCAB_TOPICS)) {
+  const cards = VOCAB_SPLIT.groups[tag];
+  addCards(tag === "chat" || tag === "slang" ? cards : cards.slice(0, 5));
+}
 // 考试练习会连续播放整句，即使设备还在准备模型也能跟上。
 for (const tag of ["firearms", "casi"]) {
   addCards(VOCAB_SPLIT.groups[tag].filter((word) => word.section));

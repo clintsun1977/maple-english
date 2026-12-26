@@ -117,6 +117,16 @@
   opacity: 0.85;
   font-variant-numeric: tabular-nums;
 }
+#topicGroup {
+  margin-left: auto;
+  width: auto;
+  min-height: 44px;
+  max-width: 100%;
+  grid-column: 1 / -1;
+  padding: 7px 10px;
+  font-size: 16px;
+  background: var(--card);
+}
 .filters button.active,
 #examSections [aria-pressed="true"],
 #studyTopics [aria-pressed="true"] {
@@ -191,7 +201,7 @@
     padding-inline: 1px;
     font-size: 13px;
   }
-  #examSections button:nth-child(-n + 2) {
+  #examSections button:first-child {
     grid-column: span 2;
   }
   .exam-heading h2 {

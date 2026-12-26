@@ -2,7 +2,17 @@ import { $, $$, esc, askConfirm, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
 import { lastEx } from "../../core/examples.js";
 import { speak } from "../../speech/index.js";
-import { filtersFor, deck, wordDeck, deckFilter, filterDeck, vocabDeck } from "./deck.js";
+import {
+  filtersFor,
+  deck,
+  wordDeck,
+  deckFilter,
+  filterDeck,
+  vocabDeck,
+  studyDeck,
+  studyGroup,
+  studyTopic,
+} from "./deck.js";
 import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
 import { sentenceHTML } from "./example.js";
@@ -13,8 +23,9 @@ function renderDeck() {
     .map(([k, n]) => `<button data-f="${k}" class="${k === deckFilter ? "active" : ""}">${n}</button>`)
     .join("");
   const q = $("#deckSearch").value.trim().toLowerCase();
-  const all = deck().filter((w) => (deckFilter === "all" || w.tag === deckFilter) && matchesWord(w, q));
-  const list = all.slice(0, 200);
+  const pool = studyGroup && deckFilter === studyTopic ? studyDeck() : deck();
+  const all = pool.filter((w) => (deckFilter === "all" || w.tag === deckFilter) && matchesWord(w, q));
+  const list = isExam(vocabDeck) ? all : all.slice(0, 200);
   $("#deckCount").textContent = deck().length;
   $("#deckShown").textContent =
     all.length > list.length

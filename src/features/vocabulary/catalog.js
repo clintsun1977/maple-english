@@ -5,8 +5,8 @@ const pronunciation = (w) => extraOf(w).say || w.w;
 function matchesWord(w, q) {
   if (!q || w.w.toLowerCase().includes(q) || (w.zh || "").toLowerCase().includes(q)) return true;
   const x = extraOf(w);
-  if (w.section && (w.ex.toLowerCase().includes(q) || x.exZh.includes(q))) return true;
-  return x.say && (x.en.toLowerCase().includes(q) || w.w.replace(/[.;]/g, "").toLowerCase().includes(q));
+  if ((w.section || w.group) && (w.ex.toLowerCase().includes(q) || x.exZh.includes(q))) return true;
+  return x.say && (x.en.toLowerCase().includes(q) || w.w.replace(/[.;&]/g, "").toLowerCase().includes(q));
 }
 // 词库分组：基础词单独放最前，其余按类别分组，核心词用固定种子打乱
 const VOCAB_SPLIT = (() => {

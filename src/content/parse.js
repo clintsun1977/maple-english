@@ -29,6 +29,13 @@ export function parseCards(tag, text, section) {
   return { words, definitions };
 }
 
+// 分组只影响选词范围，已有词卡沿用原专题的学习记录和朗读文本。
+export function parseGroup(tag, group, text) {
+  const cards = parseCards(tag, text);
+  for (const word of cards.words) word.group = group;
+  return cards;
+}
+
 export function parseIdioms(tag, text) {
   return rows(text).map(([w, zh, en, ex, exZh]) => ({ w, zh, en, ex, exZh, tag, idiom: true }));
 }
