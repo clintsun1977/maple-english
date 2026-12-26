@@ -49,10 +49,33 @@ function offerCoach(out, input, signal) {
   };
 }
 
+function wordBreakdown(sounds) {
+  if (!sounds.evidence.length) return "";
+  const source = sounds.review ? "已用逐词模型复核" : "按示范音素对比";
+  const words = sounds.evidence.map(({ word, credit, focus }) => {
+    const [style, symbol, label] = focus
+      ? ["attention", "↻", "建议回听"]
+      : credit >= 0.8
+        ? ["match", "✓", "接近示范"]
+        : ["", "·", "暂不判断"];
+    return `<button type="button" class="${style}" data-listen-word="${esc(word)}" aria-label="慢听 ${esc(word)}，${label}">${symbol} <span lang="en">${esc(word)}</span></button>`;
+  });
+  return `<details class="shadow-words">
+    <summary>逐词发音 <span class="muted">${source}</span></summary>
+    <p class="small muted">点单词慢听 &ensp; ✓ 接近示范 &ensp; ↻ 建议回听 &ensp; · 暂不判断</p>
+    <div>${words.join("")}</div>
+  </details>`;
+}
+
 function soundFeedback(sounds, previous) {
   if (!sounds) return '<p class="small muted">未取得可靠的音素结果，本次不判通过。</p>';
   const prior = previous?.lastSounds != null ? ` · 上次 ${Number(previous.lastSounds)}%` : "";
-  const concerns = sounds.issues.length ? sounds.issues : sounds.warning ? [sounds.warning] : [];
+  const focus = sounds.review?.focus || [];
+  const concerns = sounds.issues.length
+    ? sounds.issues
+    : sounds.warning && !focus.length
+      ? [sounds.warning]
+      : [];
   const items = concerns.map(({ word, expected, heard }) => {
     const detail = !heard
       ? "没听清这个音"
@@ -65,8 +88,25 @@ function soundFeedback(sounds, previous) {
       <p>${esc(articulationTip(expected, heard))}</p>
     </div>`;
   });
+  for (const { word, phones, clear } of focus) {
+    if (items.length >= 3 || concerns.some((c) => c.word === word)) continue;
+    const targets = phones.map((p) => "/" + esc(p) + "/").join("、");
+    items.push(`<div class="sound-detail"><button data-phone-word="${esc(word)}" lang="en">▶ ${esc(word)}</button>
+      ${clear ? "和示范差异较大" : "建议回听"}<p>慢听 ${targets}，再把这个词放回原句。</p></div>`);
+  }
   return `<div class="sound-feedback"><b>音素匹配 ${Number(sounds.score)}%</b><span class="small muted">${prior}</span>
-    ${items.join("")}</div>`;
+    ${items.join("")}${wordBreakdown(sounds)}</div>`;
+}
+
+function phrasingFeedback({ stress, phrasing }) {
+  const line = (title, detail) => {
+    if (!detail) return "";
+    return `<div class="shadow-phrase">
+      <b>${title}</b><span>${esc(detail.tip)}</span>
+      <button type="button" data-phrase="${esc(detail.chunk)}" aria-label="慢听 ${esc(detail.chunk)}">▶ 慢听</button>
+    </div>`;
+  };
+  return line("重音", stress) + line("断句", phrasing);
 }
 
 function verdict(result, reference) {
@@ -107,11 +147,17 @@ export function showResult(out, data, playChunk, signal) {
     <p class="small muted">第 ${Number(history.attempts)} 次${scores}</p>
     ${transcript(result, heard)}
     ${soundFeedback(result.sounds, previous)}
+    ${phrasingFeedback(result.rhythm)}
     ${metrics(recording, reference)}
     <div class="shadow-tip">${esc(result.tip)}
       ${chunk ? "<button data-chunk>▶ 慢听这一段</button>" : ""}
     </div>`;
   if (chunk) $("[data-chunk]", out).onclick = () => playChunk(chunk);
+  const list = $(".shadow-words", out);
+  if (list)
+    list.ontoggle = () => {
+      if (list.open) list.scrollIntoView({ block: "nearest" });
+    };
   const clips = [];
   for (const btn of out.querySelectorAll("[data-phone-word]")) {
     const word = btn.dataset.phoneWord;
@@ -119,6 +165,12 @@ export function showResult(out, data, playChunk, signal) {
     clips.push(word);
   }
   if (chunk) clips.push(chunk);
+  for (const btn of out.querySelectorAll("[data-phrase], [data-listen-word]")) {
+    const phrase = btn.dataset.phrase;
+    btn.onclick = () => playChunk(phrase || btn.dataset.listenWord);
+    // 只预先合成可见的重点，展开逐词列表时不会把整句逐字塞进队列。
+    if (phrase) clips.push(phrase);
+  }
   if (!result.review && coachEnabled() && data.text.length <= 500 && heard.length <= 500)
     offerCoach(out, coachInput(data), signal);
   out.hidden = false;

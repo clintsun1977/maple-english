@@ -15,10 +15,6 @@
     <span id="shadowTime">0 / 20 秒</span>
   </div>
   <div id="shadowResult" aria-live="polite" hidden></div>
-  <div class="shadow-foot">
-    <button id="shadowRecord" class="primary">开始录音</button>
-    <button id="shadowFinish" hidden>完成</button>
-  </div>
   <details class="shadow-info">
     <summary>怎样算通过？</summary>
     <p>
@@ -26,7 +22,14 @@
       90%，没有明显的漏读或多读。转写可能听错，程序会逐词对照录音和示范，按实际发音复核。
     </p>
     <p><b>发音</b>　音素匹配至少 85%，没有明显的关键音混淆。</p>
-    <p><b>节奏</b>　用时为示范的 75% 到 135%，句中长停顿不多于示范。句尾音调只作参考。</p>
+    <p>
+      <b>节奏</b>　用时为示范的 75% 到
+      135%，句中长停顿不多于示范。重音、断句位置和句尾音调供模仿练习，不单独扣分。
+    </p>
     <p>结果不可靠时会提示「待复测」。可以点「听我的」回听，再读一遍。录音仅在本机处理，关闭后清除。</p>
   </details>
+  <div class="shadow-foot">
+    <button id="shadowRecord" class="primary">开始录音</button>
+    <button type="button" id="shadowFinish">关闭</button>
+  </div>
 </dialog>

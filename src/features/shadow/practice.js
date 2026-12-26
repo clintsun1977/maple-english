@@ -161,7 +161,6 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     }
     save();
     activity.textContent = "";
-    finish.hidden = !result.passed;
     const clips = showResult(
       out,
       { text, heard, recording, reference, result, previous, history },
@@ -177,7 +176,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     round = new AbortController();
     const { signal } = round;
     clearRecording();
-    out.hidden = finish.hidden = meter.hidden = true;
+    out.hidden = meter.hidden = true;
     out.replaceChildren();
     buttons(true);
     record.disabled = true;
@@ -218,7 +217,10 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
       signal.throwIfAborted();
       const recording = analyzeSpeech(samples);
       if (!recording.valid) throw new Error("没听清这一句。请靠近麦克风，等录音开始后再试。");
-      const [analysis, reference] = await Promise.all([hear(samples, signal), referenceTask]);
+      // 网页两次推理共用同一个 Worker。只给逐词复核传词典，不向转写器提示答案。
+      const plan = localServer ? undefined : (await referenceTask)?.plan;
+      signal.throwIfAborted();
+      const [analysis, reference] = await Promise.all([hear(samples, signal, plan), referenceTask]);
       signal.throwIfAborted();
       if (!reference?.phones?.length) referenceTask = null;
       if (!analysis.text) throw new Error("没能辨认出英文，请靠近麦克风再试。");
@@ -226,7 +228,12 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
         throw new Error("词句或音素识别结果不完整，本次不计分。请先听示范，再读一次。");
       }
       if (dialog.open && progress === owner)
-        display(analysis.text, { ...recording, phones: analysis.phones }, reference, signal);
+        display(
+          analysis.text,
+          { ...recording, phones: analysis.phones, ratings: analysis.ratings },
+          reference,
+          signal,
+        );
     } catch (err) {
       if (!signal.aborted) {
         if (!localServer) referenceTask = null;

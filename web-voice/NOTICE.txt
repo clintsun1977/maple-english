@@ -38,3 +38,80 @@ https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft
 Phoneme ONNX conversion by KXRM
 https://huggingface.co/KXRM/wav2vec2-lv-60-espeak-cv-ft-onnx/tree/e778443e0e8b6326c3f3971fabf9105a563b0610
 The quantized files are distributed in chunks and reassembled unchanged on the device.
+
+English pronunciation scoring
+Pronunciada 1.6.0 by moglearn, Apache License 2.0
+https://github.com/moglearn/pronunciada/tree/v1.6.0
+The full original LICENSE and NOTICE files accompany the browser modules in
+shadow/pronunciada-1.6.0/. The WebAssembly binary and the following model files
+are split for transfer and reassembled without any changes.
+https://huggingface.co/spaces/kimitonatsu/pronunciada/tree/ad934921a1501018cf9e34406d37b2f6dbe58b2c/models
+
+The acoustic model is Pronunciada's optimized, quantized version of
+anyspeech/zipa-small-crctc-500k, by Zhu et al., "ZIPA: A family of efficient
+models for multilingual phone recognition", https://github.com/lingjzhu/zipa
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+The English bundle includes models trained with FLEURS (Google), speechocean762
+and other data. See the upstream NOTICE and per-file licensing audit.
+https://github.com/moglearn/pronunciada/blob/v1.6.0/docs/LICENSING.md
+https://github.com/moglearn/pronunciada/blob/v1.6.0/pronunciada/data/LICENSES_SHIPPED.json
+Some multilingual models used labels derived in part from Wiktionary contributors
+(https://en.wiktionary.org) via WikiPron (Lee et al., LREC 2020,
+https://github.com/CUNY-CL/wikipron). To the extent share-alike applies to
+stress_v3, attr_heads and the judge network, these files retain CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The scoring core includes ONNX Runtime (MIT license above), kaldi-native-fbank
+(Apache License 2.0, https://github.com/csukuangfj/kaldi-native-fbank), unmodified
+Eigen headers (MPL 2.0, https://www.mozilla.org/MPL/2.0/ and source available at
+https://gitlab.com/libeigen/eigen) and KISS FFT (https://github.com/mborgerding/kissfft).
+KISS FFT, BSD-3-Clause
+Copyright (c) 2003-2010 Mark Borgerding . All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation
+and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+may be used to endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Pronunciada carrier audio attribution
+https://github.com/moglearn/pronunciada/blob/v1.6.0/pronunciada/data/carrier/ATTRIBUTION.txt
+carrier/fr.npz: six short recordings of native French speech (c0..c5, int16, 16 kHz, about 1.4-1.7 s each),
+cut from the start of FLEURS fr_fr train recordings 10008051639162028459, 10017966023505387813,
+10051137832541924170, 1008092883380037493, 10084366264099396147 and 10111525558417401029,
+level-normalised. FLEURS: Conneau et al., "FLEURS: Few-shot Learning Evaluation of Universal
+Representations of Speech" (2022), Google, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changes: cut, faded out over 10 ms, level-normalised, stored as 16-bit integers.
+Used by pronunciada.audio.carriers (issue #10).
+
+carrier/en.npz, de.npz, es.npz, it.npz, ru.npz, ja.npz, zh.npz: the same for English, German, Spanish, Italian,
+Russian, Japanese and Mandarin (six
+recordings each, c0..c5, int16, 16 kHz, 1.4-1.7 s, same changes, same source and licence). Used only when
+PRONUNCIADA_CARRIER=1 is set (results/shortword_carriers.md). FLEURS train recordings:
+  English (en_us): 10012216926115652402, 10035729252730569448, 10045215346264155892, 10048972069970749159, 100511566475978219, 10051780222731246788
+  German (de_de): 10032760189906425607, 10044319788298291524, 10061397907312982243, 10072058383574021899, 10074601474211816827, 10103113456397740699
+  Spanish (es_419): 10005668950815513748, 10014967591781060425, 1001744349579669536, 10017728832416057322, 10039869873904366947, 10051509686512167378
+  Italian (it_it): 10006672303518507506, 10009375075878339094, 10011905287562305774, 10030972158737011087, 10031478099207487396, 10044420072275960692
+  Russian (ru_ru): 10002203722064200187, 1001630848620267639, 10040348467441289227, 10044588855073753644, 10076358520189964487, 10094898324901696746
+  Japanese (ja_jp): 10025017616671300084, 10043302068327352011, 10075289864939655130, 101304794478284834, 10146128811225741321, 10168708678872000510
+  Mandarin (cmn_hans_cn): 10009480476880474721, 10014836972030239635, 10019467836354684394, 1002494957607521242, 10040921331728444869, 10046700046924311434

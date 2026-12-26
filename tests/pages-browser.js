@@ -62,6 +62,7 @@ try {
     window.Worker = class extends worker {
       constructor(...args) {
         super(...args);
+        if (!String(args[0]).endsWith("/worker.js")) return;
         this.addEventListener("message", ({ data }) => {
           if (data.type !== "progress") window.events.push([data.type, data.blob?.size, data.message]);
         });
@@ -83,6 +84,7 @@ try {
   await page.fill("#loginName", "ipad-test");
   await tap("#loginForm button");
   await page.waitForSelector("#home.active");
+  assert.ok(await page.isVisible("#shadowSetup"), "首页应显示跟读准备状态");
   const weights = () => requests.filter((url) => url.endsWith(".onnx")).length;
   const runtimes = () => requests.filter((url) => url.endsWith(".wasm")).length;
   const packs = () => requests.filter((url) => /\/course-[a-f0-9]+\.bin$/.test(url)).length;
@@ -116,7 +118,10 @@ try {
   assert.ok(await page.innerText("#flash .ex-zh"));
   assert.ok(await page.isVisible("#flash [data-repeat]"));
   assert.ok(await page.isVisible("#flash [data-shadow]"));
-  assert.ok(!requests.some((url) => url.includes("/web-voice/shadow/")), "只听示范不加载录音评分模型");
+  assert.ok(
+    requests.some((url) => url.endsWith("/web-voice/listen.js")),
+    "打开网页应自动准备跟读",
+  );
   await tap("#vocabDock [data-q='2']");
   assert.notEqual(await page.innerText("#flash .word"), "show me");
   await tap("#tabs [data-tab=listen]");

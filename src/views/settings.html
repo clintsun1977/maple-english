@@ -46,10 +46,10 @@
     <div id="webPractice" hidden>
       <h3>录音跟读</h3>
       <p class="small muted">
-        首次加载跟读模型约 450 MB，建议连接
-        Wi-Fi。加载完成后，点「录音跟读」才会打开麦克风。录音只在本机分析，关闭练习后清除。
+        打开网页后自动在后台加载跟读模型。首次下载约 530 MB，建议连接
+        Wi-Fi。以后优先使用本机缓存。只有点「录音跟读」才会打开麦克风。录音只在本机分析，关闭练习后清除。
       </p>
-      <button type="button" id="prepareRecognition" aria-describedby="shadowStatus">提前下载跟读模型</button>
+      <button type="button" id="prepareRecognition" aria-describedby="shadowStatus" hidden>重试加载</button>
     </div>
     <p class="small muted" id="shadowStatus" role="status"></p>
   </div>

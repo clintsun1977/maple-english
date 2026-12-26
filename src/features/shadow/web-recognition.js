@@ -1,18 +1,24 @@
 // 录音只移交给同源的后台线程。串行处理示范和用户录音，限制平板上的峰值内存。
-let worker, ready, timer, pending, lastProgress;
+let worker, ready, timer, pending, lastProgress, prewarm;
 let initialized = false;
+let scoring = false;
 let sequence = 0;
 let queue = Promise.resolve();
 const observers = new Set();
 
 function shutdown(error) {
+  const wasReady = initialized;
   clearTimeout(timer);
   worker?.terminate();
   worker = ready = undefined;
   initialized = false;
+  scoring = false;
   pending?.reject(error);
   pending = undefined;
   observers.clear();
+  // 中途关闭录音会取消当前推理并销毁 Worker，前台自动重新准备下一句。
+  // 首次下载失败不循环重试，保留手动重试入口。
+  if (wasReady && !document.hidden) prewarm?.();
 }
 
 function arm(ms, message) {
@@ -22,7 +28,18 @@ function arm(ms, message) {
 
 function idle() {
   clearTimeout(timer);
-  timer = setTimeout(() => shutdown(), 180000);
+  // 读词卡可能超过三分钟，只有长时间离开页面才回收空闲模型。
+  if (document.hidden) timer = setTimeout(() => shutdown(), 180000);
+}
+
+export function keepRecognitionReady(prepare) {
+  prewarm = prepare;
+  const refresh = () => {
+    if (initialized && !pending) idle();
+    if (!document.hidden && !worker) prepare();
+  };
+  document.addEventListener("visibilitychange", refresh);
+  refresh();
 }
 
 function boot() {
@@ -46,6 +63,7 @@ function boot() {
       if (data.type === "failed") return shutdown(new Error(data.message));
       if (data.type === "ready") {
         initialized = true;
+        scoring = data.scoring === true;
         lastProgress = "跟读模型已就绪";
         observers.clear();
         pending.resolve(data.cached);
@@ -61,8 +79,11 @@ function boot() {
 
 // ready 是加载中的 Promise。只有两个识别器都完成初始化后，才允许开始录音。
 export function recognitionReady() {
-  if (initialized && !pending) idle();
   return initialized;
+}
+
+export function scoringReady() {
+  return scoring;
 }
 
 export async function prepareRecognition(onProgress) {
@@ -78,7 +99,7 @@ export async function prepareRecognition(onProgress) {
   }
 }
 
-export function recognizeRecording(samples, signal, reference) {
+export function recognizeRecording(samples, signal, { reference, scorePlan } = {}) {
   const task = queue.then(async () => {
     signal.throwIfAborted();
     await prepareRecognition();
@@ -91,7 +112,7 @@ export function recognizeRecording(samples, signal, reference) {
         pending = { id, resolve, reject };
         arm(120000, "跟读分析超时，请选择短一些的句子再试。");
         const pcm = samples.slice();
-        worker.postMessage({ id, samples: pcm, reference }, [pcm.buffer]);
+        worker.postMessage({ id, samples: pcm, reference, scorePlan }, [pcm.buffer]);
       });
     } finally {
       signal.removeEventListener("abort", cancel);

@@ -1,4 +1,4 @@
-// npm run build:pages 后执行，可追加正式网址。只替换麦克风输入，实际录制、解码和运行两个模型。
+// npm run build:pages 后执行，可追加正式网址。只替换麦克风输入，实际录制、解码和运行三个模型。
 import assert from "node:assert/strict";
 import { chromium, devices, webkit } from "playwright-core";
 import { preview } from "vite";
@@ -19,18 +19,21 @@ const right = "The federal government announced new funding for housing.";
 const wrong = "Can I get a refund if I keep the receipt?";
 const errors = [];
 const downloads = [];
+const part = /\/web-voice\/shadow\/[a-f0-9]{64}\.bin$/;
 
 // 音轨只连接到 MediaStream，不连接到扬声器。无论浏览器有无麦克风权限都不使用真实设备。
 function fakeMic() {
   // 记录实际交给 Kokoro 的文本和完成事件，验证慢听复用了后台准备的音频。
   window.synthesized = [];
   window.played = [];
+  window.scored = [];
   const WorkerClass = window.Worker;
   window.Worker = class extends WorkerClass {
     constructor(...args) {
       super(...args);
       this.addEventListener("message", ({ data }) => {
         if (data.type === "audio") window.synthesized.push(this.line);
+        if (data.type === "result") window.scored.push(data.result.ratings);
       });
     }
     postMessage(data, ...args) {
@@ -88,11 +91,18 @@ try {
     if (!url.startsWith(base) || url.includes("/api/") || req.method() !== "GET" || new URL(url).search) {
       errors.push("意外请求 " + req.method() + " " + url.slice(0, 150));
     }
-    if (/\/web-voice\/shadow\/[a-f0-9]{64}\.bin$/.test(url)) downloads.push(url);
+    if (part.test(url)) downloads.push(url);
   });
   await page.addInitScript(fakeMic);
   const tap = (selector) => page.locator(selector).tap();
   const start = "#flash [data-shadow]";
+  const checkClose = async () => {
+    const dialog = await page.locator("#shadow").boundingBox();
+    const close = await page.locator("#shadowFinish").boundingBox();
+    assert.ok(close.width >= 80 && close.height >= 44);
+    assert.ok(Math.abs(dialog.x + dialog.width - close.x - close.width) < 34);
+    assert.ok(Math.abs(dialog.y + dialog.height - close.y - close.height) < 22);
+  };
   const noRecording = async () => {
     assert.equal(await page.evaluate(() => window.mic.calls), 0, "加载模型不应请求麦克风");
     assert.equal(await page.isVisible("#shadow"), false, "加载模型不应打开录音面板");
@@ -136,29 +146,36 @@ try {
     return feedback;
   };
 
+  const firstPart = page.context().waitForEvent("request", {
+    predicate: (request) => part.test(request.url()),
+    timeout: 240000,
+  });
   await page.goto(base + "#vocab");
+  await firstPart;
+  await noRecording();
+  assert.ok(downloads.length, "进入网页后应在用户操作前自动加载跟读模型");
+  assert.match(await page.textContent("#shadowSetup"), /跟读模型/);
   await page.fill("#loginName", "web-shadow");
   await tap("#loginForm button");
   await tap("#fReveal");
   assert.equal(await page.innerText("#flash .word"), "federal");
   await page.evaluate(loadClips, { wrong, right });
   await noRecording();
-  assert.equal(downloads.length, 0, "普通朗读不应下载跟读模型");
   await tap(start);
   await page.waitForSelector("#shadowLoadNotice");
   assert.match(await page.innerText("#shadowLoadNotice"), /加载完成|加载中/);
   await tap(start);
   await noRecording();
-  await page.waitForFunction(
-    () => /\d+%/.test(document.querySelector("#shadowLoadNotice").innerText),
-    null,
-    { timeout: 240000 },
-  );
+  await page.waitForFunction(() => /\d+%/.test(document.querySelector("#shadowLoadNotice").innerText), null, {
+    timeout: 240000,
+  });
   await noRecording();
   await waitUntilPrepared();
   // 下载结束后仍需用户主动再点一次，才允许进入录音面板。
   assert.match(await attempt(start, "wrong"), /再练词句/);
-  assert.ok(!(await page.isVisible("#shadowFinish")));
+  assert.ok(await page.isVisible("#shadowFinish"));
+  assert.match(await page.innerText("#shadowFinish"), /关闭/);
+  await checkClose();
   assert.ok(await page.isVisible("[data-chunk]"));
   const chunk = (await page.innerText(".shadow-tip")).match(/「(.+?)」/)[1];
   const played = await page.evaluate(() => window.played.length);
@@ -177,9 +194,32 @@ try {
   const retry = await attempt("#shadowRecord", "right");
   assert.match(retry, /跟读通过/);
   assert.match(retry, /第 2 次/);
+  assert.match(retry, /已用逐词模型复核/);
   assert.ok((await page.textContent(".shadow-transcript p")).trim());
-  assert.equal(new Set(downloads).size, 28, "两套跟读模型的分片应完整");
-  assert.equal(downloads.length, 28, "重试时不应重新下载模型");
+  await page.setViewportSize({ width: 1180, height: 690 });
+  await tap(".shadow-words summary");
+  assert.equal(await page.locator("[data-listen-word]").count(), 8);
+  await checkClose();
+  if (process.env.MAPLE_SNAPSHOTS) await page.screenshot({ path: ".packaging/word-feedback.png" });
+  const count = await page.evaluate(() => window.played.length);
+  await tap('[data-listen-word="federal"]');
+  await page.waitForFunction((n) => window.played.length > n && window.played.at(-1) === 0.8, count);
+  await page.locator("#shadow").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await checkClose();
+  assert.equal(new Set(downloads).size, 34, "识别、评分和英语包的分片应完整");
+  assert.equal(downloads.length, 34, "重试时不应重新下载模型");
+  assert.ok(
+    await page.evaluate(() => {
+      const complete = (words) =>
+        words?.length === 8 &&
+        words.some((w) => Number.isFinite(w.stress_prob)) &&
+        words.some((w) => w.phones.some((phone) => Number.isFinite(phone.prob)));
+      return complete(window.scored[0]) && complete(window.scored.at(-1));
+    }),
+    "示范和录音均应有逐词发音、音素和重音评分",
+  );
   await tap("#shadowFinish");
   assert.match(await page.innerText(start), /已通过/);
   const state = await page.evaluate(() => JSON.parse(localStorage.getItem("maple-en-v1:u:web-shadow")));
@@ -188,17 +228,14 @@ try {
   assert.doesNotMatch(JSON.stringify(state.shadow), /refund|government|blob:|data:audio/i);
 
   await page.reload();
-  await tap("#tabs [data-tab=settings]");
-  await tap("#prepareRecognition:enabled");
   await noRecording();
   await waitUntilPrepared();
-  assert.equal(downloads.length, 28, "设置页应复用本机保存的跟读模型");
-  await tap("#tabs [data-tab=vocab]");
+  assert.equal(downloads.length, 34, "刷新后应在后台自动复用本机保存的跟读模型");
   await tap("#fReveal");
   assert.match(await page.innerText(start), /已通过/);
   await page.evaluate(loadClips, { right });
   assert.match(await attempt(start, "right"), /跟读通过/);
-  assert.equal(downloads.length, 28, "重新打开后必须使用已保存的跟读模型");
+  assert.equal(downloads.length, 34, "重新打开后必须使用已保存的跟读模型");
   await tap("#shadowFinish");
   await page.evaluate(() => (window.mic.sample = "denied"));
   await tap(start);
@@ -208,7 +245,7 @@ try {
   await page.evaluate(() => (window.mic.sample = "right"));
   await tap("#shadowRecord");
   await page.waitForSelector("#shadowRecord.recording");
-  await tap("#shadowClose");
+  await tap("#shadowFinish");
   await page.waitForFunction(
     () => window.mic.tracks.length === 2 && window.mic.tracks.every((t) => t.readyState === "ended"),
   );

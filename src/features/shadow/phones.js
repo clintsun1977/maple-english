@@ -1,3 +1,6 @@
+import { dictionary, isVowel } from "./phone-units.js";
+import { reviewWords } from "./word-review.js";
+
 // 先把示范的实测音素定位到教材单词，再对齐学习者的实测音素。
 // 保留 /ɪ/ 和 /iː/、/θ/ 和 /s/ 等对立，容许部分弱读、闪音和连读。
 const aliases = new Map(
@@ -17,7 +20,7 @@ const aliases = new Map(
   }),
 );
 const key = (p) => aliases.get(p) ?? p;
-const vowel = (p) => /^[aeiouɪʊæɑɒɔʌɛɚɜə]/u.test(key(p));
+const vowel = (p) => isVowel(key(p));
 const gap = (p) => (["ə", "j", "ɹ"].includes(key(p)) ? 0.55 : 1);
 const pairs = (s) =>
   new Set(
@@ -67,13 +70,6 @@ function align(left, right) {
   return { score, map };
 }
 
-function dictionary(plan) {
-  return plan.flatMap(({ word, ipa }, index) => {
-    const phones = ipa.match(/dʒ|tʃ|[aeɔ]ɪ|aʊ|oʊ|əʊ|[ɑɔo]ːɹ|[ɪʊɛ]ɹ|əl|.ː?/gu) || [];
-    return phones.map((phone) => ({ word, index, phone, length: phones.length }));
-  });
-}
-
 // 按单词在句中的位置统计，重复的词不能借用彼此的音。词典只负责定位，
 // 真正比较的是示范和录音，不能用示范里没有发出来的音给录音加分。
 function wordEvidence(plan, labels, reference, map) {
@@ -114,8 +110,22 @@ function wordEvidence(plan, labels, reference, map) {
   });
 }
 
-export function comparePhones(reference, attempt, plan = []) {
+// 同一帧的前两项若只是同一读音的不同 IPA 记法，可合并它们的概率。
+function combineAliases(token) {
+  if (!token.alternativeConfidence || key(token.phone) !== key(token.alternative)) return token;
+  return {
+    ...token,
+    phone: key(token.phone),
+    confidence: Math.min(1, token.confidence + token.alternativeConfidence),
+    alternative: undefined,
+    alternativeConfidence: 0,
+  };
+}
+
+export function comparePhones(reference, attempt, plan = [], baseline, recording) {
   if (!reference?.length || !attempt?.length) return null;
+  reference = reference.map(combineAliases);
+  attempt = attempt.map(combineAliases);
   const reliable = (sequence) =>
     sequence.filter((p) => p.confidence >= 0.55).length >= Math.max(2, sequence.length * 0.45);
   if (!reliable(reference) || !reliable(attempt)) return null;
@@ -136,7 +146,7 @@ export function comparePhones(reference, attempt, plan = []) {
       if (!user) {
         // 只反馈读音两侧都能对上、较少被吞掉的音。
         if (previous && next && /^(θ|ð|s|ʃ|v|f|z|l|ŋ|ʒ|tʃ|dʒ)$/.test(expected))
-          issues.push({ word: label.word, expected, heard: "" });
+          issues.push({ word: label.word, expected, heard: "", index: label.index });
         continue;
       }
       const pair = key(expected) + "/" + key(user.phone);
@@ -156,18 +166,38 @@ export function comparePhones(reference, attempt, plan = []) {
         !/^[a-zæðøœŋθ\u0250-\u02afː]+$/u.test(user.phone)
       )
         continue;
-      const difference = { word: label.word, expected, heard: user.phone };
+      const difference = { word: label.word, expected, heard: user.phone, index: label.index };
       if (contrasts.has(pair)) issues.push(difference);
       else warnings.push(difference);
     }
   }
   // 总分不能掩盖一处明确的关键音差异。低把握的差异仅供回听。
   const evidence = score >= 60 && labels.score >= 60 ? wordEvidence(plan, labels.map, reference, map) : [];
+  const matched = new Set(map);
+  const extra = attempt.filter((p) => !matched.has(p));
+  // 一帧低置信度的清辅音可能是换气声。元音、连续多音或清晰的插入仍需复核多读。
+  const inserted = extra.length > 1 || extra.some((p) => vowel(p.phone) || p.confidence >= 0.55);
+  const review = reviewWords(evidence, plan, baseline, recording, inserted);
+  for (const { index } of issues) {
+    if (evidence[index]) evidence[index].focus = true;
+  }
+  const alignment = [];
+  for (const [i, label] of labels.map.entries()) {
+    if (!label || !evidence[label.index]?.credit) continue;
+    const ref = reference[i],
+      user = map[i];
+    if (!user || !Number.isFinite(ref.time) || !Number.isFinite(user.time)) continue;
+    if (ref.confidence < 0.55 || user.confidence < 0.55) continue;
+    if (distance(ref, label) > 0.2 || distance(ref, user) > 0.2) continue;
+    alignment.push({ ...label, refTime: ref.time, userTime: user.time });
+  }
   return {
     score,
-    issues: issues.slice(0, 3),
+    alignment,
+    issues: issues.slice(0, 3).map(({ word, expected, heard }) => ({ word, expected, heard })),
+    review,
     warning: warnings[0],
-    passed: score >= 85 && !issues.length,
+    passed: score >= 85 && !issues.length && !review?.focus.some((item) => item.clear),
     evidence,
   };
 }

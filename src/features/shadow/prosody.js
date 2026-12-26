@@ -1,3 +1,5 @@
+import { compareAccents } from "./accents.js";
+
 // 16 kHz 单声道。每 20 ms 看一次能量，用相邻两帧估算声带振动频率。
 const frame = 320;
 const perSecond = 50;
@@ -90,15 +92,25 @@ export function analyzeSpeech(samples) {
   if (end - start + 1 < 10) return invalid;
   let pauses = 0,
     last = start;
+  const gaps = [];
   for (let i = start + 1; i <= end; i++) {
     if (energy[i] < gate || (energy[i - 1] < gate && energy[i + 1] < gate)) continue;
-    if (i - last - 1 >= perSecond / 2) pauses++;
+    const duration = (i - last - 1) / perSecond;
+    if (duration >= 0.5) pauses++;
+    if (duration >= 0.1) gaps.push({ start: (last + 1) / perSecond, end: i / perSecond, duration });
     last = i;
   }
-  return { valid: true, duration: (end - start + 1) / perSecond, pauses, ending: endingOf(hz, end) };
+  // 与识别器的音素时间使用相同的原始录音坐标。只保留帧特征用于本次比较。
+  return {
+    valid: true,
+    duration: (end - start + 1) / perSecond,
+    pauses,
+    ending: endingOf(hz, end),
+    contour: { perSecond, hz, energy, gaps },
+  };
 }
 
-export function compareProsody(reference, attempt) {
+function comparePace(reference, attempt) {
   if (!attempt?.valid)
     return { pace: 0, similar: false, tip: "没听清这句。请靠近麦克风，在安静处再读一次。" };
   if (!reference?.valid) return { pace: 0, similar: false, tip: "暂时无法比较节奏，请重播示范后再试。" };
@@ -120,4 +132,13 @@ export function compareProsody(reference, attempt) {
       ? `用时和停顿已接近示范。重听最后一小段，试着让句尾音调${directions[reference.ending]}。`
       : "用时和停顿已接近示范。再听一遍，留意重读词之间的小词有多轻。";
   return { pace, similar: true, tip };
+}
+
+export function compareProsody(reference, attempt, alignment, text) {
+  const pace = comparePace(reference, attempt);
+  const details = compareAccents(reference?.contour, attempt?.contour, alignment, text);
+  // 同一句可以有多种语义重心和意群划分。局部对照只用于模仿，不影响通过。
+  if (pace.similar && details.phrasing?.similar === false)
+    pace.tip = "整句用时接近示范。再听一遍，留意哪里停、哪里连着读。";
+  return { ...pace, ...details };
 }

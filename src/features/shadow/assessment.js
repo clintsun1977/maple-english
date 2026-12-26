@@ -55,9 +55,19 @@ export function matchWords(text, spoken, heard, baseline, evidence = []) {
 }
 
 export function assess({ text, spoken, heard, reference, recording }) {
-  const sounds = comparePhones(reference?.phones, recording.phones, reference?.plan);
+  const sounds = comparePhones(
+    reference?.phones,
+    recording.phones,
+    reference?.plan,
+    reference?.ratings,
+    recording.ratings,
+  );
   const words = matchWords(text, spoken, heard, reference?.transcript, sounds?.evidence);
-  const rhythm = compareProsody(reference, recording);
+  const rhythm = compareProsody(reference, recording, sounds?.alignment, text);
+  // 声学证据明确时优先报告实测差异，两种判断相反时不对同一个词给出断言。
+  const stress = sounds?.review?.stress;
+  if (stress && !rhythm.stress) rhythm.stress = stress;
+  else if (stress && rhythm.stress?.similar && rhythm.stress.word === stress.word) rhythm.stress = null;
   const complete = !words.incomplete;
   const review = sounds?.score >= 85 && words.score < 60;
   const passed = !review && complete && rhythm.similar && !!sounds?.passed;
@@ -72,9 +82,10 @@ export function assess({ text, spoken, heard, reference, recording }) {
   if (complete && reference && !sounds)
     tip = "音素信号不足，暂时不能判断发音。请靠近麦克风读完整句，并检查设置中的音素模型状态。";
   else if (sounds && !sounds.passed && words.score >= 60) {
-    tip = sounds.issues.length
-      ? "先练上面标出的音，再把这个词放回原句。"
-      : "先慢听一遍，对照自己的录音，留意辅音和元音的差别。";
+    tip =
+      sounds.issues.length || sounds.review?.focus.length
+        ? "先练上面标出的音，再把这个词放回原句。"
+        : "先慢听一遍，对照自己的录音，留意辅音和元音的差别。";
   }
   if (review) tip = "录音和示范的发音接近，但文字识别差异较大。先回听录音，再试一次。这次不计词句分。";
   return { ...words, chunk: review ? "" : words.chunk, review, rhythm, sounds, passed, tip };

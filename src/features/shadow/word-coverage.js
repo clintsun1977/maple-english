@@ -4,10 +4,10 @@ function locate(tokens, evidence) {
   const letters = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const byOffset = new Map();
   let line = "";
-  for (const { word, credit } of evidence) {
+  for (const { word, credit, verified } of evidence) {
     const key = letters(word);
     if (!key) continue;
-    byOffset.set(line.length, { key, credit });
+    byOffset.set(line.length, { key, credit, verified });
     line += key;
   }
   if (!line || tokens.map((t) => letters(t.raw)).join("") !== line) return [];
@@ -18,13 +18,13 @@ function locate(tokens, evidence) {
     offset += key.length;
     // 多词读法的数字只有第一个 token 保留原文，不能把整段发音算在第一个词上。
     if (!raw || tokens[index + 1]?.raw === "") return null;
-    return span?.key === key ? span.credit : null;
+    return span?.key === key ? span : null;
   });
 }
 
 // 相邻两个已对上的词之间，替换或连写的转写片段不能再算一次多读。
 // 只有确实多出来的词才增加分母。纯分词差异须有对应录音佐证。
-function surplus({ T, U, tOk, uOk }, credit) {
+function surplus({ T, U, tOk, uOk }, credit, local) {
   const extra = [];
   const join = (tokens) => tokens.map((t) => t.norm).join("");
   let i = 0,
@@ -36,9 +36,19 @@ function surplus({ T, U, tOk, uOk }, credit) {
     while (j < U.length && !uOk[j]) j++;
     const unmatched = U.slice(from, j);
     if (unmatched.length > i - start) {
-      const split =
+      const exact =
         join(unmatched) === join(T.slice(start, i)) && credit.slice(start, i).every((n) => n >= 0.5);
-      if (!split) extra.push(...unmatched.slice(i - start).map((t) => t.raw));
+      // 转写可能把 refund 写成 reef und。只有音素没有多读、两个模型都能定位
+      // 这段原词且没有重复词时，才将多出来的一个短片段视为分词偏差。
+      const split =
+        i > start &&
+        unmatched.length === i - start + 1 &&
+        local.length &&
+        local.slice(start, i).every((item) => item?.verified) &&
+        new Set(unmatched.map((t) => t.norm)).size === unmatched.length &&
+        unmatched.some((t) => t.norm.length <= 3) &&
+        join(unmatched).length <= join(T.slice(start, i)).length + 2;
+      if (!exact && !split) extra.push(...unmatched.slice(i - start).map((t) => t.raw));
     }
     i++;
     j++;
@@ -73,12 +83,12 @@ function related({ T, U, score }) {
 export function checkCoverage(diff, evidence) {
   const { T, tOk } = diff;
   const local = evidence.length && related(diff) ? locate(T, evidence) : [];
-  const credit = tOk.map((hit, i) => (hit ? 1 : (local[i] ?? 0)));
+  const credit = tOk.map((hit, i) => (hit ? 1 : (local[i]?.credit ?? 0)));
   // 两个相同的词只念一次，文字和声音有时会分别对到第一个、第二个位置。
   // 先给已识别的词保留所需次数，剩下的独立发音才可为同形词补分。
   const reserved = new Map();
   for (const [i, { norm }] of T.entries()) {
-    if (tOk[i] && !local[i]) reserved.set(norm, (reserved.get(norm) || 0) + 1);
+    if (tOk[i] && !local[i]?.credit) reserved.set(norm, (reserved.get(norm) || 0) + 1);
   }
   for (const [i, { norm }] of T.entries()) {
     if (!tOk[i] && credit[i] && reserved.get(norm)) {
@@ -89,11 +99,11 @@ export function checkCoverage(diff, evidence) {
   const recovered = T.filter((_, i) => !tOk[i] && credit[i] > 0).map((t) =>
     t.raw.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, ""),
   );
-  const extra = surplus(diff, credit);
+  const extra = surplus(diff, credit, local);
   const total = credit.reduce((sum, value) => sum + value, 0);
   const score = Math.round((100 * total) / Math.max(1, T.length + extra.length));
   // 声音能定位而且两种识别都缺这个词时，长句中也不能让平均值掩盖它。
-  const missing = tOk.findIndex((hit, i) => !hit && local[i] != null && !credit[i]);
+  const missing = tOk.findIndex((hit, i) => !hit && local[i]?.credit != null && !credit[i]);
   const incomplete = score < 90 || missing >= 0 || extra.length > 0;
   const first = missing >= 0 ? missing : credit.findIndex((n) => n < 1);
   const chunk =

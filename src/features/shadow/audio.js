@@ -38,12 +38,11 @@ export async function analyzeReference(text, spoken, voice, signal) {
       text: transcript,
       phones,
       plan,
+      ratings,
     } = await recognizeRecording(samples, signal, {
-      text,
-      spoken,
-      british: /^b[fm]_/.test(voice),
+      reference: { text, spoken, british: /^b[fm]_/.test(voice) },
     });
-    const result = { ...metrics, transcript, phones, plan };
+    const result = { ...metrics, transcript, phones, plan, ratings };
     if (transcript && phones?.length && plan?.length) references.set(audio, { text, result });
     return result;
   }
@@ -64,9 +63,16 @@ export function encodePCM(samples) {
   return pcm.buffer;
 }
 
-export async function hear(samples, signal) {
+export async function hear(samples, signal, scorePlan) {
   // 停顿和用时已按原始录音统计。推理时跳过录音开始及自动停止前的静音。
-  if (web) return recognizeRecording(trimSilence(samples, 16000), signal);
+  if (web) {
+    const trimmed = trimSilence(samples, 16000);
+    const result = await recognizeRecording(trimmed, signal, { scorePlan });
+    // 音高、能量和停顿按原录音计时。将识别器的峰值帧还原到同一时间轴。
+    const offset = (trimmed.byteOffset - samples.byteOffset) / samples.BYTES_PER_ELEMENT / 16000;
+    for (const token of result.phones || []) token.time += offset;
+    return result;
+  }
   const response = await fetch("/api/listen", {
     method: "POST",
     headers: { "Content-Type": "application/octet-stream" },

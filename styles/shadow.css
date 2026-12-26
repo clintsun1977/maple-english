@@ -27,6 +27,7 @@
   width: min(534px, 94vw);
   max-height: 92dvh;
   padding: 22px 24px 0;
+  scroll-padding-bottom: 84px;
   box-shadow: var(--shadow);
   overscroll-behavior: contain;
 }
@@ -186,15 +187,23 @@ body:has(#shadow[open]) {
   flex: none;
 }
 .shadow-foot {
-  padding: 16px 0 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
   position: sticky;
   bottom: 0;
+  z-index: 1;
   background: var(--card);
 }
 .shadow-foot button {
   flex: 1;
-  min-height: 46px;
+  min-height: 48px;
   font-weight: 600;
+  padding-inline: 6px;
+}
+#shadowFinish {
+  flex: 0 0 30%;
+  min-width: 80px;
+  color: var(--text);
 }
 #shadowRecord.recording {
   background: var(--bad);
@@ -204,7 +213,7 @@ body:has(#shadow[open]) {
 .shadow-info {
   color: var(--muted);
   font-size: 13px;
-  margin: 4px 0 16px;
+  margin: 12px 0;
 }
 .shadow-info summary {
   font-weight: normal;
@@ -265,4 +274,43 @@ body:has(#shadow[open]) {
 .sound-detail b {
   color: var(--warn);
   font-size: 18px;
+}
+.shadow-words summary {
+  padding-top: 8px;
+  font-size: 15px;
+  color: var(--ex);
+}
+.shadow-words summary span {
+  font-size: 13px;
+  margin-inline-start: 4px;
+  font-weight: 400;
+}
+.shadow-words > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.shadow-words button,
+.shadow-phrase button {
+  padding: 6px 9px;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--ex);
+  overflow-wrap: anywhere;
+}
+.shadow-words .match {
+  color: var(--ok);
+}
+.shadow-words .attention {
+  color: var(--warn);
+}
+.shadow-phrase {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  margin-block: 10px;
+  line-height: 1.55;
 }

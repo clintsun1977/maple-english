@@ -123,8 +123,9 @@ export async function testShadow(browser, url, coachCalls) {
   await p.waitForSelector("#shadowResult:not([hidden])");
   if (process.env.MAPLE_SNAPSHOTS) await p.screenshot({ path: "/private/tmp/maple-shadow-sound.png" });
   assert.match(await p.innerText(".sound-feedback"), /three[\s\S]*θ[\s\S]*\/t\//);
-  assert.equal(await p.isVisible("#shadowFinish"), false);
-  await click("#shadowClose");
+  assert.equal(await p.innerText("#shadowFinish"), "关闭");
+  await click("#shadowFinish");
+  assert.equal(await p.isVisible("#shadow"), false);
   assert.deepEqual(errors, []);
   await p.close();
   console.log(
