@@ -153,12 +153,6 @@ async function checkModels() {
   );
   const recording = encodePCM(samples);
   const heard = await (await request("/api/listen", recording)).json();
-  const retry = await retryTranscript(
-    Float32Array.from(new Int16Array(recording), (v) => v / 32768),
-    AbortSignal.timeout(30000),
-  );
-  assert.match(retry, /\bwhen\b.*\bback\b/i, "原始语音重新分帧后应能识别测试例句");
-  console.log("PASS 独立标准化及本机复核", retry);
   assert.match(
     heard.text,
     /\bwhen\b.*\bback\b/i,
@@ -173,6 +167,14 @@ async function checkModels() {
   );
   assert.ok(plan.every((p) => p.ipa));
   console.log("PASS Kokoro → 英文识别 → 音素及单词定位", heard.text, heard.phones.length);
+
+  // 独立 WASM 初始化可能阻塞事件循环数秒。先完成所有本机 HTTP 检查，避免复用已过期的连接。
+  const retry = await retryTranscript(
+    Float32Array.from(new Int16Array(recording), (v) => v / 32768),
+    AbortSignal.timeout(30000),
+  );
+  assert.match(retry, /\bwhen\b.*\bback\b/i, "原始语音重新分帧后应能识别测试例句");
+  console.log("PASS 独立标准化及本机复核", retry);
 }
 
 process.once("exit", cleanup);

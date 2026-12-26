@@ -4,6 +4,26 @@ import { Readable } from "node:stream";
 import test from "node:test";
 import { asrRoute } from "../server/asr-route.js";
 import { transcribe } from "../server/asr.js";
+import { reframeSpeech } from "../server/asr-retry.js";
+
+test("备用转写仅在短句返回空白时裁掉静音，保留原始录音供逐词定位和回放", async (t) => {
+  const samples = new Float32Array(24000);
+  samples.fill(0.25, 8000, 16000);
+  const original = samples.slice();
+  const first = t.mock.fn(async () => "heard");
+  assert.equal(await reframeSpeech(samples, first), "heard");
+  assert.equal(first.mock.callCount(), 1);
+  const retry = t.mock.fn(async (frames) => (frames.length < samples.length ? "recovered" : ""));
+  assert.equal(await reframeSpeech(samples, retry), "recovered");
+  assert.equal(retry.mock.callCount(), 2);
+  const trimmed = retry.mock.calls[1].arguments[0];
+  assert.equal(trimmed.length, 8000 + 1040 + 1920);
+  assert.deepEqual(trimmed.slice(1040, 9040), original.slice(8000, 16000));
+  assert.deepEqual(samples, original);
+  const silent = t.mock.fn(async () => "");
+  assert.equal(await reframeSpeech(new Float32Array(16000), silent), "");
+  assert.equal(silent.mock.callCount(), 1);
+});
 
 const available = () => true;
 const pcm = Buffer.from([0x00, 0x80, 0x00, 0x40, 0xff, 0x7f]);
