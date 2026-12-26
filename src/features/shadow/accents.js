@@ -38,36 +38,43 @@ function contrast(a, b) {
   return Math.abs(total) >= 1.35 ? Math.sign(total) : 0;
 }
 
+// 先在词内比较所有元音，再选择最突出的元音。多音节词中，某个次重音
+// 比另一个弱音响亮不等于它就是主重音；缺失音节或多个候选互相冲突时留空。
+function wordStress(group, strong) {
+  const { index, word, nucleus, phone, nuclei } = strong;
+  if (nuclei < 2 || group.length !== nuclei || group.some((v) => !v.ref || !v.user)) return;
+  const others = group.filter((v) => v !== strong);
+  const contrasts = others.map((v) => contrast(strong.ref, v.ref));
+  if (!contrasts.includes(1) || contrasts.includes(-1)) return;
+  const readings = others.map((v) => contrast(strong.user, v.user));
+  const candidates = others.filter((_, i) => readings[i] === -1 && contrasts[i] === 1);
+  if (candidates.length > 1 || readings.filter((v) => v === -1).length !== candidates.length) return;
+  if (!candidates.length && !readings.some((v, i) => v === 1 && contrasts[i] === 1)) return;
+  const spokenNucleus = candidates[0]?.nucleus ?? nucleus;
+  const similar = spokenNucleus === nucleus;
+  const tip = similar
+    ? `和示范一样，你重读了「${word}」的第 ${nucleus} 个元音 /${phone}/。`
+    : `这次「${word}」的第 ${spokenNucleus} 个元音更突出。试着把它读轻，重读第 ${nucleus} 个元音 /${phone}/。`;
+  return { index, word, nucleus, spokenNucleus, chunk: word, similar, tip };
+}
+
 function emphasis(vowels, ref, user, between) {
-  const observed = vowels.map((v, i) => {
+  const words = new Map();
+  for (const [i, v] of vowels.entries()) {
     const read = (source, key) =>
       observe(source, v[key], vowels[i - 1]?.[key] ?? -Infinity, vowels[i + 1]?.[key] ?? Infinity);
-    return { ...v, ref: read(ref, "refTime"), user: read(user, "userTime") };
-  });
-  const words = new Map();
-  for (const vowel of observed) {
-    if (!words.has(vowel.index)) words.set(vowel.index, []);
-    words.get(vowel.index).push(vowel);
+    if (!words.has(v.index)) words.set(v.index, []);
+    words.get(v.index).push({ ...v, ref: read(ref, "refTime"), user: read(user, "userTime") });
   }
-  let lexical, sentence;
-  const peaks = [];
+  const lexical = [],
+    peaks = [],
+    prominence = [];
   for (const group of words.values()) {
     const strong = group.find((v) => v.nucleus === v.primary || v.nuclei === 1);
     if (!strong) continue;
     peaks.push(strong);
-    const { word, nucleus, phone } = strong;
-    for (const weak of group) {
-      if (weak === strong || contrast(strong.ref, weak.ref) !== 1) continue;
-      const reading = contrast(strong.user, weak.user);
-      if (!reading) continue;
-      const tip =
-        reading > 0
-          ? `和示范一样，你重读了「${word}」的第 ${nucleus} 个元音 /${phone}/。`
-          : `这次「${word}」的第 ${weak.nucleus} 个元音更突出。试着把它读轻，重读第 ${nucleus} 个元音 /${phone}/。`;
-      const result = { word, nucleus, chunk: word, similar: reading > 0, tip };
-      if (reading < 0) return result;
-      lexical ??= result;
-    }
+    const detail = wordStress(group, strong);
+    if (detail) lexical.push(detail);
   }
   for (let i = 1; i < peaks.length; i++) {
     const a = peaks[i - 1],
@@ -81,69 +88,142 @@ function emphasis(vowels, ref, user, between) {
     if (!demo || !reading) continue;
     const chunk = a.word + " " + b.word;
     const target = demo > 0 ? a : b;
+    const learner = reading > 0 ? a : b;
     // 不把偶然响亮的冠词、介词等弱读词当成必须突出的词。
-    if (!target.primary || /^(a|an|the|of|to|for)$/i.test(target.word)) continue;
+    if (!target.primary || /^(a|an|the|of|to|for|at|and|or|in|on|is|are|was|were)$/i.test(target.word))
+      continue;
     const word = target.word;
     const similar = demo === reading;
     const tip = similar
       ? `读「${chunk}」时，你和示范都突出了「${word}」。`
-      : `你突出了「${reading > 0 ? a.word : b.word}」。模仿示范时，试着突出「${word}」，另一个词轻一些。`;
-    const result = { chunk, word, similar, tip };
-    if (!similar) return result;
-    sentence ??= result;
+      : `你突出了「${learner.word}」。模仿示范时，试着突出「${word}」，另一个词轻一些。`;
+    prominence.push({ chunk, word, similar, tip, index: target.index, learnerIndex: learner.index });
   }
-  return lexical ?? sentence ?? null;
+  return { lexical, prominence };
+}
+
+// 逐词模型复核每个位置，且重读元音须得到独立识别器支持。同一个词两种
+// 判断明显冲突时保持中立，不在重音图和个人趋势中写入矛盾或猜测的数据。
+function combineStress({ lexical, prominence }, vowels, { review, evidence, baseline, recording }) {
+  const words = new Map();
+  for (const item of lexical) {
+    const { index, word } = item;
+    const demo = baseline?.[index],
+      mine = recording?.[index];
+    if (evidence?.[index]?.focus) continue;
+    if (demo?.text === word && mine?.text === word) {
+      if (demo.omitted || mine.omitted || demo.present_prob < 0.8 || mine.present_prob < 0.8) continue;
+      if (Number.isFinite(demo.stress_prob) && demo.stress_prob <= 0.2) continue;
+    }
+    words.set(index, item);
+  }
+  for (const item of [...(review?.stresses || []), ...(review?.examples || [])]) {
+    const { index, word, nucleus } = item;
+    const vowel = vowels.find((v) => v.index === index && v.word === word && v.nucleus === nucleus);
+    if (!vowel || evidence?.[index]?.focus) continue;
+    const measured = words.get(index);
+    if (measured) {
+      if (measured.similar !== (item.similar !== false)) words.delete(index);
+      continue;
+    }
+    words.set(
+      index,
+      item.similar === false
+        ? item
+        : {
+            ...item,
+            similar: true,
+            spokenNucleus: nucleus,
+            tip: `「${word}」的重音接近示范。留意第 ${nucleus} 个元音 /${vowel.phone}/。`,
+          },
+    );
+  }
+  const ordered = [...words.values()].sort((a, b) => a.index - b.index);
+  const stress =
+    ordered.find((s) => !s.similar) ??
+    prominence.find((s) => !s.similar) ??
+    ordered[0] ??
+    prominence[0] ??
+    null;
+  return { stress, lexical: ordered, prominence };
 }
 
 // 只把停顿归给夹住这段静音的两个相邻词，缺词、词中断开或定位不清时不猜。
 function gapBetween(gaps, left, right) {
-  return (
-    gaps.find(
-      (g) =>
-        left <= g.start + 0.04 && g.end <= right + 0.04 && g.start - left <= 0.26 && right - g.end <= 0.26,
-    )?.duration ?? 0
-  );
+  if (left >= right) return null;
+  const between = gaps.filter((g) => left <= g.start + 0.04 && g.end <= right + 0.04);
+  if (!between.length) return right - left > 0.5 ? null : 0;
+  const [gap] = between;
+  if (between.length > 1 || gap.start - left > 0.26 || right - gap.end > 0.26) return null;
+  return gap.duration;
 }
 
 function phrasing(anchors, ref, user, between) {
-  let missing, matched;
+  const boundaries = [];
   for (let i = 1; i < anchors.length; i++) {
     const a = anchors[i - 1],
       b = anchors[i];
     const separator = between(a, b);
     if (separator == null) continue;
-    const punctuation = /[,;:.!?…–—]/.test(separator);
-    const chunk = a.word + separator + b.word;
     const demo = gapBetween(ref.gaps, a.refTime, b.refTime);
     const pause = gapBetween(user.gaps, a.userTime, b.userTime);
+    if (demo == null || pause == null) continue;
+    const punctuation = /[,;:.!?…–—]/.test(separator);
+    const clause =
+      /^(if|as|when|while|after|before|because|so|then|though|although|and|but|or|unless|until|where|which)$/i.test(
+        b.word,
+      );
+    const optional = punctuation || clause;
     const where = `「${a.word}」和「${b.word}」之间`;
-    if (!punctuation && demo < 0.14 && pause >= 0.34)
-      return {
-        similar: false,
-        chunk,
-        tip: `你在${where}停了 ${pause.toFixed(1)} 秒。试着像示范一样连起来读。`,
-      };
-    if (demo >= 0.3 && !pause && punctuation)
-      missing ??= { similar: false, chunk, tip: `示范在${where}稍停。试着在这里停一下，再读下一个意群。` };
-    if (demo >= 0.22 && pause >= 0.16)
-      matched ??= { similar: true, chunk, tip: `你和示范都在${where}稍停。` };
+    let similar = null,
+      tip;
+    if (!optional && demo < 0.14 && pause >= 0.34) {
+      similar = false;
+      tip = `你在${where}停了 ${pause.toFixed(1)} 秒。试着像示范一样连起来读。`;
+    } else if (punctuation && demo >= 0.3 && !pause) {
+      similar = false;
+      tip = `示范在${where}稍停。试着在这里停一下，再读下一个意群。`;
+    } else if (demo >= 0.22 && pause >= 0.16) {
+      similar = true;
+      tip = `你和示范都在${where}稍停。`;
+    } else if (!optional && demo < 0.14 && pause < 0.16) {
+      similar = true;
+    }
+    boundaries.push({
+      index: a.index,
+      chunk: a.word + separator + b.word,
+      demo,
+      pause,
+      optional,
+      similar,
+      tip,
+    });
   }
-  return missing ?? matched ?? null;
+  // 最长的非意群断开优先，避免一处轻微停顿盖过后面明显的卡顿。
+  const extras = boundaries.filter((b) => b.similar === false && !b.optional);
+  const focus =
+    extras.sort((a, b) => b.pause - a.pause)[0] ??
+    boundaries.find((b) => b.similar === false) ??
+    boundaries.find((b) => b.tip);
+  return { phrasing: focus ?? null, boundaries };
 }
 
-export function compareAccents(ref, user, alignment, text = "") {
-  if (!ref || !user || !alignment?.length) return { stress: null, phrasing: null };
+export function compareAccents(ref, user, alignment, text = "", options = {}) {
+  if (!alignment?.length) return { stress: null, phrasing: null };
   const words = wordSpans(text);
+  const anchors = alignment.filter(
+    (a) => Number.isFinite(a.refTime) && Number.isFinite(a.userTime) && words[a.index]?.[0] === a.word,
+  );
   const between = (a, b) => {
-    const first = words[a.index],
-      second = words[b.index];
-    if (a.index + 1 !== b.index || first?.[0] !== a.word || second?.[0] !== b.word) return null;
-    return text.slice(first.index + a.word.length, second.index);
+    if (a.index + 1 !== b.index) return null;
+    return text.slice(words[a.index].index + a.word.length, words[b.index].index);
   };
-  const anchors = alignment.filter((a) => Number.isFinite(a.refTime) && Number.isFinite(a.userTime));
   const vowels = anchors.filter((a) => a.nucleus > 0);
+  const covered = new Set(anchors.map((p) => p.index)).size;
+  const measured = ref && user ? emphasis(vowels, ref, user, between) : { lexical: [], prominence: [] };
   return {
-    stress: emphasis(vowels, ref, user, between),
-    phrasing: phrasing(anchors, ref, user, between),
+    aligned: Boolean(ref && user && vowels.length && covered >= Math.ceil(words.length * 0.65)),
+    ...combineStress(measured, vowels, options),
+    ...(ref && user ? phrasing(anchors, ref, user, between) : { phrasing: null }),
   };
 }

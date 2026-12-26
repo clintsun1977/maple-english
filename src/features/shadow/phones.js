@@ -1,84 +1,19 @@
-import { dictionary, isVowel } from "./phone-units.js";
-import { reviewWords } from "./word-review.js";
-
-// 先把示范的实测音素定位到教材单词，再对齐学习者的实测音素。
-// 保留 /ɪ/ 和 /iː/、/θ/ 和 /s/ 等对立，容许部分弱读、闪音和连读。
-const aliases = new Map(
-  Object.entries({
-    iː: "i",
-    uː: "u",
-    ɡ: "g",
-    r: "ɹ",
-    ɻ: "ɹ",
-    ɫ: "l",
-    ᵻ: "ɪ",
-    əʊ: "oʊ",
-    ɐ: "ə",
-    ɑː: "ɑ",
-    ɔː: "ɔ",
-    ɜː: "ɜ",
-  }),
-);
-const key = (p) => aliases.get(p) ?? p;
-const vowel = (p) => isVowel(key(p));
-const gap = (p) => (["ə", "j", "ɹ"].includes(key(p)) ? 0.55 : 1);
-const pairs = (s) =>
-  new Set(
-    s.split(" ").flatMap((item) => {
-      const [a, b] = item.split("/");
-      return [a + "/" + b, b + "/" + a];
-    }),
-  );
-const variants = pairs("d/ɾ t/ɾ d/dʒ t/tʃ t/ʔ ɚ/ɜ ə/ʌ ə/ɪ ə/ɚ ɔ/ɑ");
-const contrasts = pairs("θ/s θ/f θ/t ð/d ð/z ð/v s/ʃ ʃ/tʃ ɹ/l l/n v/w v/f z/s ɪ/i ʊ/u ɛ/æ ɪ/ɛ æ/ʌ n/ŋ");
-function distance(a, b) {
-  const x = key(a.phone),
-    y = key(b.phone);
-  if (x === y) return 0;
-  if (variants.has(x + "/" + y)) return 0.18;
-  if (x === key(b.alternative) && b.alternativeConfidence >= 0.15) return 0.38;
-  if (vowel(x) && vowel(y)) return 0.8;
-  return vowel(x) === vowel(y) ? 1 : 1.35;
-}
-
-// 加权编辑距离。回溯后每个示范音都有对应位置或明确的空位。
-function align(left, right) {
-  const n = left.length,
-    m = right.length;
-  const rows = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
-  const move = Array.from({ length: n + 1 }, () => new Uint8Array(m + 1));
-  for (let i = 1; i <= n; i++) rows[i][0] = rows[i - 1][0] + gap(left[i - 1].phone);
-  for (let j = 1; j <= m; j++) rows[0][j] = rows[0][j - 1] + gap(right[j - 1].phone);
-  for (let i = 1; i <= n; i++) {
-    for (let j = 1; j <= m; j++) {
-      const a = left[i - 1],
-        b = right[j - 1];
-      const both = rows[i - 1][j - 1] + distance(a, b);
-      const skip = rows[i - 1][j] + gap(a.phone);
-      const extra = rows[i][j - 1] + gap(b.phone);
-      rows[i][j] = Math.min(both, skip, extra);
-      move[i][j] = rows[i][j] === both ? 0 : rows[i][j] === skip ? 1 : 2;
-    }
-  }
-  const map = Array(n).fill(null);
-  for (let i = n, j = m; i || j;) {
-    if (!i || move[i][j] === 2) j--;
-    else if (!j || move[i][j] === 1) i--;
-    else map[--i] = right[--j];
-  }
-  const score = Math.max(0, Math.round(100 * (1 - rows[n][m] / Math.max(n, m, 1))));
-  return { score, map };
-}
+import { dictionary } from "./phone-units.js";
+import { reviewWords, corroborated } from "./word-review.js";
+import { align, combineAliases, distance, key, vowel } from "./phone-alignment.js";
+import { reportPhones } from "./phone-report.js";
+import { contrastInContext } from "./contrast-review.js";
 
 // 按单词在句中的位置统计，重复的词不能借用彼此的音。词典只负责定位，
 // 真正比较的是示范和录音，不能用示范里没有发出来的音给录音加分。
-function wordEvidence(plan, labels, reference, map) {
+function wordEvidence(plan, labels, reference, map, baseline, recording) {
   const words = plan.map(({ word }) => ({
     word,
     length: 0,
     anchors: 0,
     count: 0,
     hits: 0,
+    consistent: 0,
     strong: 0,
     weight: 0,
   }));
@@ -93,6 +28,9 @@ function wordEvidence(plan, labels, reference, map) {
     if (anchored) word.anchors++;
     if (!user) continue;
     const cost = distance(ref, user);
+    // 独立识别器在示范中的弱音，可由学习者清楚读出的词典音复核。
+    if ((cost < 0.4 || ref.confidence < 0.55) && (distance(label, user) < 0.4 || user.confidence < 0.55))
+      word.consistent++;
     if (cost < 0.4) {
       // 弱读时两条录音的元音都可能置信度低。只给相近音部分权重，
       // 并且同一个词内必须另有可靠、可定位的音，不能仅凭弱音补分。
@@ -102,7 +40,18 @@ function wordEvidence(plan, labels, reference, map) {
       word.weight += (1 - cost) * (confident ? 1 : 0.5);
     }
   }
-  return words.map(({ word, length, anchors, count, hits, strong, weight }) => {
+  return words.map(({ word, length, anchors, count, hits, strong, weight, consistent }, index) => {
+    // 连读时同一辅音跨词只保留一帧。必须仍有强锚点、至少两个实测音、
+    // 全部可定位的音都相容，并且两个逐词结果同时支持，才能复核词句分。
+    if (
+      strong &&
+      count >= Math.max(2, length - 1) &&
+      consistent === count &&
+      baseline?.length === plan.length &&
+      recording?.length === plan.length &&
+      corroborated(word, baseline[index], recording[index])
+    )
+      return { word, credit: 1 };
     // null 表示示范定位不可靠；0 表示能定位，但录音中没有足够证据。
     if (!anchors || anchors < length / 2) return { word, credit: null };
     const supported = strong > 0 && hits >= Math.min(length, 2) && hits >= count / 2;
@@ -110,77 +59,57 @@ function wordEvidence(plan, labels, reference, map) {
   });
 }
 
-// 同一帧的前两项若只是同一读音的不同 IPA 记法，可合并它们的概率。
-function combineAliases(token) {
-  if (!token.alternativeConfidence || key(token.phone) !== key(token.alternative)) return token;
-  return {
-    ...token,
-    phone: key(token.phone),
-    confidence: Math.min(1, token.confidence + token.alternativeConfidence),
-    alternative: undefined,
-    alternativeConfidence: 0,
-  };
+// 孤立短词让自由识别器缺乏语境。仅当示范自身的逐词声学证据很强时，才用它
+// 的实测发音峰值替代不可靠的示范定位。用户端仍从独立识别的音素序列判断。
+function shortReference(reference, targets, demo, plan) {
+  if (plan.length !== 1 || targets.length < 2 || targets.length > 6 || demo?.length !== 1) return reference;
+  const word = demo[0];
+  if (
+    word.text !== plan[0].word ||
+    word.omitted ||
+    !(word.score >= 9 && word.present_prob >= 0.9) ||
+    word.phones?.length !== targets.length ||
+    align(targets, reference).score >= 85
+  )
+    return reference;
+  if (
+    !word.phones.every(
+      (p, i) =>
+        key(p.ipa) === key(targets[i].phone) &&
+        p.prob >= 0.75 &&
+        p.score >= 1.8 &&
+        Number.isFinite(p.start) &&
+        Number.isFinite(p.end),
+    )
+  )
+    return reference;
+  return word.phones.map((p, i) => ({
+    phone: targets[i].phone,
+    time: (p.start + p.end) / 2,
+    confidence: p.prob,
+  }));
 }
 
-export function comparePhones(reference, attempt, plan = [], baseline, recording) {
+export function comparePhones(reference, attempt, plan = [], baseline, recording, transcripts) {
   if (!reference?.length || !attempt?.length) return null;
-  reference = reference.map(combineAliases);
+  const targets = dictionary(plan);
+  reference = shortReference(reference.map(combineAliases), targets, baseline, plan);
   attempt = attempt.map(combineAliases);
   const reliable = (sequence) =>
     sequence.filter((p) => p.confidence >= 0.55).length >= Math.max(2, sequence.length * 0.45);
   if (!reliable(reference) || !reliable(attempt)) return null;
   const { score, map } = align(reference, attempt);
-  const labels = align(reference, dictionary(plan));
-  const issues = [];
-  const warnings = [];
-  if (score >= 50 && labels.score >= 55) {
-    for (const [i, ref] of reference.entries()) {
-      const label = labels.map[i],
-        user = map[i];
-      if (!label || key(label.phone) !== key(ref.phone) || ref.confidence < 0.7) continue;
-      if (!/^[\p{Script=Latin}0-9]+(?:['’-][\p{Script=Latin}0-9]+)*$/u.test(label.word)) continue;
-      const expected = label.phone;
-      const previous = i > 0 && map[i - 1] && distance(reference[i - 1], map[i - 1]) < 0.4;
-      const next = map[i + 1] && distance(reference[i + 1], map[i + 1]) < 0.4;
-      if (!previous && !next) continue;
-      if (!user) {
-        // 只反馈读音两侧都能对上、较少被吞掉的音。
-        if (previous && next && /^(θ|ð|s|ʃ|v|f|z|l|ŋ|ʒ|tʃ|dʒ)$/.test(expected))
-          issues.push({ word: label.word, expected, heard: "", index: label.index });
-        continue;
-      }
-      const pair = key(expected) + "/" + key(user.phone);
-      if (distance(ref, user) < 0.4) {
-        if (
-          key(expected) === key(user.phone) &&
-          user.alternativeConfidence >= 0.25 &&
-          ref.confidence >= 0.85 &&
-          contrasts.has(key(expected) + "/" + key(user.alternative))
-        )
-          warnings.push({ word: label.word, expected, heard: user.alternative, index: label.index });
-        continue;
-      }
-      if (
-        user.confidence < 0.72 ||
-        user.alternativeConfidence > 0.15 ||
-        !/^[a-zæðøœŋθ\u0250-\u02afː]+$/u.test(user.phone)
-      )
-        continue;
-      const difference = { word: label.word, expected, heard: user.phone, index: label.index };
-      if (contrasts.has(pair)) issues.push(difference);
-      else warnings.push(difference);
-    }
-  }
+  const labels = align(reference, targets);
   // 总分不能掩盖一处明确的关键音差异。低把握的差异仅供回听。
-  const evidence = score >= 60 && labels.score >= 60 ? wordEvidence(plan, labels.map, reference, map) : [];
+  const evidence =
+    score >= 60 && labels.score >= 60
+      ? wordEvidence(plan, labels.map, reference, map, baseline, recording)
+      : [];
   const matched = new Set(map);
   const extra = attempt.filter((p) => !matched.has(p));
   // 一帧低置信度的清辅音可能是换气声。元音、连续多音或清晰的插入仍需复核多读。
   const inserted = extra.length > 1 || extra.some((p) => vowel(p.phone) || p.confidence >= 0.55);
   const review = reviewWords(evidence, plan, baseline, recording, inserted);
-  for (const { index } of issues) {
-    if (evidence[index]) evidence[index].focus = true;
-  }
   const alignment = [];
   // 听对比时还需要读错的音，不能只截取下面用于节奏分析的正确音素。
   const wordTimes = plan.map(() => ({ demo: [], mine: [], anchors: 0 }));
@@ -198,16 +127,40 @@ export function comparePhones(reference, attempt, plan = [], baseline, recording
     if (!evidence[label.index]?.credit) continue;
     alignment.push({ ...label, refTime: ref.time, userTime: user.time });
   }
-  return {
+  const { scoreAdjustment, ...report } = reportPhones({
+    contrast: contrastInContext(plan, transcripts?.heard, transcripts?.demo),
     score,
+    reference,
+    attempt,
+    targets,
+    labels,
+    map,
+    plan,
+    baseline,
+    recording,
+    review,
+    evidence,
+    wordTimes,
+    extra,
+  });
+  // 短词里一个弱元音便会显著拉低平均分。两份声音逐音一致且被逐词模型
+  // 独立复核后才恢复词句分，不影响音素分，不弥补漏音和多音。
+  const completeAudio =
+    score >= 95 &&
+    !inserted &&
+    map.every(Boolean) &&
+    !report.problemIndices.length &&
+    evidence.length > 0 &&
+    evidence.every((item) => item.credit >= 0.7 && !item.focus && !item.omitted);
+  const adjusted = Math.max(0, Math.min(100, score + scoreAdjustment));
+  return {
+    score: adjusted,
+    ...report,
+    completeAudio,
     alignment,
     wordTimes,
-    issueIndices: issues.slice(0, 3).map(({ index }) => index),
-    problemIndices: [...new Set(issues.map(({ index }) => index))],
-    issues: issues.slice(0, 3).map(({ word, expected, heard }) => ({ word, expected, heard })),
     review,
-    warning: warnings[0],
-    passed: score >= 85 && !issues.length && !review?.focus.some((item) => item.clear),
+    passed: adjusted >= 85 && !report.problemIndices.length,
     evidence,
   };
 }

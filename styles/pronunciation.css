@@ -1,0 +1,297 @@
+#soundGoal,
+.drill-heading,
+.drill-progress,
+.drill-more,
+.phone-report > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+#soundGoal {
+  width: 100%;
+  padding: 14px 18px;
+  text-align: left;
+}
+#soundGoal span {
+  flex: 1;
+  font-size: 15px;
+  color: var(--muted);
+}
+#soundGoal strong {
+  color: var(--ex);
+  white-space: nowrap;
+}
+.drill-heading {
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.drill-heading h2,
+.drill-progress h3 {
+  margin: 0;
+}
+#pronounce button {
+  min-height: 44px;
+}
+.drill-progress {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.drill-progress .muted {
+  font-size: 14px;
+}
+.drill-queue,
+.drill-library > div,
+.drill-controls,
+.drill-samples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.drill-queue {
+  margin-bottom: 18px;
+}
+.drill-queue button,
+.drill-library button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.drill-queue small,
+.drill-library span,
+.drill-samples small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+.drill-queue button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.drill-queue button[aria-pressed="true"] small {
+  color: inherit;
+}
+.drill-library h3 {
+  margin-bottom: 14px;
+}
+.drill-library span {
+  font-size: 15px;
+}
+.drill-samples {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.drill-samples button {
+  overflow-wrap: anywhere;
+  padding: 12px 6px;
+}
+.drill-samples button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ex) 7%, var(--card));
+  border-color: var(--ex);
+}
+.drill-samples button[aria-pressed="true"] b {
+  color: var(--ex);
+}
+.drill-samples b {
+  display: block;
+  font-size: clamp(21px, 4.5vw, 29px);
+  line-height: 1.35;
+}
+.drill-samples b::before {
+  content: "▶";
+  font-size: 0.48em;
+  margin-right: 7px;
+  vertical-align: middle;
+}
+.drill-samples small {
+  font-size: 15px;
+}
+.drill-cue {
+  margin: 14px 0 0;
+}
+.drill-line {
+  margin: 18px 0;
+  line-height: 1.4;
+  font-size: clamp(20px, 4vw, 26px);
+  text-wrap: balance;
+}
+.drill-line strong {
+  color: var(--ex);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.drill-controls {
+  grid-template-columns: 1fr 1fr 1.5fr;
+}
+.drill-controls button {
+  padding-inline: 5px;
+  color: var(--ex);
+  font-weight: 600;
+}
+.drill-controls .primary {
+  color: white;
+}
+.drill-more {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.drill-more button,
+.drill-report button:not(.primary) {
+  color: var(--ex);
+  background: none;
+  border: none;
+  padding-inline: 0;
+  text-align: left;
+}
+.drill-more button:hover,
+.drill-report button:hover {
+  text-decoration: underline;
+}
+.drill-report th,
+.drill-report td,
+.phone-report th,
+.phone-report td {
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  line-height: 1.4;
+}
+.drill-report table,
+.phone-report table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.drill-report th:first-child {
+  width: 34%;
+  text-align: left;
+}
+.drill-report td {
+  width: 22%;
+}
+.drill-report small {
+  display: block;
+  font-weight: 400;
+}
+.drill-report th button {
+  font-weight: 600;
+  padding-block: 3px;
+}
+#shadow .shadow-words summary {
+  min-height: 44px;
+}
+#shadow .shadow-words [aria-current="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.phone-report {
+  background: var(--card);
+  border-radius: 9px;
+  padding: 9px 12px;
+  margin-top: 12px;
+}
+.phone-report button,
+#shadow .shadow-drill {
+  font-size: 15px;
+  min-height: 44px;
+  color: var(--ex);
+}
+.phone-report > div {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.phone-report button {
+  flex: none;
+}
+.phone-report td {
+  width: 33%;
+  font-size: 16px;
+}
+.phone-report th {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.phone-report .phone-issue {
+  color: var(--bad);
+  background: var(--bad-soft);
+  font-weight: 600;
+}
+.phone-report .phone-match td:last-child {
+  color: var(--ok);
+}
+.phone-report .phone-uncertain {
+  color: var(--muted);
+}
+#shadow [data-clip-index][aria-pressed="true"]:not([data-compare-word]) {
+  background: var(--ex);
+  color: var(--card);
+}
+#shadow .shadow-drill {
+  display: block;
+  width: 100%;
+  font-weight: 600;
+  margin: 10px 0;
+}
+@media (max-width: 600px) {
+  #soundGoal {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px;
+  }
+  #soundGoal span {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  #soundGoal strong {
+    justify-self: end;
+  }
+  .drill-heading {
+    margin-bottom: 16px;
+  }
+  #drillViews {
+    display: flex;
+    width: 100%;
+  }
+  #drillViews button {
+    flex: 1;
+    padding-inline: 3px;
+    font-size: 15px;
+  }
+  #pronounce .card {
+    padding: 14px;
+  }
+  .drill-queue,
+  .drill-controls,
+  .drill-samples,
+  .drill-library > div {
+    gap: 7px;
+  }
+  .drill-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .drill-controls .primary {
+    grid-column: 1/-1;
+    min-height: 48px;
+  }
+  .drill-queue button {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .drill-library > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .drill-library button {
+    padding: 10px;
+  }
+  .drill-report table {
+    font-size: 14px;
+  }
+  .drill-report th:first-child {
+    width: 31%;
+  }
+  .drill-report th button {
+    font-size: 14px;
+  }
+}

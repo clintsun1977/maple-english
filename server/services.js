@@ -4,6 +4,8 @@ import { isLocalRequest, json } from "./http.js";
 import { localVoice } from "./local-voice.js";
 import { phoneticsRoute } from "./phonetics.js";
 import { createProvider } from "./providers.js";
+import { scoreRoute } from "./score-route.js";
+import { warmWordScorer } from "./score-words.js";
 import { speechRoute } from "./speech-route.js";
 
 function health(req, res, next) {
@@ -30,7 +32,14 @@ function speech(env) {
 
 // 每个服务实例共享模型队列与限流状态，开发和本机发行版使用同一组接口。
 export function createServices(env = process.env) {
-  const routes = [health, coachRoute(env), asrRoute(), phoneticsRoute, speech(env)];
+  const routes = [
+    health,
+    coachRoute(env),
+    asrRoute({ warm: warmWordScorer }),
+    scoreRoute(),
+    phoneticsRoute,
+    speech(env),
+  ];
   return async function services(req, res, next) {
     let index = 0;
     const dispatch = () => {

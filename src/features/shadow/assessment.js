@@ -25,16 +25,25 @@ function canCalibrate(diff) {
   return left.slice(0, 2) === right.slice(0, 2) || left.slice(-2) === right.slice(-2);
 }
 
-export function matchWords(text, spoken, heard, baseline, evidence = []) {
+export function matchWords(text, spoken, heard, baseline, evidence = [], aligned = false) {
   // 只在教材标明读法时接受专名的同音转写。
   const normalize = (s) => (text.includes("CASI") ? s.replace(/\b[ck]ass(?:y|ie?)\b/gi, "CASI") : s);
   const direct = match(text, normalize(heard));
+  // 单词同音异拼、短句连同示范一起被转写器误听时，只有完整、独立的音素证据才能复核。
+  // 转写和示范不同且整句无文本线索时仍保留待复测，避免猜回无关的句子。
+  const sameTranscript =
+    baseline && normalize(heard).trim().toLowerCase() === normalize(baseline).trim().toLowerCase();
+  const allowAudio =
+    aligned &&
+    (direct.T.length === 1 || sameTranscript) &&
+    direct.U.length > 0 &&
+    direct.U.length <= direct.T.length;
   const alternate = spoken !== text ? match(spoken, heard) : direct;
   const best = alternate.score > direct.score ? alternate : direct;
-  let result = checkCoverage(best, best === direct ? evidence : []);
+  let result = checkCoverage(best, best === direct ? evidence : [], allowAudio);
   // 即使拼读版转写命中较多，仍要尝试按原句的词序核对音素。
   if (best !== direct && evidence.length) {
-    const original = checkCoverage(direct, evidence);
+    const original = checkCoverage(direct, evidence, allowAudio);
     if (original.score > result.score) result = original;
   }
   // 示范的识别结果也会有拼写偏差。参考句必须与教材大部分相符，
@@ -61,24 +70,24 @@ export function assess({ text, spoken, heard, reference, recording }) {
     reference?.plan,
     reference?.ratings,
     recording.ratings,
+    { heard, demo: reference?.transcript },
   );
-  const words = matchWords(text, spoken, heard, reference?.transcript, sounds?.evidence);
-  const rhythm = compareProsody(reference, recording, sounds?.alignment, text);
-  // 声学证据明确时优先报告实测差异，两种判断相反时不对同一个词给出断言。
-  const stress = sounds?.review?.stress;
-  if (stress && rhythm.stress?.similar !== false) {
-    rhythm.stress = rhythm.stress?.nucleus && rhythm.stress.word === stress.word ? null : stress;
-  } else if (!rhythm.stress && sounds?.review?.example) {
-    // 麦克风压平了响度差时，只在两段的重音模型都很肯定、且重读元音也能对上时给出示例。
-    const example = sounds.review.example;
-    const vowel = sounds.alignment.find((p) => p.index === example.index && p.nucleus === example.nucleus);
-    if (vowel && !sounds.evidence[example.index].focus)
-      rhythm.stress = {
-        ...example,
-        similar: true,
-        tip: `「${example.word}」的重音接近示范。留意第 ${example.nucleus} 个元音 /${vowel.phone}/。`,
-      };
-  }
+  const words = matchWords(
+    text,
+    spoken,
+    heard,
+    reference?.transcript,
+    sounds?.evidence,
+    sounds?.completeAudio,
+  );
+  const rhythm = compareProsody(
+    reference,
+    recording,
+    sounds?.alignment,
+    text,
+    sounds?.review,
+    sounds?.evidence,
+  );
   const complete = !words.incomplete;
   const review = sounds?.score >= 85 && words.score < 60;
   const passed = !review && complete && rhythm.similar && !!sounds?.passed;
@@ -125,6 +134,8 @@ export function coachInput({ text, heard, recording, reference, result, history,
     attempt: history.attempts,
     previousScore: previous?.last ?? null,
     score: result.score,
-    ...(result.sounds ? { sounds: { score: result.sounds.score, issues: result.sounds.issues } } : {}),
+    ...(result.sounds
+      ? { sounds: { score: result.sounds.score, issues: result.sounds.issues.filter((i) => i.expected) } }
+      : {}),
   };
 }

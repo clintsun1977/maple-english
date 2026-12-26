@@ -4,10 +4,10 @@ function locate(tokens, evidence) {
   const letters = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const byOffset = new Map();
   let line = "";
-  for (const { word, credit, verified } of evidence) {
+  for (const { word, credit, verified, omitted } of evidence) {
     const key = letters(word);
     if (!key) continue;
-    byOffset.set(line.length, { key, credit, verified });
+    byOffset.set(line.length, { key, credit, verified, omitted });
     line += key;
   }
   if (!line || tokens.map((t) => letters(t.raw)).join("") !== line) return [];
@@ -80,10 +80,15 @@ function related({ T, U, score }) {
   return (2 * shared) / (target.length + heard.length - 2) >= 0.35;
 }
 
-export function checkCoverage(diff, evidence) {
+export function checkCoverage(diff, evidence, allowAudio = false) {
   const { T, tOk } = diff;
-  const local = evidence.length && related(diff) ? locate(T, evidence) : [];
-  const credit = tOk.map((hit, i) => (hit ? 1 : (local[i]?.credit ?? 0)));
+  const local = evidence.length && (allowAudio || related(diff)) ? locate(T, evidence) : [];
+  const credit = tOk.map((hit, i) => {
+    const item = local[i];
+    if (item?.omitted) return 0;
+    if (hit || (allowAudio && item?.verified)) return 1;
+    return item?.credit ?? 0;
+  });
   // 两个相同的词只念一次，文字和声音有时会分别对到第一个、第二个位置。
   // 先给已识别的词保留所需次数，剩下的独立发音才可为同形词补分。
   const reserved = new Map();
@@ -103,7 +108,9 @@ export function checkCoverage(diff, evidence) {
   const total = credit.reduce((sum, value) => sum + value, 0);
   const score = Math.round((100 * total) / Math.max(1, T.length + extra.length));
   // 声音能定位而且两种识别都缺这个词时，长句中也不能让平均值掩盖它。
-  const missing = tOk.findIndex((hit, i) => !hit && local[i]?.credit != null && !credit[i]);
+  const missing = tOk.findIndex(
+    (hit, i) => local[i]?.omitted || (!hit && local[i]?.credit != null && !credit[i]),
+  );
   const incomplete = score < 90 || missing >= 0 || extra.length > 0;
   const first = missing >= 0 ? missing : credit.findIndex((n) => n < 1);
   const chunk =

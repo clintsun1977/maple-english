@@ -24,7 +24,7 @@ function onset(audio, left, peak) {
   return left;
 }
 
-// 两边独立定界。网页优先采用逐词模型的起止点，电脑端或缺少词级时间时
+// 两边独立定界。网页和电脑优先采用逐词模型的起止点，缺少词级时间时
 // 使用实际音素峰值，包含被替换的音，不按示范时长推算用户的读音。
 function ranges(audio, plan, times, side) {
   const duration = (audio?.samples?.length ?? 0) / rate;
@@ -37,7 +37,8 @@ function ranges(audio, plan, times, side) {
     if (peaks && !peaks.length) return null;
     const timed = Number.isFinite(rating?.start) && Number.isFinite(rating.end) && rating.end > rating.start;
     const start = timed ? rating.start : peaks?.[0];
-    const end = timed ? rating.end : peaks?.at(-1);
+    const tail = side === "mine" && times?.[i]?.extraEnd;
+    const end = timed ? Math.max(rating.end, tail || 0) : peaks?.at(-1);
     if (!(start >= 0 && end >= start && end <= duration + 0.025)) return null;
     // 逐词时段与实际音素完全错开时，不借用前后词的录音。
     if (timed && peaks && (peaks.at(-1) < start - 0.06 || peaks[0] > end + 0.06)) return null;

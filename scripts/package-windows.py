@@ -23,7 +23,7 @@ INSTRUCTIONS = """Maple English  ·  Windows x64
 3. 在单词页显示答案，听示范。点「录音跟读」并允许使用麦克风。
 4. 读完点「我读完了」，看提示，点「再读一次」。退出时关闭启动窗口。
 
-已包含运行环境和三套模型，断网也可学习。联网启动时自动检查 GitHub main 上的更新。
+已包含运行环境和四套模型，断网也可学习。联网启动时自动检查 GitHub main 上的更新。
 若网页没有自动打开，请用 Chrome 或 Edge 打开 http://localhost:8765/ 。
 请在同一浏览器使用同一个名字。更换电脑前可在设置中导出学习记录。
 """
@@ -55,7 +55,7 @@ def prepare():
         import {sources} from './scripts/update.js';
         import {buildInfo} from './scripts/install.js';
         const models = [];
-        for (const key of ['model', 'asr', 'phones']) {
+        for (const key of ['model', 'asr', 'phones', 'scorer']) {
           const {modelDir, files, repository, revision} = await import('./server/' + key + '-files.js');
           models.push({modelDir, files, repository, revision});
         }
@@ -102,7 +102,7 @@ def package():
             notices.append("https://huggingface.co/" + model["repository"] + "/tree/" + model["revision"])
             for name, size, digest in model["files"]:
                 file = folder / name
-                if file.is_symlink() or file.stat().st_size != size:
+                if file.is_symlink() or file.stat().st_size != size or sha256(file.read_bytes()).hexdigest() != digest:
                     raise ValueError(f"模型文件异常 {file}")
                 out.write(file, PREFIX + ".models/" + folder.name + "/" + name)
                 notices.append(f"{digest}  {name}")
@@ -114,7 +114,9 @@ def package():
             with check.open(PREFIX + name) as file:
                 if file.read(2) != b"MZ":
                     raise RuntimeError(f"Windows 组件异常 {name}")
-        for name in [".runtime/npm.cmd", ".runtime/node_modules/npm/bin/npm-cli.js", "dist/index.html"]:
+        for name in [".runtime/npm.cmd", ".runtime/node_modules/npm/bin/npm-cli.js", "dist/index.html",
+                     "node_modules/pronunciada/pronunciada-module.wasm", "node_modules/pronunciada/NOTICE",
+                     "node_modules/pronunciada/LICENSE"]:
             check.getinfo(PREFIX + name)
         if any(Path(f).name.startswith(".env") for f in check.namelist()) or check.testzip():
             raise RuntimeError("离线包文件验证失败")

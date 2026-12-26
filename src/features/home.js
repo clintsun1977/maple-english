@@ -8,6 +8,8 @@ import { dueCards } from "./vocabulary/review.js";
 import { selectTopic, resetVocabulary } from "./vocabulary/index.js";
 import { setDictFocus } from "./listen.js";
 import { canPractice } from "./shadow/practice.js";
+import { dailyPlan } from "./pronunciation/history.js";
+import { lessonById } from "../content/pronunciation.js";
 const TIPS = [
   "听不懂的时候，大胆说：<b>Sorry, could you say that again?</b> 加拿大人非常习惯这句话。",
   "CBC 新闻的开头一句就是摘要，先抓住它：<b>谁、发生了什么、在哪里</b>。",
@@ -85,6 +87,11 @@ function renderHome() {
     )
     .join("");
   $("#streakNum").textContent = streak();
+  if (canPractice) {
+    const plan = dailyPlan(progress.pronunciation);
+    $("#soundTopics").textContent = plan.ids.map((id) => lessonById.get(id).label).join(" · ");
+    $("#soundCount").textContent = plan.done.length + " / 3　›";
+  }
   const entries = Object.entries(progress.cards);
   const cards = entries.filter(([k]) => !k.startsWith("i:")).map(([, c]) => c);
   const idiomCards = entries.filter(([k]) => k.startsWith("i:")).length;
@@ -117,6 +124,7 @@ export function applyFocus() {
   $("#focusNote").textContent = FOCUS_NOTE[f];
 }
 export function initHome(showTab) {
+  $("#soundGoal").onclick = () => showTab("pronounce");
   $("#goals").addEventListener("click", (e) => {
     const g = e.target.closest("[data-go]");
     if (!g) return;

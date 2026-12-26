@@ -11,6 +11,7 @@ import { initSpeaking, resetScene, renderSpeak, stopScene } from "./features/spe
 import { initVocabulary, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
 import { initCoach, clearCoachCache } from "./features/vocabulary/coach.js";
 import { canPractice, initShadow } from "./features/shadow/practice.js";
+import { initPronunciation, renderPronunciation } from "./features/pronunciation/index.js";
 import { initLearned, shuffleLearned, renderLearned } from "./features/vocabulary/learned.js";
 import { localServer } from "./core/device.js";
 import { mountViews } from "./core/views.js";
@@ -27,13 +28,14 @@ if (!canPractice) {
 }
 
 function showTab(navTab, detail = "") {
+  if (navTab === "pronounce" && !canPractice) navTab = "home";
   const exam = isExam(navTab);
   const t = navTab === "idioms" || exam ? "vocab" : navTab;
   if (exam) {
     if (!Object.hasOwn(EXAMS[navTab].sections, detail)) detail = "";
     setDeck(navTab, detail || "all");
   } else if (t === "vocab") setDeck(navTab === "idioms" ? "idioms" : "words");
-  if (t !== "speak" && !exam) detail = "";
+  if (t !== "speak" && t !== "pronounce" && !exam) detail = "";
   document.body.dataset.tab = t;
   $$("#tabs button").forEach((b) => {
     const active = b.dataset.tab === navTab;
@@ -51,6 +53,7 @@ function showTab(navTab, detail = "") {
     renderLearned();
   }
   if (t === "speak") renderSpeak(detail);
+  if (t === "pronounce") renderPronunciation(detail);
   history.replaceState(null, "", "#" + navTab + (detail ? "/" + detail : ""));
   window.scrollTo(0, 0);
   $("#tabs .active").scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -92,6 +95,7 @@ initVocabulary(showTab);
 initLearned();
 initDict();
 initSpeaking(showTab);
+if (canPractice) initPronunciation(showTab);
 initSettings(() => restoreProfile("home"));
 initLogin(async () => {
   await speechReady;

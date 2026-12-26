@@ -76,7 +76,7 @@ export function allowPractice(button) {
   const anchor =
     button.id === "shadowRecord"
       ? $("#shadowActivity")
-      : button.closest(".example-actions, .line, .dict-answer") || button;
+      : button.closest(".example-actions, .line, .dict-answer, .drill-controls") || button;
   anchor.after(notice);
   prepare();
   report($("#shadowStatus").textContent);

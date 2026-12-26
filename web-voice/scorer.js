@@ -1,5 +1,5 @@
 import { loadBytes, progress } from "./recognition-files.js";
-import { scoreTarget } from "./score-target.js";
+import { wordScorer } from "../src/features/shadow/word-scorer.js";
 
 // 不传 URL 给第三方模型加载器。WASM 和英语模型均取自本站已校验的分片。
 async function loadEngine() {
@@ -25,31 +25,6 @@ async function loadEngine() {
   }
 }
 
-function wordRating({ text, omitted, sounds_prob, present_prob, stress_prob, score, start, end, phones }) {
-  return {
-    text,
-    omitted,
-    sounds_prob,
-    present_prob,
-    stress_prob,
-    score,
-    start,
-    end,
-    phones: phones.map(({ ipa, prob, score, start, end }) => ({ ipa, prob, score, start, end })),
-  };
-}
-
 export async function createWordScorer() {
-  const engine = await loadEngine();
-  return (samples, plan) => {
-    try {
-      const target = scoreTarget(plan);
-      if (!target) return;
-      const { words } = engine.score(samples, target);
-      if (words.length === target.words.length) return words.map(wordRating);
-    } catch {
-      // 辅助引擎不支持此句或资源不足，使用独立转写和音素识别结果。
-      return undefined;
-    }
-  };
+  return wordScorer(await loadEngine());
 }

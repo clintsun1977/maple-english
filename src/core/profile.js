@@ -19,6 +19,7 @@ const DEFAULT = {
   dictStats: { n: 0, sum: 0 },
   speakStats: { n: 0, sum: 0 },
   shadow: {}, // 每句的练习次数、匹配率和通过状态，不保存录音或识别文字。
+  pronunciation: {}, // 按练习日汇总发音项目的次数、差异数，以及今日专项进度。
   sceneDone: {}, // 情景 id -> 最近练习日期
 };
 const userKey = (slug) => KEY_OLD + ":u:" + slug;

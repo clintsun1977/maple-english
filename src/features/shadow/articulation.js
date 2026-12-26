@@ -117,6 +117,8 @@ const cues = new Map(
 export function articulationTip(expected, heard) {
   const target = phone(expected),
     actual = phone(heard);
+  if (!target && actual === "ə") return "收住最后一个辅音就停，别再加一个轻轻的「呃」。";
+  if (!target && actual) return "听清示范最后停在哪个音。练到这里就收住，别再带出额外的尾音。";
   const contrast = contrasts.get(target + "/" + actual);
   if (contrast) return contrast + "。";
   const cue = cues.get(target);

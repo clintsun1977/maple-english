@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkPitch, checkExercises } from "./pronunciation-browser.js";
 import { installed } from "../server/asr-files.js";
 import { installed as hasPhones } from "../server/phones-files.js";
 import { installed as hasVoice } from "../server/model-files.js";
@@ -153,6 +154,7 @@ export async function testShadow(browser, url, coachCalls) {
   assert.match(await p.innerText(".sound-feedback"), /音素匹配/);
   assert.match(await p.innerText(".shadow-evidence"), /federal/);
   assert.equal(await p.isVisible("[data-chunk]"), false);
+  await checkPitch(p);
   await click(".shadow-transcript summary");
   assert.equal(await p.innerText(".shadow-transcript p"), imperfect);
   await click("#shadowFinish");
@@ -219,6 +221,13 @@ export async function testShadow(browser, url, coachCalls) {
   assert.ok(await p.evaluate(() => window.pair.audio.paused));
   assert.equal(await p.locator(compare).count(), 0);
   assert.equal(await p.isVisible("#shadow"), false);
+  await p.evaluate(fakeMic, { missing: "I see two cat.", cats: "I see two cats." });
+  await checkExercises(p, "local-shadow", async (selector, sample) => {
+    await p.evaluate((key) => (window.mic.sample = key), sample);
+    await click(selector);
+    await p.waitForSelector("#shadowRecord.recording");
+    await p.waitForSelector("#shadowResult:not([hidden])");
+  });
   assert.deepEqual(errors, []);
   await p.close();
   console.log(

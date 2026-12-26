@@ -1,0 +1,154 @@
+.shadow-rhythm {
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.shadow-rhythm summary {
+  padding: 10px 12px;
+  color: var(--ex);
+  font-size: 15px;
+  min-height: 44px;
+}
+.shadow-rhythm section {
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+.shadow-rhythm h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.shadow-rhythm .rhythm-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rhythm-row {
+  display: grid;
+  grid-template-columns: 2.5em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+  margin-block: 6px;
+}
+.rhythm-row > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ex);
+}
+.rhythm-row.mine > span {
+  color: var(--warn);
+}
+.rhythm-row [lang="en"] {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.rhythm-row b {
+  color: var(--ex);
+  text-decoration: underline 2px;
+  text-underline-offset: 0.2em;
+}
+.rhythm-row.mine b {
+  color: var(--warn);
+}
+.rhythm-break {
+  color: var(--muted);
+  margin-inline-start: 3px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rhythm-lexical {
+  display: grid;
+  grid-template-columns: minmax(5em, 32%) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+}
+.rhythm-lexical + .rhythm-lexical {
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+}
+.rhythm-lexical button {
+  font-size: 15px;
+  padding: 6px 4px;
+  min-height: 44px;
+  color: var(--ex);
+  overflow-wrap: anywhere;
+}
+.rhythm-lexical button[aria-pressed="true"] {
+  color: var(--card);
+  background: var(--ex);
+}
+.rhythm-lexical .rhythm-row {
+  margin-block: 2px;
+}
+.rhythm-lexical .rhythm-row [lang="en"] {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.4em;
+}
+.rhythm-contour svg {
+  display: block;
+  width: 100%;
+  height: 94px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.rhythm-contour path {
+  fill: none;
+  stroke: var(--ex);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.rhythm-contour path.mine {
+  stroke: var(--warn);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+.rhythm-contour line {
+  stroke: var(--muted);
+  stroke-opacity: 0.32;
+}
+.rhythm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--ex);
+  margin-block: 4px 8px;
+}
+.rhythm-legend span::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  margin-right: 5px;
+  border-top: 2px solid currentColor;
+}
+.rhythm-legend .mine {
+  color: var(--warn);
+}
+.rhythm-legend .mine::before {
+  border-top-style: dashed;
+}
+@media (min-width: 390px) and (max-width: 480px) {
+  .rhythm-lexical {
+    grid-template-columns: 40% minmax(0, 1fr);
+    gap: 6px;
+  }
+  .rhythm-lexical button,
+  .rhythm-lexical .rhythm-row [lang="en"] {
+    font-size: 14px;
+  }
+}
+@media (max-width: 389px) {
+  .rhythm-lexical {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .rhythm-lexical button {
+    justify-self: start;
+    padding-inline: 12px;
+  }
+}

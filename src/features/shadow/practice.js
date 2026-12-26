@@ -9,6 +9,7 @@ import { assess, updateHistory } from "./assessment.js";
 import { showResult } from "./feedback.js";
 import { showComparisons } from "./word-compare.js";
 import { allowPractice, initPreparation } from "./preparation.js";
+import { recordAttempt } from "../pronunciation/history.js";
 
 export const canPractice = localServer || import.meta.env?.MODE === "pages";
 let available = false;
@@ -70,7 +71,10 @@ function messageFor(error) {
   );
 }
 
-export function bindPractice(button, { key, text, pronounce = (s) => s, upcoming = [], onPass }) {
+export function bindPractice(
+  button,
+  { key, text, pronounce = (s) => s, upcoming = [], onPass, lessonId, onClose },
+) {
   if (!available) {
     button.hidden = true;
     return;
@@ -87,6 +91,8 @@ export function bindPractice(button, { key, text, pronounce = (s) => s, upcoming
       text,
       pronounce,
       upcoming,
+      lessonId,
+      onClose,
       onPass() {
         label();
         onPass?.();
@@ -95,7 +101,7 @@ export function bindPractice(button, { key, text, pronounce = (s) => s, upcoming
   };
 }
 
-function openPractice({ key, text, pronounce, upcoming, onPass }) {
+function openPractice({ key, text, pronounce, upcoming, onPass, lessonId, onClose }) {
   const dialog = $("#shadow");
   const target = $("#shadowTarget"),
     status = $("#shadowCompare");
@@ -141,6 +147,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     recordingURL = undefined;
   };
   function exit() {
+    if (session.signal.aborted) return;
     dialog.querySelector("#shadowLoadNotice")?.remove();
     session.abort();
     round?.abort();
@@ -148,7 +155,10 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     for (const b of [$("#shadowClose"), demo, slow, mine, finish, record]) b.onclick = null;
     dialog.onclose = null;
     if (dialog.open) dialog.close();
-    if (upcoming.length && !document.hidden && progress === owner) prefetchCard(...upcoming);
+    if (!document.hidden && progress === owner) {
+      if (onClose) onClose();
+      else if (upcoming.length) prefetchCard(...upcoming);
+    }
   }
   function play(text, rate) {
     stopPlayback();
@@ -160,6 +170,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     const previous = progress.shadow[key];
     const history = updateHistory(previous, result);
     progress.shadow[key] = history;
+    progress.pronunciation = recordAttempt(progress.pronunciation, result, lessonId);
     if (result.passed && !counted) {
       counted = true;
       today().speak++;
@@ -169,7 +180,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
     }
     save();
     activity.textContent = "";
-    const data = { text, heard, recording, reference, result, previous, history };
+    const data = { text, heard, recording, reference, result, previous, history, lessonId };
     comparison = showComparisons(target, status, data, stopPlayback);
     const clips = showResult(out, data, (chunk) => play(pronounce(chunk), 0.8), signal, comparison);
     // 先准备本次反馈里能点读的内容，然后准备下一张卡或下一句。
@@ -223,7 +234,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass }) {
       const recording = analyzeSpeech(samples);
       if (!recording.valid) throw new Error("没听清这一句。请靠近麦克风，等录音开始后再试。");
       // 网页两次推理共用同一个 Worker。只给逐词复核传词典，不向转写器提示答案。
-      const plan = localServer ? undefined : (await referenceTask)?.plan;
+      const plan = localServer ? referenceTask.then((r) => r?.plan) : (await referenceTask)?.plan;
       signal.throwIfAborted();
       const [analysis, reference] = await Promise.all([hear(samples, signal, plan), referenceTask]);
       signal.throwIfAborted();

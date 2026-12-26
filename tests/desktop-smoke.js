@@ -167,6 +167,16 @@ async function checkModels() {
   );
   assert.ok(plan.every((p) => p.ipa));
   console.log("PASS Kokoro → 英文识别 → 音素及单词定位", heard.text, heard.phones.length);
+  const packet = await new Blob([JSON.stringify(plan), "\n", recording]).arrayBuffer();
+  const { ratings } = await (await request("/api/score-words", packet)).json();
+  assert.deepEqual(
+    ratings?.map((r) => r.text),
+    plan.map((p) => p.word),
+  );
+  const back = ratings.at(-1);
+  assert.ok(back.end > back.start && back.start > 0 && Number.isFinite(back.score));
+  assert.ok(back.phones.some((p) => p.ipa === "k" && Number.isFinite(p.score)));
+  console.log("PASS 本机逐词复核和音素时间定位", back.text);
 
   // 独立 WASM 初始化可能阻塞事件循环数秒。先完成所有本机 HTTP 检查，避免复用已过期的连接。
   const retry = await retryTranscript(

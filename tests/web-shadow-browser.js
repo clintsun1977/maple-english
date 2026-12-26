@@ -1,5 +1,6 @@
 // npm run build:pages 后执行，可追加正式网址。只替换麦克风输入，实际录制、解码和运行三个模型。
 import assert from "node:assert/strict";
+import { checkPitch, checkExercises } from "./pronunciation-browser.js";
 import { chromium, devices, webkit } from "playwright-core";
 import { preview } from "vite";
 import { localVoice } from "../server/local-voice.js";
@@ -201,6 +202,7 @@ try {
   assert.match(retry, /已用逐词模型复核/);
   assert.ok((await page.textContent(".shadow-transcript p")).trim());
   await page.setViewportSize({ width: 1180, height: 690 });
+  await checkPitch(page);
   await tap(".shadow-words summary");
   assert.equal(await page.locator("[data-listen-word]").count(), 8);
   await checkClose();
@@ -232,19 +234,19 @@ try {
   assert.doesNotMatch(JSON.stringify(state.shadow), /refund|government|blob:|data:audio/i);
 
   // 只把 funding 开头的 /f/ 换成 /v/。两端使用真实的录音、音素和逐词评分。
-  const sample = await localVoice().request({
-    text: right.replace("funding", "vunding"),
-    voice: "af_bella",
-    signal: new AbortController().signal,
-  });
-  await page.evaluate(
-    async (wav) => {
-      const decoder = new OfflineAudioContext(1, 1, 24000);
-      const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0));
-      window.mic.buffers.changed = await decoder.decodeAudioData(bytes.buffer);
-    },
-    Buffer.from(await sample.arrayBuffer()).toString("base64"),
-  );
+  const synth = localVoice();
+  async function addSample(key, text, voice = "am_fenrir") {
+    const sample = await synth.request({ text, voice, signal: new AbortController().signal });
+    await page.evaluate(
+      async ({ key, wav }) => {
+        const decoder = new OfflineAudioContext(1, 1, 24000);
+        const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0));
+        window.mic.buffers[key] = await decoder.decodeAudioData(bytes.buffer);
+      },
+      { key, wav: Buffer.from(await sample.arrayBuffer()).toString("base64") },
+    );
+  }
+  await addSample("changed", right.replace("funding", "vunding"), "af_bella");
   await attempt(start, "changed");
   assert.equal(await page.textContent("#shadowTarget"), right);
   assert.equal(await page.innerText(red), "funding");
@@ -286,6 +288,10 @@ try {
     () => window.mic.tracks.length === 2 && window.mic.tracks.every((t) => t.readyState === "ended"),
   );
   assert.equal(await page.textContent("#shadowResult"), "");
+  await addSample("missing", "I see two cat.");
+  await addSample("cats", "I see two cats.");
+  await checkExercises(page, "web-shadow", attempt);
+  assert.equal(downloads.length, 34);
   assert.deepEqual(errors, []);
   console.log("PASS 网页跟读、词句与音素评分、重试、回听、进度、缓存、拒绝麦克风和退出清理", base);
 } catch (error) {

@@ -41,8 +41,11 @@ function pitch(samples, start) {
     peak = Math.max(peak, corr[lag]);
   }
   for (let i = 19; i < corr.length - 1; i++) {
-    if (corr[i] >= Math.max(0.65, peak * 0.9) && corr[i] > corr[i - 1] && corr[i] >= corr[i + 1])
-      return 8000 / i;
+    if (corr[i] >= Math.max(0.65, peak * 0.9) && corr[i] > corr[i - 1] && corr[i] >= corr[i + 1]) {
+      // 用峰顶邻点内插周期，减小高声线在相邻整数采样之间跳动产生的台阶。
+      const step = (corr[i - 1] - corr[i + 1]) / (2 * (corr[i - 1] - 2 * corr[i] + corr[i + 1]));
+      return 8000 / (i + step);
+    }
   }
   return null;
 }
@@ -79,9 +82,17 @@ export function analyzeSpeech(samples) {
     floor = sorted[Math.floor(n * 0.1)];
   if (loud < 0.004 || !energy.every(Number.isFinite)) return invalid;
   const gate = Math.max(0.002, loud * 0.06, Math.min(floor * 2, loud * 0.5));
-  const hz = energy.map((v, i) =>
+  const raw = energy.map((v, i) =>
     v >= gate && i + 1 < n && energy[i + 1] >= gate ? pitch(samples, i * frame) : null,
   );
+  // 孤立的单帧基频和夹在两个相近帧之间的突跳不用于判断重音，也不连入音高曲线。
+  const hz = raw.map((value, i) => {
+    const a = raw[i - 1],
+      b = raw[i + 1];
+    if (!value || (!a && !b)) return null;
+    if (a && b && Math.abs(Math.log2(a / b)) < 0.1 && Math.abs(Math.log2(value / a)) > 0.5) return null;
+    return value;
+  });
   const voiced = hz.map((v, i) => v && (hz[i - 1] || hz[i + 1]));
   if (voiced.filter(Boolean).length < 5) return invalid;
   // 在有声段两端保留紧挨的清辅音，避免将远处的碰麦声算进整句时长。
@@ -106,39 +117,61 @@ export function analyzeSpeech(samples) {
     duration: (end - start + 1) / perSecond,
     pauses,
     ending: endingOf(hz, end),
-    contour: { perSecond, hz, energy, gaps },
+    contour: { perSecond, hz, energy, gaps, start, end },
   };
 }
 
-function comparePace(reference, attempt) {
+function comparePace(reference, attempt, details) {
   if (!attempt?.valid)
     return { pace: 0, similar: false, tip: "没听清这句。请靠近麦克风，在安静处再读一次。" };
   if (!reference?.valid) return { pace: 0, similar: false, tip: "暂时无法比较节奏，请重播示范后再试。" };
   const pace = attempt.duration / reference.duration;
+  if (details.aligned) {
+    // 连读和意群停顿允许多种读法。用明确定位的长卡顿判断流畅度，整体速度只用于模仿。
+    const breaks = details.boundaries.filter((b) => b.similar === false && !b.optional && b.pause >= 0.65);
+    if (breaks.length >= 2 || breaks.some((b) => b.pause >= 1.2))
+      return { pace, similar: false, tip: "先跟着示范连读停顿处的两个词，再把它们放回整句。" };
+    if (details.phrasing?.similar === false)
+      return { pace, similar: true, tip: "试着按意群读一遍，听听哪几个词连在一起更自然。" };
+  }
   const extra = attempt.pauses - reference.pauses;
-  if (extra > 0)
+  if (extra > 0 && !details.aligned)
     return {
       pace,
       similar: false,
       tip: `比示范多了 ${extra} 处长停顿。先按短语连读，只在意思完整的地方换气。`,
     };
   if (pace > 1.35)
-    return { pace, similar: false, tip: "这次用时比示范长。把同一短语里的小词轻快地连起来，再试一次。" };
+    return { pace, similar: !!details.aligned, tip: "这次用时比示范长。可以先保持清晰，再逐渐加快。" };
   if (pace < 0.75)
-    return { pace, similar: false, tip: "这次用时比示范短。稍微放慢，跟着示范的重音把最后几个词读完整。" };
+    return { pace, similar: !!details.aligned, tip: "这次用时比示范短。稍微放慢，给重读词留出时间。" };
   const directions = { rise: "稍微上扬", fall: "自然下降", level: "保持平稳" };
   const tip =
     reference.ending && attempt.ending && reference.ending !== attempt.ending
-      ? `用时和停顿已接近示范。重听最后一小段，试着让句尾音调${directions[reference.ending]}。`
-      : "用时和停顿已接近示范。再听一遍，留意重读词之间的小词有多轻。";
+      ? `重听最后一小段，试着让句尾音调${directions[reference.ending]}。`
+      : "再听一遍，留意重读词之间的小词有多轻。";
   return { pace, similar: true, tip };
 }
 
-export function compareProsody(reference, attempt, alignment, text) {
-  const pace = comparePace(reference, attempt);
-  const details = compareAccents(reference?.contour, attempt?.contour, alignment, text);
-  // 同一句可以有多种语义重心和意群划分。局部对照只用于模仿，不影响通过。
-  if (pace.similar && details.phrasing?.similar === false)
-    pace.tip = "整句用时接近示范。再听一遍，留意哪里停、哪里连着读。";
-  return { ...pace, ...details };
+export function compareProsody(reference, attempt, alignment, text, review, evidence) {
+  const details = compareAccents(reference?.contour, attempt?.contour, alignment, text, {
+    baseline: reference?.ratings,
+    recording: attempt?.ratings,
+    review,
+    evidence,
+  });
+  const pace = comparePace(reference, attempt, details);
+  return { ...pace, ...details, practice: rhythmPractice(details) };
+}
+
+// 只记录可以复核的词内重音和词间停顿。句子想强调哪个词由说话人选择。
+function rhythmPractice({ lexical = [], boundaries = [] }) {
+  const tally = (items) => ({
+    total: items.length,
+    issues: items.filter((item) => item.similar === false).length,
+  });
+  return {
+    stress: tally(lexical),
+    phrasing: tally(boundaries.filter((b) => !b.optional && typeof b.similar === "boolean")),
+  };
 }

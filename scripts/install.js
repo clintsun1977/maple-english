@@ -22,6 +22,8 @@ export function dependenciesReady(dir, dev = false) {
     const lock = readJSON(join(dir, "package-lock.json")).packages;
     const deps = { ...manifest.dependencies, ...(dev ? manifest.devDependencies : {}) };
     const locked = { ...lock[""].dependencies, ...(dev ? lock[""].devDependencies : {}) };
+    if (deps.pronunciada && !existsSync(join(dir, "node_modules/pronunciada/pronunciada-module.wasm")))
+      return false;
     // 从另一台机器拷来的 node_modules 可能版本正确，但没有当前系统的原生模块。
     if (deps["onnxruntime-node"]) {
       const modules = join(dir, "node_modules");
@@ -87,7 +89,7 @@ export async function prepareApp(dir, report) {
   }
   if (!existsSync(join(dir, "dist/index.html"))) throw new Error("学习界面构建失败，请检查磁盘空间。");
   if (rebuild || install) await writeFile(stamp, JSON.stringify(buildInfo(dir)));
-  report("正在检查朗读、听写和发音模型，首次下载约 543 MB");
+  report("正在检查朗读、听写、音素和逐词评分模型，首次下载约 609 MB");
   await child(dir, process.execPath, ["scripts/setup-all.js"]);
   report("正在验证本机语音引擎");
   try {
