@@ -144,9 +144,19 @@ async function checkModels() {
   const text = "When did you get back?";
   const audio = await request("/api/speech", { text, voice: "am_fenrir" });
   assert.match(audio.headers.get("content-type"), /audio\/wav/);
-  const recording = encodePCM(samples16k(Buffer.from(await audio.arrayBuffer())));
+  const samples = samples16k(Buffer.from(await audio.arrayBuffer()));
+  assert.ok(samples.every(Number.isFinite), "合成语音包含无效信号");
+  assert.ok(
+    samples.some((value) => Math.abs(value) > 0.01),
+    "合成语音为静音",
+  );
+  const recording = encodePCM(samples);
   const heard = await (await request("/api/listen", recording)).json();
-  assert.match(heard.text, /\bwhen\b.*\bback\b/i);
+  assert.match(
+    heard.text,
+    /\bwhen\b.*\bback\b/i,
+    `英文识别失败，${samples.length} 个采样点，${heard.phones?.length ?? 0} 个音素`,
+  );
   assert.ok(heard.phones?.length >= 5);
   assert.ok(heard.phones.every((p) => p.phone && Number.isFinite(p.confidence) && Number.isFinite(p.time)));
   const plan = await (await request("/api/phonetics", { text, spoken: text, british: false })).json();

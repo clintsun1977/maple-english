@@ -1,4 +1,5 @@
 import { modelDir } from "./asr-files.js";
+import { retryTranscript } from "./asr-retry.js";
 
 const RATE = 16000;
 export const MAX_SAMPLES = RATE * 20;
@@ -32,11 +33,12 @@ export async function transcribe(samples, signal) {
     signal.throwIfAborted();
     // CTC 的空白符要保留到重复帧折叠后再移除，否则 keep 可能被解成 kep。
     const ids = Array.from(logits[0], ({ data }) => data.indexOf(Math.max(...data)));
-    return recognizer.tokenizer
+    const text = recognizer.tokenizer
       .decode(ids)
       .replace(/<[^>]*>/g, "")
       .trim()
       .toLowerCase();
+    return text || retryTranscript(input.input_values.data, signal);
   });
   pending = job.then(
     () => {},
