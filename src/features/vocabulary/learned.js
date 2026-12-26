@@ -5,6 +5,7 @@ import { IDIOM_CATS } from "../../content/index.js";
 import { wordDeck, isIdiom } from "./deck.js";
 import { keyOf, IDIOM_LIST, TAGS, pronunciation, matchesWord } from "./catalog.js";
 import { listWord, wordHTML, answerHTML } from "./card.js";
+import { bindReading } from "./pronunciation-guide.js";
 import { bindExample, cardAudio, exampleLine, speakExample } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
@@ -61,6 +62,7 @@ function renderLearned() {
     dk += `<button class="primary" id="lReveal">显示答案</button><button class="rate-btn dock-spacer" tabindex="-1" aria-hidden="true">没记住<small>-</small></button><button id="lNext">下一个 →</button>`;
   }
   el.innerHTML = html;
+  bindReading(el, w);
   dock.innerHTML = dk;
   dock.classList.toggle("pre", !learnedRevealed);
   $("#lPlay").onclick = () => speak(pronunciation(w), 0.9);

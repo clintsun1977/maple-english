@@ -3,6 +3,7 @@ import { rememberExample } from "../../core/examples.js";
 import { exampleHTML } from "./example.js";
 import { ORIGINS } from "../../content/index.js";
 import { extraOf, pronunciation } from "./catalog.js";
+import { readingHTML } from "./pronunciation-guide.js";
 // 俗语来源（中文介绍），显示在答案下方
 const originHtml = (w) => {
   const o = w.idiom ? ORIGINS[w.w.toLowerCase()] : "";
@@ -21,7 +22,7 @@ export function wordHTML(w) {
   html += `<div class="word${w.idiom ? " idiom" : ""}">${esc(w.w)}</div>`;
   if (x.ipa) html += `<div class="ipa">${esc(x.ipa)}</div>`;
 
-  return html;
+  return html + readingHTML(w);
 }
 export function answerHTML(w, id) {
   const x = extraOf(w);

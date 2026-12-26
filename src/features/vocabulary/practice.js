@@ -8,6 +8,7 @@ import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday, vocabDeck } 
 import { nextState, ivLabel, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML } from "./card.js";
+import { bindReading } from "./pronunciation-guide.js";
 import {
   bindExample,
   cardAudio,
@@ -106,6 +107,7 @@ function renderFlash() {
       );
   }
   el.innerHTML = html;
+  bindReading(el, w);
   dock.innerHTML = dockHtml;
   dock.classList.toggle("pre", !revealed); // 显示答案前不画底板，避免占位处出现空白框
   const play = () => (hearSentence ? speakExample(w) : speak(pronunciation(w), 0.9));

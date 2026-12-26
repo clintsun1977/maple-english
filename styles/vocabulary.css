@@ -47,6 +47,69 @@
   font-family: "Segoe UI", "Lucida Sans Unicode", "Arial Unicode MS", sans-serif;
   margin-top: -6px;
 }
+#addReading:empty,
+#addReading:has(.pending-reading) {
+  display: none;
+}
+.pronunciation-guide {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  max-width: 100%;
+  gap: 5px;
+  padding: 8px 16px;
+  border: 1px solid color-mix(in srgb, var(--ex) 20%, transparent);
+  background: color-mix(in srgb, var(--ex) 5%, var(--card));
+  border-radius: 13px;
+  line-height: 1.3;
+}
+#addReading {
+  text-align: center;
+  min-width: 0;
+}
+.pronunciation-guide:hover {
+  border-color: var(--ex);
+}
+.pronunciation-sounds {
+  max-width: 100%;
+  font-weight: 500;
+  font-size: 21px;
+  word-spacing: 0.38em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.pronunciation-part {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+.pronunciation-part strong {
+  color: var(--ex);
+  font-weight: 750;
+}
+.syllable-dot {
+  color: var(--muted);
+  padding-inline: 0.17em;
+}
+.pronunciation-note {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pronunciation-note span {
+  display: inline-block;
+  color: var(--ex);
+  margin-left: 12px;
+}
+@media (max-width: 600px) {
+  .pronunciation-guide {
+    padding: 7px 11px;
+  }
+  .pronunciation-sounds {
+    font-size: 19px;
+  }
+}
 .flash .en-def {
   font-size: 20px;
   line-height: 1.45;

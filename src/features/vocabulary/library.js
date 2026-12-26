@@ -17,6 +17,7 @@ import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
 import { exampleLine, sentenceHTML } from "./example.js";
 import { listWord } from "./card.js";
+import { bindReading, readingHTML } from "./pronunciation-guide.js";
 function renderDeck() {
   const tags = [["all", "全部"], ...filtersFor()];
   $("#deckFilters").innerHTML = tags
@@ -71,6 +72,7 @@ function addWord(w, zh, ex) {
 
 function openAddWord() {
   $("#addW").value = $("#addZh").value = $("#addEx").value = "";
+  $("#addReading").replaceChildren();
   $("#pasteExBox").hidden = !lastEx;
   $("#pasteExText").textContent = lastEx.length > 70 ? lastEx.slice(0, 70) + "…" : lastEx;
   $("#addDlg").showModal();
@@ -97,10 +99,28 @@ export function initLibrary(onChange) {
     }
   });
   $$(".add-word-btn").forEach((b) => (b.onclick = openAddWord));
+  let previewTimer;
+  const preview = $("#addReading");
+  $("#addW").oninput = () => {
+    clearTimeout(previewTimer);
+    preview.replaceChildren();
+    const text = $("#addW").value.trim();
+    if (!text) return;
+    previewTimer = setTimeout(() => {
+      const words = wordDeck();
+      const key = text.toLowerCase();
+      const word = words.find((entry) => entry.w === text) ||
+        words.find((entry) => entry.w.toLowerCase() === key) || { w: text, tag: "mine" };
+      preview.innerHTML = readingHTML(word);
+      bindReading(preview, word);
+    }, 250);
+  };
   $("#pasteEx").onclick = () => {
     $("#addEx").value = lastEx;
   };
   $("#addDlg").addEventListener("close", () => {
+    clearTimeout(previewTimer);
+    preview.replaceChildren();
     if ($("#addDlg").returnValue !== "ok") return;
     if (addWord($("#addW").value, $("#addZh").value, $("#addEx").value)) {
       toast("已添加到单词，会作为新词出现");
