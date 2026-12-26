@@ -8,6 +8,8 @@ import { analyzeSpeech } from "./prosody.js";
 import { assess, updateHistory } from "./assessment.js";
 import { showResult } from "./feedback.js";
 import { showComparisons } from "./word-compare.js";
+import { bindPitch } from "./pitch-view.js";
+import { pitchPlot } from "./pitch-plot.js";
 import { allowPractice, initPreparation } from "./preparation.js";
 import { recordAttempt } from "../pronunciation/history.js";
 
@@ -125,6 +127,7 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
     recordingURL,
     playback,
     comparison,
+    pitch,
     referenceTask,
     counted = false;
   const buttons = (busy) => {
@@ -134,12 +137,14 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
   const stopPlayback = () => {
     stopSpeech();
     comparison?.stop();
+    pitch?.stop();
     playback?.pause();
     playback = null;
     mine.textContent = "听我的";
   };
   const clearRecording = () => {
     stopPlayback();
+    pitch = null;
     comparison = null;
     status.hidden = true;
     status.replaceChildren();
@@ -164,7 +169,11 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
   }
   function play(text, rate) {
     stopPlayback();
-    speak(text, 1, { rate, who });
+    speak(text, 1, {
+      rate,
+      who,
+      onPlayback: text === spoken ? (audio) => pitch?.follow("demo", audio) : undefined,
+    });
   }
 
   function display(heard, recording, reference, signal) {
@@ -184,7 +193,9 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
     activity.textContent = "";
     const data = { text, heard, recording, reference, result, previous, history, lessonId };
     comparison = showComparisons(target, status, data, stopPlayback);
-    const clips = showResult(out, data, (chunk) => play(pronounce(chunk), 0.8), signal, comparison);
+    const plot = pitchPlot(data);
+    const clips = showResult(out, data, (chunk) => play(pronounce(chunk), 0.8), signal, comparison, plot);
+    pitch = bindPitch(out, plot, comparison, signal, stopPlayback);
     // 先准备本次反馈里能点读的内容，然后准备下一张卡或下一句。
     const feedback = clips.map((clip) => ({ en: pronounce(clip), who }));
     prefetchPractice([...feedback, ...upcoming], signal);
@@ -284,11 +295,16 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
     audio.onended = () => {
       if (audio === playback) stopPlayback();
     };
-    audio.play().catch(() => {
-      if (audio !== playback) return;
-      stopPlayback();
-      activity.textContent = "无法回听录音，请再试。";
-    });
+    audio
+      .play()
+      .then(() => {
+        if (audio === playback) pitch?.follow("mine", audio);
+      })
+      .catch(() => {
+        if (audio !== playback) return;
+        stopPlayback();
+        activity.textContent = "无法回听录音，请再试。";
+      });
   };
   record.onclick = () => {
     if (stop) {

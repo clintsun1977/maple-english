@@ -1,0 +1,56 @@
+#dictContext {
+  align-self: center;
+  color: var(--ex);
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+#dictScene {
+  width: auto;
+  min-height: 44px;
+  max-width: 100%;
+}
+#listen .toolbar .seg button {
+  min-height: 44px;
+}
+#listen #dictProgress {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+@media (max-width: 780px) {
+  #listen .toolbar {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #listen .toolbar .seg button,
+  #listen .toolbar .add-word-btn {
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+  #dictLevel,
+  #dictScene {
+    width: 100%;
+  }
+  #dictLevel button {
+    flex: 1 1 0;
+    padding-inline: 2px;
+    text-wrap: balance;
+  }
+  #listen .dict-card {
+    padding: 15px;
+  }
+  #listen .dict-en {
+    font-size: 21px;
+  }
+  #listen .dict-zh {
+    font-size: 17px;
+  }
+}
+@media (max-width: 600px) {
+  #dictResult {
+    scroll-margin-top: 105px;
+  }
+  body:not(.layout-top) #dictResult {
+    scroll-margin-bottom: calc(164px + env(safe-area-inset-bottom, 0px));
+  }
+}

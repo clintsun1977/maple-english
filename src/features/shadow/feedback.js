@@ -5,6 +5,7 @@ import { coachInput } from "./assessment.js";
 
 import { wordBreakdown, bindPhoneReport } from "./phone-view.js";
 import { renderRhythm } from "./rhythm-view.js";
+import { pitchPanel } from "./pitch-view.js";
 import { recommendedTopic } from "../pronunciation/history.js";
 import { lessonById } from "../../content/pronunciation.js";
 
@@ -116,7 +117,7 @@ function transcript(result, heard) {
     </details>`;
 }
 
-export function showResult(out, data, playChunk, signal, comparison) {
+export function showResult(out, data, playChunk, signal, comparison, plot) {
   const { result, recording, reference, history, previous, heard } = data;
   const change = previous?.last != null ? ` · 上次 ${Number(previous.last)}%` : "";
   const scores = result.review ? "" : ` · 词句最高 ${Number(history.best)}%${change}`;
@@ -130,6 +131,7 @@ export function showResult(out, data, playChunk, signal, comparison) {
       <strong class="${result.passed ? "pass" : "retry"}">${verdict(result, reference)}</strong>
       <b>${result.review ? "词句暂不计分" : `词句匹配 ${Number(result.score)}%`}</b></div>
     <p class="small muted">第 ${Number(history.attempts)} 次${scores}</p>
+    ${pitchPanel(data, plot)}
     ${transcript(result, heard)}
     ${soundFeedback(result.sounds, previous, comparison)}
     ${result.sounds && (!reference?.ratings || !recording.ratings) ? '<p class="small muted">本句逐词复核不可用，已用音素和节奏分析。</p>' : ""}

@@ -1,137 +1,177 @@
 import { $, $$, esc } from "../core/dom.js";
-import { localServer } from "../core/device.js";
 import { progress, today, save } from "../core/store.js";
 import { rememberExample } from "../core/examples.js";
+import { EXAMS, isExam } from "../content/topics.js";
 import { prefetchSpeech, speak, stopSpeech } from "../speech/index.js";
-import { DICTATION, SCENARIOS } from "../content/index.js";
 import { bindPractice } from "./shadow/practice.js";
-// ---------- 听写 ----------
-let dictLv = 1,
-  dictPlays = 0,
-  dictChecked = false;
-// 听写三级随学习方向变化：生活为主时换成 日常短句 / 生活对话（情景台词）/ 新闻短句
-const SCENE_LINES = (() => {
-  const seen = new Set(),
-    out = [];
-  SCENARIOS.forEach((sc) =>
-    sc.lines.forEach((l) => {
-      if (l.en.split(/\s+/).length < 5 || seen.has(l.en)) return;
-      seen.add(l.en);
-      out.push({ en: l.en, zh: l.zh });
-    }),
-  );
-  return out;
-})();
-function dictSets() {
-  const L = (lv) => DICTATION.filter((d) => d.lv === lv);
-  return progress.settings.focus === "life"
-    ? [
-        ["L1 日常短句", L(1), "1"],
-        ["L2 生活对话", SCENE_LINES, "life2"],
-        ["L3 新闻短句", L(2), "2"],
-      ]
-    : [
-        ["L1 日常", L(1), "1"],
-        ["L2 新闻短句", L(2), "2"],
-        ["L3 新闻长句", L(3), "3"],
-      ];
+import { examListening, listeningAudio, listeningIndex, normalListening } from "./listening-sets.js";
+
+let source = "all";
+let level = 1;
+let set, position;
+let dictPlays = 0;
+let revealed = false;
+
+const current = () => set.lines[position];
+const next = () => set.lines[(position + 1) % set.lines.length];
+
+function markActive(selector, test) {
+  for (const b of $$(selector)) {
+    const active = test(b);
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", active);
+  }
 }
-const dictKey = () => dictSets()[dictLv - 1][2];
-const dictPos = () => progress.dictIdx[dictKey()] || 0;
-const dictList = () => dictSets()[dictLv - 1][1];
-const curDict = () => {
-  const l = dictList();
-  return l[dictPos() % l.length];
-};
-function renderDict() {
-  const l = dictList();
-  $("#dictProgress").textContent =
-    `第 ${(dictPos() % l.length) + 1} / ${l.length} 句 · 今日 ${today().dict} 句`;
-  const sets = dictSets();
-  $$("#dictLevel button").forEach((b) => {
-    b.textContent = sets[+b.dataset.lv - 1][0];
-  });
+
+function selectSet() {
+  const exam = isExam(source);
+  const selector = $("#dictScene");
+  markActive("#dictSources button", (b) => b.dataset.source === source);
+  selector.hidden = !exam;
+  $("#dictLevel").hidden = exam;
+  if (exam) {
+    const options = examListening[source];
+    set = options.find((s) => s.section === progress.dictSection?.[source]) || options[0];
+    selector.replaceChildren(
+      ...options.map((s) => new Option(s.title + "（" + s.lines.length + " 句）", s.section)),
+    );
+    selector.value = set.section;
+  } else {
+    const sets = normalListening(progress.settings.focus);
+    set = sets[level - 1];
+    markActive("#dictLevel button", (b) => {
+      b.textContent = sets[+b.dataset.lv - 1].title;
+      return +b.dataset.lv === level;
+    });
+  }
+  position = listeningIndex(set, progress.dictIdx);
+  resetDict();
+}
+
+function updateProgress() {
+  $("#dictProgress").textContent = `第 ${position + 1} / ${set.lines.length} 句 · 今日 ${today().dict} 句`;
   $("#dictPlays").textContent = `已听 ${dictPlays} 次`;
 }
-function dictPlay(mul) {
+
+// 刚切到听写时只读取已有录音，等用户点播后再安排下一句的合成。
+function prepareClips() {
+  prefetchSpeech(null, listeningAudio(current()), listeningAudio(next()));
+}
+
+function dictPlay(mul = 1) {
   dictPlays++;
-  renderDict();
-  speak(curDict().en, mul);
+  updateProgress();
+  const { en, who } = listeningAudio(current());
+  speak(en, mul, { who });
+  prefetchSpeech(listeningAudio(next()));
 }
-// 右侧按钮区：检查前后按钮数量相同、位置一一对应（播放↔再听，慢速↔慢速，检查↔跟读，空位↔错词，下一句不变）
-let dictResultMode = false;
-function renderDictDock() {
-  // 显示答案前后都是 4 个位置：播放/再听、慢速、显示答案/空位、下一句，位置一一对应
-  const dock = $("#dictDock"),
-    d = curDict();
-  const spacer = `<button class="dock-spacer" tabindex="-1" aria-hidden="true">＋</button>`;
-  if (!dictResultMode) {
-    dock.innerHTML = `<button class="big" id="dictPlay">▶ 播放</button><button id="dictSlow">🐢 慢速</button>
-      <button class="primary" id="dictShow">显示答案</button><button id="dictNext">下一句 →</button>`;
-    $("#dictPlay").onclick = () => dictPlay(1);
-    $("#dictSlow").onclick = () => dictPlay(0.7);
-    $("#dictShow").onclick = showDictResult;
-  } else {
-    dock.innerHTML = `<button class="big" id="dRe">🔊 再听</button><button id="dReSlow">🐢 慢速</button>
-      ${spacer}<button id="dictNext">下一句 →</button>`;
-    $("#dRe").onclick = () => speak(d.en);
-    $("#dReSlow").onclick = () => speak(d.en, 0.7);
-  }
-  $("#dictNext").onclick = () => {
-    progress.dictIdx[dictKey()] = dictPos() + 1;
-    save();
-    resetDict();
-    dictPlay(1);
-  };
-}
+
 function resetDict() {
   dictPlays = 0;
-  dictChecked = false;
-  dictResultMode = false;
+  revealed = false;
+  const line = current();
+  const context = $("#dictContext");
+  context.hidden = !line.source;
+  if (line.source) {
+    const title = line.source === "casi" ? "CASI" : "枪牌";
+    const section = EXAMS[line.source].sections[line.section];
+    const role = line.who === "them" ? "考官" : line.who === "you" ? "回答" : "词卡例句";
+    context.textContent = [title, section, role].filter(Boolean).join(" · ");
+  } else context.textContent = "";
   $("#dictResult").innerHTML =
-    `<div class="dict-hint muted">点「播放」听句子，听清楚后点「显示答案」核对</div>`;
-  renderDict();
+    '<div class="dict-hint muted">点「播放」听句子，听清楚后点「显示答案」核对</div>';
+  updateProgress();
   renderDictDock();
 }
-function showDictResult() {
-  const d = curDict();
-  dictResultMode = true;
-  rememberExample(d.en);
-  if (!dictChecked) {
-    today().dict++;
+
+// 显示答案前后保持四个按钮的位置，方便固定位置点按。
+function renderDictDock() {
+  const dock = $("#dictDock");
+  const play = revealed ? "dRe" : "dictPlay";
+  const slow = revealed ? "dReSlow" : "dictSlow";
+  const spacer = '<button class="dock-spacer" tabindex="-1" aria-hidden="true">＋</button>';
+  dock.innerHTML = `<button class="big" id="${play}">${revealed ? "🔊 再听" : "▶ 播放"}</button>
+    <button id="${slow}">🐢 慢速</button>
+    ${revealed ? spacer : '<button class="primary" id="dictShow">显示答案</button>'}
+    <button id="dictNext">下一句 →</button>`;
+  $("#" + play).onclick = () => dictPlay();
+  $("#" + slow).onclick = () => dictPlay(0.7);
+  if (!revealed) $("#dictShow").onclick = showDictResult;
+  $("#dictNext").onclick = () => {
+    position = (position + 1) % set.lines.length;
+    progress.dictIdx[set.key] = position;
     save();
-    dictChecked = true;
-  }
+    resetDict();
+    dictPlay();
+  };
+}
+
+function showDictResult() {
+  const line = current();
+  revealed = true;
+  rememberExample(line.en);
+  today().dict++;
+  save();
   $("#dictResult").innerHTML = `<div class="dict-answer">
-    <div class="dict-en" title="点击再听">${esc(d.en)}</div>
-    <div class="dict-zh">${esc(d.zh)}</div>
+    <div class="dict-en" lang="en" title="点击再听">${esc(line.en)}</div>
+    <div class="dict-zh">${esc(line.zh)}</div>
     <button data-shadow hidden>🎙 录音跟读</button></div>`;
-  const next = dictList()[(dictPos() + 1) % dictList().length].en;
+  const upcoming = listeningAudio(next());
   bindPractice($("#dictResult [data-shadow]"), {
-    key: "dict:" + dictKey() + ":" + (dictPos() % dictList().length),
-    text: d.en,
-    upcoming: [next],
+    key: line.key,
+    text: line.en,
+    who: line.who,
+    pronounce: line.pronounce,
+    upcoming: [upcoming],
   });
-  $("#dictResult .dict-en").onclick = () => speak(d.en);
-  if (!localServer) prefetchSpeech(next);
-  renderDict();
+  $("#dictResult .dict-en").onclick = () => dictPlay();
+  prefetchSpeech(upcoming);
+  updateProgress();
   renderDictDock();
+  if (matchMedia("(max-width: 600px)").matches) $("#dictResult").scrollIntoView({ block: "nearest" });
 }
 
 export function setDictFocus(focus) {
-  dictLv = focus === "balanced" ? 1 : 2;
-  $$("#dictLevel button").forEach((b) => b.classList.toggle("active", +b.dataset.lv === dictLv));
-  resetDict();
-}
-export function initDict() {
-  $("#dictLevel").addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    dictLv = +b.dataset.lv;
-    $$("#dictLevel button").forEach((x) => x.classList.toggle("active", x === b));
-    stopSpeech();
-    resetDict();
-  });
+  source = "all";
+  level = focus === "balanced" ? 1 : 2;
+  selectSet();
 }
 
-export { renderDict };
+export function renderDict(detail = "") {
+  // 从别的页面返回时保留本题。切换用户或学习方向时 setDictFocus 会先重置。
+  const requested = detail === "" ? source : isExam(detail) ? detail : "all";
+  if (source !== requested || !set) {
+    source = requested;
+    selectSet();
+  } else {
+    if (revealed) rememberExample(current().en);
+    updateProgress();
+  }
+  prepareClips();
+  return source === "all" ? "" : source;
+}
+
+export function initDict() {
+  $("#dictSources").onclick = (event) => {
+    const button = event.target.closest("[data-source]");
+    if (!button || button.dataset.source === source) return;
+    stopSpeech();
+    const route = renderDict(button.dataset.source);
+    history.replaceState(null, "", route ? "#listen/" + route : "#listen");
+  };
+  $("#dictScene").onchange = (event) => {
+    stopSpeech();
+    progress.dictSection = { ...progress.dictSection, [source]: event.target.value };
+    save();
+    selectSet();
+    prepareClips();
+  };
+  $("#dictLevel").onclick = (event) => {
+    const button = event.target.closest("[data-lv]");
+    if (!button || level === +button.dataset.lv) return;
+    stopSpeech();
+    level = +button.dataset.lv;
+    selectSet();
+    prepareClips();
+  };
+}

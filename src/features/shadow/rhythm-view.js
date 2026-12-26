@@ -32,8 +32,6 @@ const syllables = new Map(
     "pres·sure",
   ].map((word) => [word.replaceAll("·", ""), word.split("·")]),
 );
-const endings = { rise: "句尾上扬 ↗", fall: "句尾下降 ↘", level: "句尾平稳 →" };
-
 function hint(title, detail) {
   if (!detail?.tip || !detail.chunk) return "";
   return `<div class="shadow-phrase">
@@ -102,62 +100,17 @@ function sentenceRows(text, { prominence = [], boundaries = [] }) {
     <p class="rhythm-note">下划线表示相邻词中更突出的词，竖线标记能定位的停顿。意思不同，重读位置也可以变。</p></section>`;
 }
 
-// 两条曲线独立去掉首尾等待，使用共同的半音刻度。无声、清辅音、跳频处断开。
-export function pitchPath(contour) {
-  if (!contour?.hz?.length) return "";
-  const { hz, start = 0, end = hz.length - 1 } = contour;
-  const points = hz.slice(start, end + 1);
-  const valid = (v) => Number.isFinite(v) && v > 0;
-  const sorted = points.filter(valid).sort((a, b) => a - b);
-  if (sorted.length < 7) return "";
-  const center = sorted[Math.floor(sorted.length / 2)];
-  let run = [],
-    path = "";
-  const flush = () => {
-    if (run.length >= 2) path += "M" + run.join("L");
-    run = [];
-  };
-  for (const [i, value] of points.entries()) {
-    if (!valid(value)) {
-      flush();
-      continue;
-    }
-    if (run.length && Math.abs(Math.log2(value / points[i - 1])) > 0.4) flush();
-    const x = 6 + (388 * i) / (points.length - 1);
-    const semitones = 12 * Math.log2(value / center);
-    const y = 50 - 4.5 * Math.min(10, Math.max(-10, semitones));
-    run.push(x.toFixed(1) + " " + y.toFixed(1));
-  }
-  flush();
-  return path;
-}
-
-function pitchPanel(reference, recording) {
-  const demo = pitchPath(reference?.contour);
-  const mine = pitchPath(recording?.contour);
-  if (!demo || !mine) return "";
-  return `<section class="rhythm-contour"><h4>语调曲线</h4>
-    <div class="rhythm-legend"><span>示范 ${endings[reference.ending] ?? ""}</span><span class="mine">我的 ${endings[recording.ending] ?? ""}</span></div>
-    <svg viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="从句首到句尾的相对音高。实线为示范，虚线为我的录音。">
-      <line x1="0" x2="400" y1="50" y2="50" />
-      <path d="${demo}" /><path class="mine" d="${mine}" />
-    </svg>
-    <p class="rhythm-note">从左到右是各自的朗读进度。看音高起伏，测不到音高处留空。</p>
-  </section>`;
-}
-
-export function renderRhythm({ text, result, reference, recording }) {
+export function renderRhythm({ text, result, reference }) {
   const { rhythm } = result;
   if (!rhythm || result.review || result.sounds?.score < 50) return "";
   const notices = hint("重音", rhythm.stress) + hint("断句", rhythm.phrasing);
   const words = wordRows(reference?.plan, rhythm);
   const sentence = sentenceRows(text, rhythm);
-  const pitch = pitchPanel(reference, recording);
-  const labels = [words && "重音", sentence && "断句", pitch && "语调曲线"].filter(Boolean);
+  const labels = [words && "重音", sentence && "断句"].filter(Boolean);
   if (!labels.length) return notices;
   return (
     notices +
     `<details class="shadow-rhythm"><summary>查看${labels.join("、")}</summary>
-    ${sentence}${pitch}${words}</details>`
+    ${sentence}${words}</details>`
   );
 }

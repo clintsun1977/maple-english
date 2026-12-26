@@ -84,7 +84,7 @@ export function selectedVoice(who) {
 }
 
 // 所有朗读共用一个通道，跟读的留白和重播也由同一个任务取消。
-export async function speak(text, rateMul = 1, { rate: override, onPhase, who } = {}) {
+export async function speak(text, rateMul = 1, { rate: override, onPhase, who, onPlayback } = {}) {
   stopSpeech();
   const voice = selectedVoice(who);
   const preview = document.body.dataset.tab === "settings";
@@ -118,6 +118,7 @@ export async function speak(text, rateMul = 1, { rate: override, onPhase, who } 
         voice,
         rate,
         signal,
+        onPlayback,
         onReady() {
           started = performance.now();
           ready();

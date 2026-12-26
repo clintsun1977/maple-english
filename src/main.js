@@ -42,7 +42,7 @@ function showTab(navTab, detail = "") {
     detail = openWordTopic(detail);
   } else if (!mock) {
     if (navTab === "idioms") setDeck("idioms");
-    if (t !== "speak" && t !== "pronounce") detail = "";
+    if (t !== "speak" && t !== "pronounce" && t !== "listen") detail = "";
   }
   document.body.dataset.tab = t;
   $$("#tabs button").forEach((b) => {
@@ -55,7 +55,7 @@ function showTab(navTab, detail = "") {
   stopScene();
   if (t === "home") renderHome();
   if (t === "vocab") renderVocabulary();
-  if (t === "listen") renderDict();
+  if (t === "listen") detail = renderDict(detail);
   if (t === "learned") {
     shuffleLearned();
     renderLearned();

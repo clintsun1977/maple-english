@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeSpeech, compareProsody } from "../src/features/shadow/prosody.js";
-import { pitchPath, renderRhythm } from "../src/features/shadow/rhythm-view.js";
+import { renderRhythm } from "../src/features/shadow/rhythm-view.js";
+import { pitchPlot } from "../src/features/shadow/pitch-plot.js";
+import { pitchPanel } from "../src/features/shadow/pitch-view.js";
+const pitchPath = (contour) => pitchPlot({ recording: { contour } })?.mine?.d || "";
 
 // 每个元音有独立的起音、响度、基频和时长，前后留白不参与计算。
 function phrase(parts, delay = 0.2) {
@@ -76,7 +79,8 @@ test("重音换到第二个音节时，单词按钮及对照行指向本次录�
   assert.match(output, /data-rhythm-index="0"/);
   assert.match(output, /<b>GOV<\/b>[\s\S]*<b>ERN<\/b>/);
   assert.match(output, /data-phrase="government"/);
-  assert.match(output, /<svg[^>]*role="img"/);
+  const data = { reference, recording: shifted, result: { rhythm } };
+  assert.match(pitchPanel(data, pitchPlot(data)), /<svg[^>]*role="img"/);
   const review = { examples: [{ word: text, index: 0, nucleus: 1 }] };
   const conflict = compareProsody(reference, shifted, anchors, text, review);
   assert.equal(conflict.stress, null);
@@ -127,4 +131,46 @@ test("音高曲线按个人音域与口语时长归一，清音、无声和跳�
   assert.doesNotMatch(path, /Infinity|NaN/);
   assert.equal(pitchPath({ hz: [100, 100, NaN, NaN, null] }), "");
   assert.equal(pitchPath({ hz: [100, 100, 100, 100, 200, 200, 200, 200] }).match(/M/g).length, 2);
+});
+
+test("两个人速度不同，标记和播放头用相同单词的同一元音定位，重复词不串位", () => {
+  const contour = { hz: Array.from({ length: 51 }, (_, i) => 120 + i), perSecond: 50 };
+  const data = {
+    reference: { contour, plan: [{ word: "go" }, { word: "go" }] },
+    recording: { contour },
+    result: {
+      sounds: {
+        score: 92,
+        alignment: [
+          { index: 0, word: "go", refTime: 0.15, userTime: 0.1 },
+          { index: 0, word: "go", refTime: 0.3, userTime: 0.2, nucleus: 1, primary: 1 },
+          { index: 1, word: "go", refTime: 0.72, userTime: 0.82, nucleus: 1 },
+        ],
+      },
+    },
+  };
+  const plot = pitchPlot(data);
+  assert.equal(plot.anchors.length, 2);
+  assert.equal(plot.demo.position(0.3), plot.mine.position(0.2));
+  assert.equal(plot.demo.position(0.72), plot.mine.position(0.82));
+  assert.equal(plot.demo.position(-1), 0);
+  assert.equal(plot.mine.position(2), 1);
+  assert.equal(plot.mine.position(0.2), 0.25);
+  assert.match(plot.demo.d, /Q/);
+  assert.match(pitchPanel(data, plot), /按单词对齐/);
+  data.result.review = true;
+  assert.deepEqual(pitchPlot(data).anchors, []);
+  const raw = pitchPanel(data, pitchPlot(data));
+  assert.match(raw, /按朗读进度/);
+  assert.doesNotMatch(raw, /details|按单词对齐/);
+});
+
+test("没有足够音高时不造线，单边有数据时明确提示", () => {
+  assert.equal(pitchPlot({}), undefined);
+  const data = { reference, recording: { contour: { hz: Array(10).fill(null) } } };
+  const plot = pitchPlot(data);
+  const output = pitchPanel(data, plot);
+  assert.equal(output.match(/<path/g).length, 1);
+  assert.match(output, /我的录音未测到稳定音高/);
+  assert.doesNotMatch(output, /data-track="mine"/);
 });

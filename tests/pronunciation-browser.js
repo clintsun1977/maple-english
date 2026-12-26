@@ -8,11 +8,31 @@ async function capture(page, name) {
 export async function checkPitch(page) {
   const panel = page.locator(".shadow-rhythm");
   assert.match(await page.innerText(".shadow-words summary"), /已用逐词模型复核/);
-  await panel.locator("summary").click();
-  assert.equal(await panel.locator("svg path").count(), 2);
-  assert.ok(await panel.locator(".rhythm-lexical").count());
-  await panel.locator(".rhythm-contour").scrollIntoViewIfNeeded();
+  const plot = page.locator("#shadowResult .rhythm-contour");
+  assert.ok(await plot.isVisible());
+  assert.equal(await plot.locator("svg path").count(), 2);
+  assert.equal(await plot.locator("xpath=ancestor::details").count(), 0);
   await capture(page, "contour-" + page.viewportSize().width);
+  const labels = plot.locator("[data-pitch-index]:visible");
+  assert.ok((await labels.count()) >= 2);
+  const rects = await labels.evaluateAll((list) =>
+    list.map((el) => el.getBoundingClientRect().toJSON()).sort((a, b) => a.left - b.left),
+  );
+  assert.ok(rects.every((r, i) => !i || r.left >= rects[i - 1].right));
+  for (const side of ["demo", "mine"]) {
+    const key = plot.locator('[data-track="' + side + '"]');
+    await key.click();
+    await page.waitForSelector('.rhythm-contour[data-playing="' + side + '"] .pitch-cursor:visible');
+    await page.waitForFunction(() => parseFloat(document.querySelector(".pitch-cursor").style.left) > 1);
+    await key.click();
+    assert.ok(await plot.locator(".pitch-cursor").isHidden());
+  }
+  await labels.first().click();
+  assert.equal(await labels.first().getAttribute("aria-pressed"), "true");
+  await labels.first().click();
+  assert.equal(await labels.first().getAttribute("aria-pressed"), "false");
+  await panel.locator("summary").click();
+  assert.ok(await panel.locator(".rhythm-lexical").count());
   await panel.locator(".rhythm-lexical").first().scrollIntoViewIfNeeded();
   await capture(page, "pitch-" + page.viewportSize().width);
   assert.ok(await page.locator("#shadow").evaluate((d) => d.scrollWidth <= d.clientWidth + 1));

@@ -65,7 +65,7 @@ export async function fetchAudio(text, voice, signal, prefetch = false) {
   return blob;
 }
 
-export async function playAudio({ text, voice, rate, signal, onReady }) {
+export async function playAudio({ text, voice, rate, signal, onReady, onPlayback }) {
   preparePlayback();
   const blob = await fetchAudio(text, voice, signal);
   signal.throwIfAborted();
@@ -80,7 +80,12 @@ export async function playAudio({ text, voice, rate, signal, onReady }) {
       audio.onended = resolve;
       audio.onerror = () => reject(new Error("音频无法播放"));
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-      audio.play().catch(reject);
+      audio
+        .play()
+        .then(() => {
+          if (!signal.aborted) onPlayback?.(audio);
+        })
+        .catch(reject);
     });
   } finally {
     audio.onended = audio.onerror = null;
