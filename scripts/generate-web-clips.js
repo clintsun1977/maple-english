@@ -14,7 +14,8 @@ import {
   pronunciation,
   VOCAB_SPLIT,
 } from "../src/features/vocabulary/catalog.js";
-import { sample, clipKey, voices } from "../src/speech/voices.js";
+import { sample, clipKey, voices, partnerVoice } from "../src/speech/voices.js";
+import { isExam } from "../src/content/topics.js";
 import { trimSilence } from "../src/speech/trim.js";
 
 function trimWav(wav) {
@@ -62,6 +63,14 @@ for (const level of [1, 2, 3]) {
 for (const line of SCENARIOS[0].lines) texts.add(line.en);
 const previews = new Set([sample]);
 addCards([computeBase("balanced")[0], examCards("firearms")[0], examCards("casi")[0]], previews);
+// 默认配音覆盖完整考场对话和生活场景开头两句。按角色选声，允许同一人接着说。
+const primary = voices[0].id;
+const partner = partnerVoice(primary);
+const targets = new Map(voices.map(({ id }) => [id, id === primary ? texts : new Set(previews)]));
+for (const scene of SCENARIOS) {
+  const lines = isExam(scene.cat) || scene === SCENARIOS[0] ? scene.lines : scene.lines.slice(0, 2);
+  for (const line of lines) targets.get(line.who === "them" ? partner : primary).add(line.en);
+}
 
 const root = resolve(import.meta.dirname, "..");
 const temp = resolve(root, ".packaging/web-clips");
@@ -71,8 +80,8 @@ mkdirSync(output, { recursive: true });
 const tts = localVoice();
 const signal = new AbortController().signal;
 const clips = {};
-for (const { id: voice } of voices) {
-  for (const text of voice === "af_bella" ? texts : previews) {
+for (const [voice, sentences] of targets) {
+  for (const text of sentences) {
     const key = JSON.stringify([revision, voice, forKokoro(text)]);
     const filename = createHash("sha256").update(key).digest("hex").slice(0, 16) + ".m4a";
     clips[clipKey(voice, text)] = filename;

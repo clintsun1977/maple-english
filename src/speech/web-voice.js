@@ -82,7 +82,7 @@ function processNext() {
 
 function startWorker() {
   if (worker) return;
-  status("正在检查本机语音模型… 可以先听 Bella 考场示范。");
+  status("正在检查本机语音模型… 可以先听双人考场示范。");
   try {
     worker = new Worker(asset("worker.js"), { type: "module" });
     timer = setTimeout(() => fail(new Error("语音模型下载超时")), 300000);

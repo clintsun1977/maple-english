@@ -130,6 +130,8 @@ try {
   if (installed()) {
     assert.equal(await page.inputValue("#speechSource"), "kokoro");
     assert.equal(await page.locator("#modelVoice option").count(), 6);
+    assert.match(await text("#partnerVoice option:checked"), /Michael/);
+    assert.equal(await page.locator('#partnerVoice [value="af_bella"]').count(), 0);
     await click("#btnTestVoice");
     await page.waitForFunction(() => document.querySelector("#speechResult").textContent === "试听完成");
     assert.equal(requests.length, 1);
@@ -171,6 +173,41 @@ try {
   } else console.log("Kokoro not installed. Skipping live model checks.");
   assert.equal(await page.locator("#speechSource option[value=browser]").count(), 0);
   if (installed()) await page.route("**/api/speech", fakeLocalAudio);
+  if (installed()) {
+    await page.selectOption("#partnerVoice", "bf_emma");
+    const before = requests.length;
+    await click("#btnTestPair");
+    await page.waitForFunction(() => window.spoken.length >= 2);
+    assert.deepEqual(
+      requests.slice(before).map((r) => r.voice),
+      ["bf_emma", "am_fenrir"],
+    );
+    await page.reload();
+    await page.waitForSelector("#settings.active");
+    assert.equal(await page.inputValue("#partnerVoice"), "bf_emma");
+    await page.selectOption("#modelVoice", "af_bella");
+    await page.selectOption("#partnerVoice", "");
+    await tab("casi");
+    await click("#examSections [data-section=intake]");
+    await click("#examQA");
+    await page.waitForFunction(
+      () => window.spoken.at(-1)?.text === document.querySelector("#qaQuestion").textContent,
+    );
+    assert.equal(requests.at(-1).voice, "am_michael");
+    await click("#qaReveal");
+    await page.waitForFunction(
+      () => window.spoken.at(-1)?.text === document.querySelector("#qaAnswer .qa-line").textContent,
+    );
+    assert.equal(requests.at(-1).voice, "af_bella");
+    await click("#qaNext");
+    await page.waitForFunction(
+      () => window.spoken.at(-1)?.text === document.querySelector("#qaQuestion").textContent,
+    );
+    assert.equal(requests.at(-1).voice, "am_michael");
+    await tab("settings");
+    await page.selectOption("#modelVoice", "am_fenrir");
+    console.log("PASS 双人试听、音色记忆、考官追问和学员回答");
+  }
   await tab("vocab");
   await checkWordOptions();
   assert.equal(await text("#deckCount"), "7390");

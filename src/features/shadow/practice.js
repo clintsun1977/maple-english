@@ -73,7 +73,7 @@ function messageFor(error) {
 
 export function bindPractice(
   button,
-  { key, text, pronounce = (s) => s, upcoming = [], onPass, lessonId, onClose },
+  { key, text, who, pronounce = (s) => s, upcoming = [], onPass, lessonId, onClose },
 ) {
   if (!available) {
     button.hidden = true;
@@ -89,6 +89,7 @@ export function bindPractice(
     openPractice({
       key,
       text,
+      who,
       pronounce,
       upcoming,
       lessonId,
@@ -101,7 +102,7 @@ export function bindPractice(
   };
 }
 
-function openPractice({ key, text, pronounce, upcoming, onPass, lessonId, onClose }) {
+function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, onClose }) {
   const dialog = $("#shadow");
   const target = $("#shadowTarget"),
     status = $("#shadowCompare");
@@ -115,7 +116,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass, lessonId, onClos
     mine = $("#shadowMine");
   const session = new AbortController();
   const spoken = pronounce(text);
-  const voice = selectedVoice();
+  const voice = selectedVoice(who);
   if (!voice) return toast("请先在设置中检查朗读服务，再开始跟读。");
   const owner = progress;
   let round,
@@ -162,7 +163,7 @@ function openPractice({ key, text, pronounce, upcoming, onPass, lessonId, onClos
   }
   function play(text, rate) {
     stopPlayback();
-    speak(text, 1, { rate });
+    speak(text, 1, { rate, who });
   }
 
   function display(heard, recording, reference, signal) {
@@ -184,7 +185,8 @@ function openPractice({ key, text, pronounce, upcoming, onPass, lessonId, onClos
     comparison = showComparisons(target, status, data, stopPlayback);
     const clips = showResult(out, data, (chunk) => play(pronounce(chunk), 0.8), signal, comparison);
     // 先准备本次反馈里能点读的内容，然后准备下一张卡或下一句。
-    prefetchPractice([...clips.map(pronounce), ...upcoming], signal);
+    const feedback = clips.map((clip) => ({ en: pronounce(clip), who }));
+    prefetchPractice([...feedback, ...upcoming], signal);
   }
 
   async function start() {

@@ -96,9 +96,9 @@ function renderSpeak(route = "") {
       .join("")}`;
   const lines = sc.lines;
   if (exam) $("#startInterview").onclick = () => openScene(sc.id + "/qa");
-  if (!localServer && !playlist) prefetchSpeech(null, lines[0].en, lines[1]?.en);
-  $$("#dialog [data-play]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.play].en)));
-  $$("#dialog [data-slow]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.slow].en, 0.7)));
+  if (!localServer && !playlist) prefetchSpeech(null, lines[0], lines[1]);
+  $$("#dialog [data-play]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.play])));
+  $$("#dialog [data-slow]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.slow], 0.7)));
   $$("#dialog [data-rec]").forEach((b) => {
     // 从整段示范切到跟读时保留当前行，避免异步播放完成后重绘录音区。
     b.addEventListener("click", () => {
@@ -118,7 +118,8 @@ function renderSpeak(route = "") {
     bindPractice(b, {
       key: "scene:" + sc.id + ":" + i,
       text: lines[i].en,
-      upcoming: lines.slice(i + 1, i + 3).map((line) => line.en),
+      who: lines[i].who,
+      upcoming: lines.slice(i + 1, i + 3),
       onPass,
     });
   });
@@ -141,8 +142,8 @@ function renderSpeak(route = "") {
       $$("#dialog .line").forEach(
         (el) => (el.style.outline = Number(el.dataset.i) === i ? "2px solid var(--accent)" : ""),
       );
-      const playing = speak(lines[i].en);
-      if (!localServer && lines[i + 1]) prefetchSpeech(lines[i + 1].en, lines[i + 2]?.en);
+      const playing = speak(lines[i].en, 1, { who: lines[i].who });
+      if (!localServer && lines[i + 1]) prefetchSpeech(lines[i + 1], lines[i + 2]);
       if (!(await playing)) break;
       if (i + 1 < lines.length) await new Promise((r) => setTimeout(r, 280));
     }
@@ -152,12 +153,12 @@ function renderSpeak(route = "") {
     }
   };
 }
-function playLine(text, rate) {
+function playLine({ en, who }, rate) {
   if (playlist) {
     stopScene();
     renderSpeak();
   }
-  return speak(text, rate);
+  return speak(en, rate, { who });
 }
 export function stopScene() {
   playlist = null;

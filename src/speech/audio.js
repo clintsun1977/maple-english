@@ -1,3 +1,5 @@
+import { questionAudio } from "./intonation.js";
+
 // 电脑端跟读评分单独请求原始 WAV。静态网页启动时才注册设备端合成器。
 let loadAudio = desktopAudio;
 let player;
@@ -19,6 +21,8 @@ export function useWebSpeech(webAudio) {
 
 // 当前标签页保留最近的音频。相同内容变速重放不再调用模型。
 const cache = new Map();
+// 即使调整音高后封装为 WAV，原文件仍可能是有损的课程示范。
+const compressed = new WeakSet();
 const maxBytes = 16 * 1024 * 1024;
 let used = 0;
 
@@ -30,16 +34,23 @@ export function clearAudioCache() {
 export async function fetchAudio(text, voice, signal, prefetch = false) {
   const key = JSON.stringify([voice, text]);
   const usable = (blob) =>
-    blob && (loadAudio !== desktopAudio || prefetch !== "reference" || blob.type !== "audio/mp4");
+    blob && (loadAudio !== desktopAudio || prefetch !== "reference" || !compressed.has(blob));
   const audio = cache.get(key);
   if (usable(audio)) {
     cache.delete(key);
     cache.set(key, audio);
     return audio;
   }
-  const blob = await loadAudio(text, voice, signal, prefetch);
+  const raw = await loadAudio(text, voice, signal, prefetch);
   signal.throwIfAborted();
-  if (!blob && prefetch === "recorded") return;
+  if (!raw && prefetch === "recorded") return;
+  if (usable(cache.get(key))) return cache.get(key);
+  const blob =
+    document.querySelector("#speechSource")?.value === "kokoro"
+      ? await questionAudio(text, raw, signal)
+      : raw;
+  signal.throwIfAborted();
+  if (raw.type === "audio/mp4") compressed.add(blob);
   if (usable(cache.get(key))) return cache.get(key);
   if (!blob.size) throw new Error("音频为空");
   used -= cache.get(key)?.size ?? 0;

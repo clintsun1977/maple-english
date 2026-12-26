@@ -9,3 +9,16 @@ export const voices = [
 
 export const sample = "Can I get a refund if I keep the receipt?";
 export const clipKey = (voice, text) => (voice === "af_bella" ? text : voice + "\0" + text);
+
+// 按同口音、不同声线配对。手选对话音色时可以混用美式和英式。
+const pairs = [
+  ["af_bella", "am_michael"],
+  ["af_heart", "am_fenrir"],
+  ["bf_emma", "bm_george"],
+];
+export function partnerVoice(primary, preferred, available = voices) {
+  const other = (id) => id !== primary && available.some((v) => v.id === id);
+  if (preferred && other(preferred)) return preferred;
+  const pair = pairs.find((p) => p.includes(primary));
+  return pair?.find(other) || available.find((v) => other(v.id))?.id || primary;
+}

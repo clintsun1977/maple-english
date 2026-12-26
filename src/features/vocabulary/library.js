@@ -15,7 +15,7 @@ import {
 } from "./deck.js";
 import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
-import { sentenceHTML } from "./example.js";
+import { exampleLine, sentenceHTML } from "./example.js";
 import { listWord } from "./card.js";
 function renderDeck() {
   const tags = [["all", "全部"], ...filtersFor()];
@@ -46,9 +46,10 @@ function renderDeck() {
         const del =
           w.tag === "mine" ? `<button class="del" data-del="${esc(w.w)}" title="删除">✕</button>` : "";
         if (isExam(vocabDeck)) {
+          const { en, who } = exampleLine(w);
           return `<div class="exam-entry">
             <div class="deckitem">${listWord(w)}${st}</div>
-            <button class="exam-line" data-say="${esc(w.ex)}" lang="en">🔈 ${sentenceHTML(w)}</button>
+            <button class="exam-line" data-say="${esc(en)}"${who ? ` data-who="${who}"` : ""} lang="en">🔈 ${sentenceHTML(w)}</button>
             <div class="muted small">${esc(extraOf(w).exZh)}</div>
           </div>`;
         }
@@ -85,7 +86,7 @@ export function initLibrary(onChange) {
   $("#deckSearch").addEventListener("input", () => renderDeck());
   $("#deckList").addEventListener("click", async (e) => {
     const s = e.target.closest("[data-say]");
-    if (s) speak(s.dataset.say, s.classList.contains("exam-line") ? 1 : 0.9);
+    if (s) speak(s.dataset.say, s.classList.contains("exam-line") ? 1 : 0.9, { who: s.dataset.who });
     const d = e.target.closest("[data-del]");
     if (d && (await askConfirm(`删除生词 "${d.dataset.del}"？`))) {
       progress.custom = progress.custom.filter((w) => w.w !== d.dataset.del);

@@ -39,6 +39,12 @@ try {
       errors.push("意外请求 " + req.url());
   });
   await page.addInitScript(() => {
+    window.ttsVoices = [];
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (data, ...rest) {
+      if (data?.voice && data?.text) window.ttsVoices.push(data.voice);
+      return send.call(this, data, ...rest);
+    };
     window.sounds = [];
     window.events = [];
     document.addEventListener("click", () => (window.tapped = performance.now()), true);
@@ -152,6 +158,7 @@ try {
   await page.waitForFunction(() => window.events.some(([event]) => event === "ready" || event === "failed"));
   assert.match(await page.innerText("#speechNote"), /已就绪/);
   await page.selectOption("#modelVoice", "bm_george");
+  assert.match(await page.innerText("#partnerVoice option:checked"), /Emma/);
   await listen("#btnTestVoice", "英式男声试听");
   assert.equal(await generatedCount(), 0, "示范、考场练习和音色试听应全部命中现成录音");
   const files = requests.filter((url) => url.endsWith(".m4a"));
@@ -159,7 +166,8 @@ try {
   await tap("#btnStopVoice");
   await tap("#tabs [data-tab=speak]");
   await tap("#scenes [data-c=firearms]");
-  const generated = await listen("#dialog [data-play='0']", "英式男声，实时合成");
+  const generated = await listen("#dialog [data-play='0']", "英式女声考官，实时合成");
+  assert.deepEqual(await page.evaluate(() => window.ttsVoices), ["bf_emma"]);
   assert.ok(generated.seconds > 1);
   assert.ok(
     await page.evaluate(() => window.events.some(([event, size]) => event === "audio" && size > 40000)),
@@ -236,6 +244,7 @@ try {
   await listen("#dialog [data-play='0']", "刷新后重播已合成的对话");
   assert.equal(await generatedCount(), 0);
   await listen("#dialog [data-play='1']", "用已保存模型合成下一句");
+  assert.deepEqual(await page.evaluate(() => window.ttsVoices), ["bm_george"]);
   assert.equal(await generatedCount(), 1);
   assert.equal(weights(), 1, "重新打开后不应再次下载模型");
   assert.equal(runtimes(), 1, "重新打开后不应再次下载运行库");

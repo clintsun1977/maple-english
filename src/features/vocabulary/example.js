@@ -1,5 +1,6 @@
 import { $, esc } from "../../core/dom.js";
 import { progress } from "../../core/store.js";
+import { isExam } from "../../content/topics.js";
 import { speak, stopSpeech } from "../../speech/index.js";
 import { extraOf, keyOf, pronunciation } from "./catalog.js";
 import { bindPractice } from "../shadow/practice.js";
@@ -32,12 +33,19 @@ function pronounce(w, text) {
   return say ? text.replace(w.w, say) : text;
 }
 
-export function exampleText(w) {
-  return pronounce(w, w.ex);
+// 只有成对编排的口试词卡带原始行号。按行号选角色，避免乱序复习时问答串音。
+export function exampleSpeaker(w) {
+  if (!Number.isInteger(w.line) || !isExam(w.tag)) return;
+  return w.line % 2 ? "you" : "them";
+}
+
+export function exampleLine(w) {
+  return { en: pronounce(w, w.ex), who: exampleSpeaker(w) };
 }
 
 export function speakExample(w, rate = progress.settings.naturalExamples ? 1 : undefined, onPhase) {
-  return speak(exampleText(w), 1, { rate, onPhase });
+  const { en, who } = exampleLine(w);
+  return speak(en, 1, { rate, onPhase, who });
 }
 
 const phases = { listen: "先听一遍", repeat: "轮到你读", again: "再听一遍" };
@@ -46,7 +54,7 @@ export function cardAudio(card, sentenceFirst = false) {
   if (!card) return [];
   const word = pronunciation(card);
   if (!card.ex) return [word];
-  const sentence = exampleText(card);
+  const sentence = exampleLine(card);
   return sentenceFirst ? [sentence, word] : [word, sentence];
 }
 
@@ -72,6 +80,7 @@ export function bindExample(w, id, upcoming) {
   bindPractice($("[data-shadow]", actions), {
     key: "card:" + keyOf(w),
     text: w.ex,
+    who: exampleSpeaker(w),
     upcoming,
     pronounce: (text) => pronounce(w, text),
   });

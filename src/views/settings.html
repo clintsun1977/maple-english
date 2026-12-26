@@ -23,8 +23,12 @@
     </label>
     <p id="speechNote" class="small muted" role="status"></p>
     <label id="modelVoiceRow" hidden
-      >AI 合成声音
+      >我的示范音色（词卡和回答）
       <select id="modelVoice"></select>
+    </label>
+    <label id="partnerVoiceRow" hidden
+      >考官和对话另一方
+      <select id="partnerVoice"></select>
     </label>
     <label
       >朗读语速 <span id="rateVal"></span>
@@ -39,6 +43,7 @@
     </label>
     <div class="row">
       <button id="btnTestVoice" class="primary">▶ 试听声音</button>
+      <button id="btnTestPair" hidden>▶ 试听对话</button>
       <button id="btnStopVoice">停止</button>
       <span id="speechResult" role="status" class="small muted"></span>
     </div>

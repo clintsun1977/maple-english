@@ -68,7 +68,7 @@ export function renderInterview(scene, round, openScene) {
     openScene(scene.id);
     $("#dialog").scrollIntoView({ block: "start" });
   };
-  const play = (line, rate = 1) => speak(line.en, 1, { rate });
+  const play = (line, rate = 1) => speak(line.en, 1, { rate, who: line.who });
   $("#qaPlay").onclick = () => play(question);
   $("#qaSlow").onclick = () => play(question, 0.8);
   $("#qaReveal").onclick = () => {
@@ -76,7 +76,7 @@ export function renderInterview(scene, round, openScene) {
     $("#qaAnswer").hidden = false;
     $("#qaAnswer .qa-line").focus({ preventScroll: true });
     play(answer);
-    if (followUp) prefetchSpeech(followUp.en);
+    if (followUp) prefetchSpeech(followUp);
     $("#qaAnswer").scrollIntoView({ block: "nearest" });
   };
   $("#qaReplay").onclick = () => play(answer);
@@ -84,7 +84,8 @@ export function renderInterview(scene, round, openScene) {
   bindPractice($("#qaRecord"), {
     key: "scene:" + scene.id + ":" + (i + 1),
     text: answer.en,
-    upcoming: scene.lines.slice(i + 2, i + 4).map((line) => line.en),
+    who: answer.who,
+    upcoming: scene.lines.slice(i + 2, i + 4),
     onPass() {
       progress.sceneDone[scene.id] = dateKey();
       save();
@@ -95,5 +96,5 @@ export function renderInterview(scene, round, openScene) {
   if (!followUp) $("#qaAgain").onclick = () => openScene(scene.id + "/qa");
   $("#qaQuestion").focus({ preventScroll: true });
   play(question);
-  prefetchSpeech(answer.en, followUp?.en);
+  prefetchSpeech(answer, followUp);
 }

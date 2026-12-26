@@ -1,3 +1,4 @@
+import { encodePCM } from "../../speech/wav.js";
 import { recognizeRecording } from "./web-recognition.js";
 import { fetchAudio } from "../../speech/audio.js";
 import { trimSilence } from "../../speech/trim.js";
@@ -61,15 +62,7 @@ export async function analyzeReference(text, spoken, voice, signal) {
   return result;
 }
 
-// 与服务端约定为 16 kHz 单声道、小端有符号 16 位 PCM。
-export function encodePCM(samples) {
-  const pcm = new DataView(new ArrayBuffer(samples.length * 2));
-  samples.forEach((sample, i) => {
-    const x = Math.max(-1, Math.min(1, sample));
-    pcm.setInt16(i * 2, Math.round(x < 0 ? x * 32768 : x * 32767), true);
-  });
-  return pcm.buffer;
-}
+export { encodePCM };
 
 // 音高、能量、停顿和单词回放都使用原始录音的时间轴。不能把去除的开头静音算进第一个词。
 export function restoreOffsets(result, offset) {

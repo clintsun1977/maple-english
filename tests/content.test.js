@@ -10,7 +10,7 @@ import {
   matchesWord,
   pronunciation,
 } from "../src/features/vocabulary/catalog.js";
-import { clipKey, sample, voices } from "../src/speech/voices.js";
+import { clipKey, sample, voices, partnerVoice } from "../src/speech/voices.js";
 import {
   VOCAB,
   VOCAB_INITIAL,
@@ -151,6 +151,16 @@ test("两个考场专栏所有词、例句和对话都有可直接播放的默�
   const lines = SCENARIOS.filter((s) => isExam(s.cat)).flatMap((s) => s.lines.map((l) => l.en));
   for (const text of [...cards.flatMap((w) => [w.w, w.ex]), ...lines]) {
     checkRecording(clips, "af_bella", text);
+  }
+});
+
+test("默认双人音色覆盖考场全段和每个生活场景的前两句", () => {
+  const clips = readClips();
+  for (const scene of SCENARIOS) {
+    const lines = isExam(scene.cat) || scene === SCENARIOS[0] ? scene.lines : scene.lines.slice(0, 2);
+    for (const { who, en } of lines) {
+      checkRecording(clips, who === "them" ? partnerVoice("af_bella") : "af_bella", en);
+    }
   }
 });
 

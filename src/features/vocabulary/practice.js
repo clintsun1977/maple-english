@@ -8,7 +8,14 @@ import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday, vocabDeck } 
 import { nextState, ivLabel, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML } from "./card.js";
-import { bindExample, cardAudio, exampleText, speakExample, sentenceHTML } from "./example.js";
+import {
+  bindExample,
+  cardAudio,
+  exampleLine,
+  exampleSpeaker,
+  speakExample,
+  sentenceHTML,
+} from "./example.js";
 let queue = [],
   qPos = 0,
   revealed = false,
@@ -62,7 +69,8 @@ function renderFlash() {
   }
   const w = queue[qPos],
     c = progress.cards[keyOf(w)];
-  const role = w.line == null ? "" : w.line % 2 ? " · 参考回答" : " · 考官提问";
+  const speaker = exampleSpeaker(w);
+  const role = !speaker ? "" : speaker === "you" ? " · 参考回答" : " · 考官提问";
   const tagName = exam ? exam.sections[w.section] + role : tagsFor()[w.tag] || w.tag;
   const isNew = !c;
   const hearSentence = exam && vocabMode === "listen" && !revealed;
@@ -108,7 +116,7 @@ function renderFlash() {
   $$("[data-q]", dock).forEach((b) => (b.onclick = () => rate(+b.dataset.q)));
   if (!revealed) {
     play();
-    prefetchSpeech(w.ex && (hearSentence ? pronunciation(w) : exampleText(w)), ...cardAudio(queue[qPos + 1]));
+    prefetchSpeech(w.ex && (hearSentence ? pronunciation(w) : exampleLine(w)), ...cardAudio(queue[qPos + 1]));
   }
 }
 function extraNew(n) {

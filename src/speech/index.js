@@ -2,12 +2,15 @@ import { $, toast } from "../core/dom.js";
 import { localServer, lsGet, lsSet } from "../core/device.js";
 import { progress } from "../core/store.js";
 import { fetchAudio, playAudio, useWebSpeech } from "./audio.js";
-import { sample, voices } from "./voices.js";
+import { sample, voices, partnerVoice } from "./voices.js";
+import { SCENARIOS } from "../content/scenarios/index.js";
 import { voiceSetupMB } from "./recordings.js";
 import { webAudio, webProgress, prepareWebVoice } from "./web-voice.js";
 
 const unavailable = "本机朗读服务未就绪。请重新启动 Maple English 完整版后刷新重试。";
-let current, prediction;
+let current,
+  prediction,
+  availableVoices = [];
 
 function nextPrediction() {
   prediction?.abort();
@@ -15,25 +18,35 @@ function nextPrediction() {
   return prediction.signal;
 }
 
-export function prefetchSpeech(text, ...upcoming) {
+function audioSource(line) {
+  return typeof line === "string"
+    ? { text: line.trim(), voice: selectedVoice() }
+    : { text: line?.en?.trim(), voice: selectedVoice(line?.who) };
+}
+
+export function prefetchSpeech(first, ...upcoming) {
   if (localServer || !selectedVoice()) return;
   const signal = nextPrediction();
-  const voice = selectedVoice();
+  const { text, voice } = audioSource(first);
   if (text) fetchAudio(text, voice, signal, true).catch(() => {});
   // 仅对下一句做推理。更远的内容只取现成音频，不让点播排在推理队列后。
   for (const line of upcoming.filter(Boolean)) {
-    fetchAudio(line, voice, signal, "recorded").catch(() => {});
+    const next = audioSource(line);
+    if (next.text) fetchAudio(next.text, next.voice, signal, "recorded").catch(() => {});
   }
 }
 
 // 练习面板控制自己的预热，不影响正在播放的语音。一次只排一个词或短句。
 export async function prefetchPractice(lines, signal) {
   if (localServer || signal.aborted || $("#speechSource").value !== "kokoro") return;
-  const voice = selectedVoice();
-  const unique = new Set(lines.map((line) => (typeof line === "string" ? line.trim() : "")));
-  for (const text of unique) {
-    if (signal.aborted || !voice || selectedVoice() !== voice) return;
-    if (text) await fetchAudio(text, voice, signal, true).catch(() => {});
+  const seen = new Set();
+  for (const line of lines) {
+    const { text, voice } = audioSource(line);
+    if (signal.aborted || !voice) return;
+    const key = JSON.stringify([voice, text]);
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    await fetchAudio(text, voice, signal, true).catch(() => {});
   }
 }
 
@@ -64,14 +77,16 @@ function pauseForLearner(ms, signal) {
   });
 }
 
-export function selectedVoice() {
-  return $("#speechSource").value && $("#modelVoice").value;
+export function selectedVoice(who) {
+  const primary = $("#speechSource").value && $("#modelVoice").value;
+  if (!primary || who !== "them") return primary;
+  return partnerVoice(primary, $("#partnerVoice").value, availableVoices);
 }
 
 // 所有朗读共用一个通道，跟读的留白和重播也由同一个任务取消。
-export async function speak(text, rateMul = 1, { rate: override, onPhase } = {}) {
+export async function speak(text, rateMul = 1, { rate: override, onPhase, who } = {}) {
   stopSpeech();
-  const voice = selectedVoice();
+  const voice = selectedVoice(who);
   const preview = document.body.dataset.tab === "settings";
   const report = (msg) => {
     if (preview) $("#speechResult").textContent = msg;
@@ -175,6 +190,7 @@ export async function initSpeech() {
     return unavailable;
   }
 
+  availableVoices = service.voices;
   const local = service.id === "kokoro";
   source.replaceChildren(new Option(service.label, service.id));
   source.disabled = local;
@@ -184,22 +200,46 @@ export async function initSpeech() {
     source.value = "";
   }
   note.textContent = !localServer
-    ? `首次自动下载约 ${voiceSetupMB} MB 的语音模型和课程示范，建议连接 Wi-Fi。现在就能试听六种声音、听 Bella 的课程示范。`
+    ? `首次自动下载约 ${voiceSetupMB} MB 的语音模型和课程示范，建议连接 Wi-Fi。可先听双人考场示范。`
     : local
-      ? "默认 Bella 可直接播放考场词句、网络流行语和缩写。其他内容由本机 Kokoro 模型合成。"
+      ? "默认 Michael 读考官和对方，Bella 读你的回答。也可以为两位说话人分别选择音色。"
       : "启用后，所配置的外部服务会收到全部朗读文本，包括自动朗读的例句和自定义生词，可能产生费用。";
   const voiceKey = "maple-en-speech-voice:" + service.id;
   for (const { id, label } of service.voices) modelVoice.add(new Option(label, id));
   const saved = lsGet(voiceKey);
   if (service.voices.some((v) => v.id === saved)) modelVoice.value = saved;
+  const partner = $("#partnerVoice");
+  const partnerKey = "maple-en-partner-voice:" + service.id;
+  function updatePair() {
+    const primary = modelVoice.value;
+    const others = availableVoices.filter((v) => v.id !== primary);
+    const auto = partnerVoice(primary, "", availableVoices);
+    const label = others.find((v) => v.id === auto)?.label;
+    partner.replaceChildren(new Option("自动搭配 · " + (label || "默认"), ""));
+    for (const v of others) partner.add(new Option(v.label, v.id));
+    const savedPartner = lsGet(partnerKey);
+    if (others.some((v) => v.id === savedPartner)) partner.value = savedPartner;
+    $("#modelVoiceRow").hidden = !source.value;
+    $("#partnerVoiceRow").hidden = $("#btnTestPair").hidden = !source.value || !others.length;
+  }
+  updatePair();
   modelVoice.onchange = () => {
     stopSpeech();
     lsSet(voiceKey, modelVoice.value);
+    updatePair();
     prefetchSpeech(null, sample);
   };
-  $("#modelVoiceRow").hidden = !source.value;
+  partner.onchange = () => {
+    stopSpeech();
+    lsSet(partnerKey, partner.value);
+  };
+  $("#btnTestPair").onclick = async () => {
+    for (const { en, who } of SCENARIOS[0].lines.slice(0, 2)) {
+      if (!(await speak(en, 1, { who }))) break;
+    }
+  };
   source.onchange = () => {
     stopSpeech();
-    $("#modelVoiceRow").hidden = !source.value;
+    updatePair();
   };
 }

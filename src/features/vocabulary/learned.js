@@ -5,7 +5,7 @@ import { IDIOM_CATS } from "../../content/index.js";
 import { wordDeck, isIdiom } from "./deck.js";
 import { keyOf, IDIOM_LIST, TAGS, pronunciation, matchesWord } from "./catalog.js";
 import { listWord, wordHTML, answerHTML } from "./card.js";
-import { bindExample, cardAudio, exampleText, speakExample } from "./example.js";
+import { bindExample, cardAudio, exampleLine, speakExample } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
 let learnedKind = "all",
@@ -90,7 +90,7 @@ function renderLearned() {
   };
   if (!learnedRevealed) {
     speak(pronunciation(w), 0.9);
-    if (w.ex) prefetchSpeech(exampleText(w));
+    if (w.ex) prefetchSpeech(exampleLine(w));
   }
   renderLearnedList();
 }
