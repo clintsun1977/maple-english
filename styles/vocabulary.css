@@ -147,10 +147,17 @@
 #examProgress {
   font-variant-numeric: tabular-nums;
 }
-#examDialog {
+.exam-links {
+  display: flex;
+  gap: 6px;
   margin-left: auto;
+}
+.exam-links button {
   font-size: 15px;
   font-weight: 600;
+  min-height: 44px;
+}
+#examDialog {
   color: var(--ex);
 }
 #examSections {
@@ -201,16 +208,13 @@
     padding-inline: 1px;
     font-size: 13px;
   }
-  #examSections button:first-child {
-    grid-column: span 2;
-  }
   .exam-heading h2 {
     font-size: 18px;
   }
   .exam-heading {
     gap: 6px;
   }
-  #examDialog {
+  .exam-links button {
     padding: 7px 9px;
     font-size: 14px;
   }

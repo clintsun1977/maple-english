@@ -8,6 +8,7 @@ import exams from "./exams.js";
 import examsMore from "./exams-more.js";
 import firearmsField from "./firearms-field.js";
 import casiField from "./casi-field.js";
+import { oralScenes } from "../vocabulary/topics/oral.js";
 
 export const SCENE_CATS = [
   ["shop", "购物餐饮"], ["health", "医疗健康"], ["home", "住房生活"], ["gov", "银行与政府"],
@@ -18,5 +19,5 @@ export const SCENE_CATS = [
 
 export const SCENARIOS = [
   initial, shoppingHealth, housingGovernment, transportWork, schoolSocial, helpLeisure, exams, examsMore,
-  firearmsField, casiField,
+  firearmsField, casiField, oralScenes,
 ].flat();

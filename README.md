@@ -7,8 +7,8 @@
 在 Safari 打开 [Maple English 网页版](https://clintsun1977.github.io/maple-english/)，输入名字，点「单词」即可听示范。点「显示答案」听例句，点「录音跟读」可检查发音，点「留白跟读」可不开麦自行练习。可在 Safari 里点分享，选择「添加到主屏幕」。无需电脑开机或 API 密钥。
 
 - 默认美式女声 Bella，可在「设置」试听和切换六种美式、英式声音。电脑版和网页版共用 Kokoro-82M v1.0 及同一套英文读法。
-- **第一次打开建议连 Wi-Fi。** 网页会自动在后台准备约 105 MB 的模型和运行文件，再保存约 44 MB 的课程示范。期间可以直接点播。首页和「设置 → 朗读设置」显示进度，看到「模型和课程示范已保存在这台设备」就配置好了。
-- 同一浏览器再次打开会复用本机文件。预存的 Bella 示范覆盖两个考场专栏的词卡、例句和模拟对话，以及全部网络缩写和流行语的词卡与例句。其他新句子或音色由设备现场合成，可能需要几秒，最近 80 条合成的教材音频会保留供复听。
+- **第一次打开建议连 Wi-Fi。** 网页会自动在后台准备约 105 MB 的模型和运行文件，再保存约 58 MB 的课程示范。期间可以直接点播。首页和「设置 → 朗读设置」显示进度，看到「模型和课程示范已保存在这台设备」就配置好了。
+- 同一浏览器再次打开会复用本机文件。预存的 2,428 条 Bella 示范覆盖两个考场专栏的词卡、例句和模拟对话，以及全部网络缩写和流行语的词卡与例句。其他新句子或音色由设备现场合成，可能需要几秒，最近 80 条合成的教材音频会保留供复听。
 - 打开网页仍需联网。清除网站数据、浏览器回收存储空间、使用无痕模式或更换设备时，可能需要重新配置。模型与课程示范按版本分别更新。
 - **打开网页就自动准备跟读。** 首页和「设置 → 录音跟读」可查看进度。首次需额外下载约 530 MB，建议保持网页打开并使用 Wi-Fi。已缓存旧版跟读模型的设备通常只需补约 79 MB。加载期间可以学词和听示范，点跟读只会显示进度。就绪后主动点「录音跟读」才会申请麦克风权限。下载中断时可点「重试加载」，已保存并校验通过的分段会复用。
 - 打开着页面学习时，跟读模型保持就绪。切到其他应用超过三分钟后，网页可能释放空闲模型以节省内存，回来时会自动从缓存重新加载。增强模型启动失败时，仍可用基础词句和音素识别，刷新可重试。
@@ -76,11 +76,13 @@
 
 ## 学习内容
 
-共有 7094 张单词卡、2015 条俗语、1004 句分级听写、100 段生活对话和 28 段考场模拟对话。「CBC 计划」提供新闻听力练习路线。
+共有 7390 张单词卡、2015 条俗语、1004 句分级听写、100 段生活对话和 38 段考场模拟对话。「CBC 计划」提供新闻听力练习路线。
 
 ### 考官怎么问，学员怎么答
 
-侧栏的 [枪牌](https://clintsun1977.github.io/maple-english/#firearms) 和 [CASI](https://clintsun1977.github.io/maple-english/#casi) 各有 14 个场景，每个场景 20 张词卡和 1 段 8 句的对话。专栏集中练习考官指令、追问和考生回答。原有课程术语与缩写仍可在「单词 → 我的词库」里查到。
+侧栏的 [枪牌](https://clintsun1977.github.io/maple-english/#firearms) 和 [CASI](https://clintsun1977.github.io/maple-english/#casi) 各有 19 个场景，每个场景 20 张词卡和 1 段对话。每个专题的 5 段新对话各有 10 轮问答，原有 14 段各有 4 轮。专栏集中练习考官指令、追问和考生回答。原有课程术语与缩写仍可在「单词 → 我的词库」里查到。
+
+点「考官问答」可直接进入 [CASI 学员摸底](https://clintsun1977.github.io/maple-english/#speak/casi-intake/qa) 或 [枪牌实操站听题](https://clintsun1977.github.io/maple-english/#speak/firearms-station/qa)。先听考官提问，尝试自己用英语回答。需要帮助时可以展开中文翻译和新题的「答题提示」。点「听参考回答」对照说法，再点「录音跟读」练示范句的发音。跟读评估针对示范句，自己组织的回答不作内容评分。切换下一问后会重新隐藏答案。问答练习不占每日新词额度，和整段对话共用跟读记录。
 
 1. 选一个场景，在「看词」模式中点英语例句，听带下划线的词在整句里怎么读。
 2. 选「听整句」，先听懂要求，再点「显示答案」对照中文。展开「本组词句」可以搜索例句、逐句播放。
@@ -90,12 +92,12 @@
 
 | 专题 | 词卡数 | 练习内容 |
 | --- | ---: | --- |
-| 加拿大枪牌 | 320 | [加拿大枪支安全课程](https://rcmp.ca/en/firearms/firearms-safety-training-transport-and-storage/safety-courses)基础词 40 张，另有考官口令、部件辨认、安全判断、保管与运输、确认与复述、[考前说明](https://clintsun1977.github.io/maple-english/#firearms/briefing)、看图比较、风险辨识、解释依据、[笔试审题](https://clintsun1977.github.io/maple-english/#firearms/wording)、标识与公告、靶场沟通、证件核对、事件陈述共 280 张 |
-| 单板滑雪 · CASI | 340 | [CASI 一级教练课程](https://members.casi-acms.com/documents/LEVEL%201%20COURSE%20GUIDE_EN.pdf)基础词 60 张，另有示范指令、转弯细节、初学者试讲、地形与带队、观察纠错、[装备调整](https://clintsun1977.github.io/maple-english/#casi/equipment)、缆车动线、平衡示范、因材施教、单脚滑行、[换刃时机](https://clintsun1977.github.io/maple-english/#casi/transition)、雪痕分析、试讲组织、课后复盘共 280 张 |
-| [网络流行语](https://clintsun1977.github.io/maple-english/#vocab/slang) | 100 | 常用流行语、评论反应、夸赞吐槽、短视频日常、社交互动、游戏直播 |
-| [网络缩写](https://clintsun1977.github.io/maple-english/#vocab/chat) | 100 | 常用缩写、日常短信、群聊与论坛、线上协作、社交媒体、游戏组队 |
+| 加拿大枪牌 | 420 | [加拿大枪支安全课程](https://rcmp.ca/en/firearms/firearms-safety-training-transport-and-storage/safety-courses)基础词 40 张，另有考官口令、部件辨认、安全判断、保管与运输、确认与复述、[考前说明](https://clintsun1977.github.io/maple-english/#firearms/briefing)、看图比较、风险辨识、解释依据、[笔试审题](https://clintsun1977.github.io/maple-english/#firearms/wording)、标识与公告、靶场沟通、证件核对、事件陈述、实操站听题、护具检查、看图辨风险、保管责任、[听漏与应变](https://clintsun1977.github.io/maple-english/#speak/firearms-interruption/qa)共 380 张 |
+| 单板滑雪 · CASI | 440 | [CASI 一级教练课程](https://members.casi-acms.com/documents/LEVEL%201%20COURSE%20GUIDE_EN.pdf)基础词 60 张，另有示范指令、转弯细节、初学者试讲、地形与带队、观察纠错、[装备调整](https://clintsun1977.github.io/maple-english/#casi/equipment)、缆车动线、平衡示范、因材施教、单脚滑行、[换刃时机](https://clintsun1977.github.io/maple-english/#casi/transition)、雪痕分析、试讲组织、课后复盘、学员摸底、横滑降试讲、落叶飘试讲、[连弯观察](https://clintsun1977.github.io/maple-english/#speak/casi-linked/qa)、追问与重教共 380 张 |
+| [网络流行语](https://clintsun1977.github.io/maple-english/#vocab/slang) | 148 | 常用流行语、评论反应、夸赞吐槽、短视频日常、社交互动、游戏直播、群聊接话、日常自嘲、追剧与同人、热梗句式 |
+| [网络缩写](https://clintsun1977.github.io/maple-english/#vocab/chat) | 148 | 常用缩写、日常短信、群聊与论坛、线上协作、社交媒体、游戏组队、亲友邀约、论坛发帖、二手交易、影音与追剧 |
 
-在「单词」点「网络缩写」或「网络流行语」，再点「全部分组」即可按场合练习。每个专题保留原有的 40 张常用卡，新设五组，每组 12 张。切换分组不会重置已学记录。
+在「单词」点「网络缩写」或「网络流行语」，再点「全部分组」即可按场合练习。每个专题保留原有的 40 张常用卡，另设九组，每组 12 张。切换分组不会重置已学记录。
 
 考试专题使用原创英语例句，仅供语言学习，不含官方试题。
 

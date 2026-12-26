@@ -20,6 +20,11 @@ export const EXAMS = {
       range: "靶场沟通",
       paperwork: "证件核对",
       reporting: "事件陈述",
+      station: "实操站听题",
+      protection: "护具检查",
+      illustration: "看图辨风险",
+      responsibility: "保管责任",
+      interruption: "听漏与应变",
     },
   },
   casi: {
@@ -39,6 +44,11 @@ export const EXAMS = {
       analysis: "雪痕分析",
       delivery: "试讲组织",
       debrief: "课后复盘",
+      intake: "学员摸底",
+      sideslip: "横滑降试讲",
+      pendulum: "落叶飘试讲",
+      linked: "连弯观察",
+      reteach: "追问与重教",
     },
   },
 };

@@ -21,7 +21,7 @@ await mountViews();
 if (!localServer) {
   const sections = Object.keys(EXAMS.casi.sections).length;
   $("#home .hero-text p").textContent =
-    `枪牌和 CASI 各有 ${sections} 个考场场景。默认 Bella 声音可直接听全部考场词句，点「听整句」练听力。`;
+    `枪牌和 CASI 各有 ${sections} 个考场场景。点「考官问答」听问题，自己回答后再听示范。`;
 }
 if (!canPractice) {
   $$(".practice-only").forEach((el) => (el.hidden = true));
@@ -104,6 +104,7 @@ if (canPractice) initPronunciation(showTab);
 initSettings(() => restoreProfile("home"));
 initLogin(async () => {
   await speechReady;
-  const [tab, detail] = location.hash.slice(1).split("/");
+  const [tab, ...parts] = location.hash.slice(1).split("/");
+  const detail = tab === "speak" ? parts.join("/") : parts[0];
   restoreProfile($$("#tabs button").some((b) => b.dataset.tab === tab) ? tab : "home", detail);
 });

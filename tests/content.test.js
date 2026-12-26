@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import { EXAMS, isExam } from "../src/content/topics.js";
+import { answerHints } from "../src/content/scenarios/answer-hints.js";
 import {
   computeBase,
   examCards,
@@ -28,7 +29,7 @@ test("词库按原学习顺序加载，每张词卡都有释义、音标和双�
   assert.equal(VOCAB_INITIAL, 124);
   assert.equal(VOCAB[0].w, "federal");
   assert.equal(VOCAB[VOCAB_INITIAL].w, "apartment");
-  assert.equal(new Set(VOCAB.map(vocabKey)).size, 7094);
+  assert.equal(new Set(VOCAB.map(vocabKey)).size, 7390);
   for (const word of VOCAB) {
     const key = vocabKey(word);
     const info = EXTRA[key];
@@ -43,7 +44,7 @@ test("四个专题独立计数，缩写保留英文全称和朗读提示", () =>
     counts[tag] = words.length;
     assert.equal(new Set(words.map(vocabKey)).size, words.length);
   }
-  assert.deepEqual(counts, { firearms: 320, casi: 340, slang: 100, chat: 100 });
+  assert.deepEqual(counts, { firearms: 420, casi: 440, slang: 148, chat: 148 });
   assert.equal(EXTRA["chat:lol"].en, "laughing out loud");
   assert.equal(EXTRA["chat:lol"].say, "L O L");
 });
@@ -72,7 +73,7 @@ test("三级听写和情景对话完整，情景 ID 可继续关联学习进度"
     [363, 347, 294],
   );
   assert.ok(DICTATION.every((line) => line.en && line.zh));
-  assert.equal(SCENARIOS.length, 128);
+  assert.equal(SCENARIOS.length, 138);
   assert.equal(new Set(SCENARIOS.map((scene) => scene.id)).size, SCENARIOS.length);
   const categories = new Set(SCENE_CATS.map(([tag]) => tag));
   for (const scene of SCENARIOS) {
@@ -86,9 +87,9 @@ test("三级听写和情景对话完整，情景 ID 可继续关联学习进度"
 
 test("考试专栏每组 20 张，考官与学员轮流对话，词卡能从整句查到", () => {
   for (const [tag, { sections }] of Object.entries(EXAMS)) {
-    assert.equal(examCards(tag).length, 280, tag);
-    assert.equal(Object.keys(sections).length, 14, tag);
-    assert.equal(SCENARIOS.filter((scene) => scene.cat === tag).length, 14, tag);
+    assert.equal(examCards(tag).length, 380, tag);
+    assert.equal(Object.keys(sections).length, 19, tag);
+    assert.equal(SCENARIOS.filter((scene) => scene.cat === tag).length, 19, tag);
     for (const section of Object.keys(sections)) {
       const cards = examCards(tag, section);
       assert.equal(cards.length, 20);
@@ -102,12 +103,34 @@ test("考试专栏每组 20 张，考官与学员轮流对话，词卡能从整�
       const scene = SCENARIOS.find((s) => s.id === tag + "-" + section);
       assert.ok(scene, tag + "-" + section);
       assert.equal(scene.cat, tag);
-      assert.equal(scene.lines.length, 8);
+      assert.equal(scene.lines.length, scene.oral ? 20 : 8);
       scene.lines.forEach(({ who }, i) => assert.equal(who, i % 2 ? "you" : "them"));
     }
   }
   const shared = Object.keys(EXAMS).map((tag) => examCards(tag).find((card) => card.w === "show me"));
   assert.notEqual(vocabKey(shared[0]), vocabKey(shared[1]));
+});
+
+test("新考官问答的每一轮都对应两张词卡，题号和跟读行号一致", () => {
+  for (const tag of Object.keys(EXAMS)) {
+    const groups = SCENARIOS.filter((s) => s.cat === tag && s.oral);
+    assert.equal(groups.length, 5);
+    const unique = new Set();
+    for (const scene of groups) {
+      assert.equal(answerHints[scene.id].length, 10);
+      assert.ok(answerHints[scene.id].every((hint) => hint.trim()));
+      const cards = examCards(tag, scene.id.slice(tag.length + 1));
+      scene.lines.forEach((line, i) => {
+        const card = cards[i];
+        assert.equal(card.line, i);
+        assert.equal(line.en, card.ex);
+        assert.equal(line.zh, extraOf(card).exZh);
+        if (line.who === "them") assert.match(line.en, /\?$/);
+        unique.add(line.en);
+      });
+    }
+    assert.equal(unique.size, 100);
+  }
 });
 
 const recordings = new URL("../server/recordings/", import.meta.url);
@@ -148,7 +171,7 @@ test("网络用语分组、例句、全称搜索和实际朗读文本均可用",
       checkRecording(clips, "af_bella", pronunciation(w));
       checkRecording(clips, "af_bella", w.ex.replace(w.w, pronunciation(w)));
     }
-    assert.deepEqual([...groups.values()], [40, 12, 12, 12, 12, 12]);
+    assert.deepEqual([...groups.values()], [40, ...Array(9).fill(12)]);
   }
   const qa = VOCAB.find((w) => w.tag === "chat" && w.w === "Q&A");
   assert.ok(matchesWord(qa, "qa"));

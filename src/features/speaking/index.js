@@ -6,6 +6,7 @@ import { prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { SCENARIOS, SCENE_CATS } from "../../content/index.js";
 import { EXAMS, isExam } from "../../content/topics.js";
 import { bindPractice, canPractice } from "../shadow/practice.js";
+import { renderInterview } from "./interview.js";
 // ---------- 口语情景 ----------
 // 今日推荐：一个没练过的新情景 + 一个 3 天以上没练的旧情景
 function todayScenes() {
@@ -16,15 +17,26 @@ function todayScenes() {
   )[0];
   return { fresh, old };
 }
-let sceneId = null,
+let openScene,
+  sceneId = null,
   sceneCat = "all",
   hideEn = false,
   playlist = null;
-function renderSpeak(requestedId) {
+function renderSpeak(route = "") {
+  const [requestedId, mode, round] = route.split("/");
   const requested = requestedId && SCENARIOS.find((s) => s.id === requestedId);
   if (requested) {
     sceneId = requested.id;
     sceneCat = requested.cat;
+  }
+  const interview = mode === "qa" && requested && isExam(requested.cat);
+  $("#scenes").hidden = !!interview;
+  const back = $("#backToExam");
+  if (interview) {
+    back.hidden = false;
+    back.textContent = "← 返回" + EXAMS[requested.cat].title + "词卡";
+    renderInterview(requested, Number(round), openScene);
+    return;
   }
   const { fresh, old } = todayScenes();
   if (!sceneId || !SCENARIOS.some((s) => s.id === sceneId)) sceneId = (fresh || old || SCENARIOS[0]).id;
@@ -53,13 +65,13 @@ function renderSpeak(requestedId) {
       .join("")}</div>`;
   const sc = SCENARIOS.find((s) => s.id === sceneId);
   const exam = EXAMS[sc.cat];
-  const back = $("#backToExam");
   back.hidden = !exam;
   if (exam) back.textContent = "← " + exam.title + " · " + exam.sections[sc.id.slice(sc.cat.length + 1)];
   $("#dialog").innerHTML = `
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <h3 style="margin:0">${sc.icon} ${esc(sc.title)}</h3>
       <div class="row">
+        ${exam ? '<button id="startInterview">考官问答</button>' : ""}
         <label class="small"><input type="checkbox" id="hideEn" ${hideEn ? "checked" : ""} style="width:auto"> 隐藏英文（挑战模式）</label>
         <button id="playAll">${playlist ? "■ 停止" : "▶ 整段播放"}</button>
       </div>
@@ -83,6 +95,7 @@ function renderSpeak(requestedId) {
       )
       .join("")}`;
   const lines = sc.lines;
+  if (exam) $("#startInterview").onclick = () => openScene(sc.id + "/qa");
   if (!localServer && !playlist) prefetchSpeech(null, lines[0].en, lines[1]?.en);
   $$("#dialog [data-play]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.play].en)));
   $$("#dialog [data-slow]").forEach((b) => (b.onclick = () => playLine(lines[+b.dataset.slow].en, 0.7)));
@@ -156,6 +169,7 @@ export function resetScene() {
   hideEn = false;
 }
 export function initSpeaking(showTab) {
+  openScene = (route) => showTab("speak", route);
   $("#backToExam").onclick = () => {
     const scene = SCENARIOS.find((s) => s.id === sceneId);
     showTab(scene.cat, scene.id.slice(scene.cat.length + 1));

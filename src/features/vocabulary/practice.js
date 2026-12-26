@@ -31,6 +31,8 @@ function renderFlash() {
     const seen = cards.filter((w) => progress.cards[keyOf(w)]).length;
     $("#examProgress").textContent = `已学 ${seen} / ${cards.length}`;
     $("#examDialog").dataset.section = queue[qPos]?.section || "";
+    const line = queue[qPos]?.line;
+    $("#examQA").dataset.round = line != null ? Math.floor(line / 2) + 1 : "";
   }
   if (qPos >= queue.length) {
     stopSpeech();
@@ -60,7 +62,8 @@ function renderFlash() {
   }
   const w = queue[qPos],
     c = progress.cards[keyOf(w)];
-  const tagName = exam?.sections[w.section] || tagsFor()[w.tag] || w.tag;
+  const role = w.line == null ? "" : w.line % 2 ? " · 参考回答" : " · 考官提问";
+  const tagName = exam ? exam.sections[w.section] + role : tagsFor()[w.tag] || w.tag;
   const isNew = !c;
   const hearSentence = exam && vocabMode === "listen" && !revealed;
   let html = `<span class="tagpill">${isNew ? (isIdiom() ? "🆕 新俗语 · " : "🆕 新词 · ") : "🔁 复习 · "}${esc(tagName)}</span>`;

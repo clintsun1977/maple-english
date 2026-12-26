@@ -1,5 +1,6 @@
 import { VOCAB_SPLIT } from "./catalog.js";
 import { EXAMS, isExam } from "../../content/topics.js";
+import { oralScenes } from "../../content/vocabulary/topics/oral.js";
 import { $, $$ } from "../../core/dom.js";
 import { initLibrary, renderDeck } from "./library.js";
 import { buildQueue, renderFlash, initPractice } from "./practice.js";
@@ -110,6 +111,13 @@ export function initVocabulary(showTab) {
   $("#examDialog").onclick = () => {
     const group = studySection === "all" ? $("#examDialog").dataset.section : studySection;
     showTab("speak", vocabDeck + "-" + (group || Object.keys(EXAMS[vocabDeck].sections)[0]));
+  };
+  $("#examQA").onclick = () => {
+    const round = $("#examQA").dataset.round;
+    const section = round ? $("#examDialog").dataset.section : studySection;
+    const scene =
+      section === "all" ? oralScenes.find((s) => s.cat === vocabDeck).id : vocabDeck + "-" + section;
+    showTab("speak", scene + "/qa" + (round ? "/" + round : ""));
   };
   $("#deckSwitch").addEventListener("click", (e) => {
     const b = e.target.closest("[data-deck]");

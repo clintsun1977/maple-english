@@ -40,6 +40,9 @@ import firearmsMore from "./topics/firearms-more.js";
 import casiMore from "./topics/casi-more.js";
 import firearmsField from "./topics/firearms-field.js";
 import casiField from "./topics/casi-field.js";
+import { oralCards } from "./topics/oral.js";
+import chatExtra from "./topics/chat-extra.js";
+import slangExtra from "./topics/slang-extra.js";
 import chatMore from "./topics/chat-more.js";
 import slangMore from "./topics/slang-more.js";
 
@@ -53,6 +56,7 @@ const cardSets = [
   law, currentAffairs, dailyLife, outdoors, advanced, spoken, firearms, casi, slang,
   chat, ...firearmsExam, ...casiExam, ...firearmsMore, ...casiMore,
   ...firearmsField, ...casiField, ...chatMore, ...slangMore,
+  ...oralCards, ...chatExtra, ...slangExtra,
 ];
 
 export const VOCAB_INITIAL = initial.length;

@@ -1,4 +1,4 @@
-import { vocabKey } from "./topics.js";
+import { EXAMS, vocabKey } from "./topics.js";
 
 // 各数据模块独立解析，不依赖网页加载次序或全局变量。
 function rows(text) {
@@ -27,6 +27,19 @@ export function parseCards(tag, text, section) {
     definitions[vocabKey(word)] = { ipa, en, exZh, say };
   }
   return { words, definitions };
+}
+
+// 每两张口试词卡共用一轮对话。原顺序同时决定跟读记录的行号，与每日复习顺序无关。
+export function parseOral(tag, text, section) {
+  const cards = parseCards(tag, text, section);
+  const lines = cards.words.map((word, i) => {
+    word.line = i;
+    const { exZh } = cards.definitions[vocabKey(word)];
+    return { who: i % 2 ? "you" : "them", en: word.ex, zh: exZh };
+  });
+  const title = (tag === "casi" ? "单板" : "枪牌") + " · " + EXAMS[tag].sections[section];
+  const scene = { id: tag + "-" + section, cat: tag, title, icon: "💬", lines, oral: true };
+  return { ...cards, scene };
 }
 
 // 分组只影响选词范围，已有词卡沿用原专题的学习记录和朗读文本。

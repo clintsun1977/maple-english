@@ -188,6 +188,25 @@ try {
   const newExample = await listen("#examPreview", "首次点播已下载的考场例句");
   assert.equal(newExample.rate, 1);
   assert.ok(newExample.seconds > 2);
+  for (const [tag, section] of [
+    ["casi", "intake"],
+    ["firearms", "station"],
+  ]) {
+    await listen(`#tabs [data-tab=${tag}]`, "进入考场");
+    const prompt = await listen("#examQA", "考官提问");
+    assert.equal(await page.inputValue("#qaScene"), tag + "-" + section);
+    assert.ok(await page.isHidden("#qaAnswer"));
+    await tap("#qaHint summary");
+    assert.ok(await page.isHidden("#qaAnswer"));
+    const answer = await listen("#qaReveal", "参考回答");
+    assert.ok(prompt.seconds > 1 && answer.seconds > 1);
+    assert.ok(await page.isVisible("#qaRecord"));
+    const slow = await listen("#qaSlowAnswer", "慢听回答");
+    assert.equal(slow.rate, 0.8);
+    assert.equal(slow.seconds, answer.seconds);
+    await listen("#qaNext", "考官追问");
+    assert.ok(await page.isHidden("#qaAnswer"));
+  }
   await listen("#tabs [data-tab=vocab]", "返回综合练习");
   for (const [tag, group, word] of [
     ["chat", "线上协作", "FYI"],

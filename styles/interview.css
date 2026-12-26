@@ -1,0 +1,90 @@
+.interview {
+  max-width: 680px;
+  margin: auto;
+}
+.interview-head {
+  margin-bottom: 12px;
+}
+.interview h2 {
+  font-size: 21px;
+  margin: 0;
+}
+#qaScene,
+.interview button {
+  min-height: 44px;
+  padding: 7px 12px;
+}
+#backToExam:has(+ #scenes[hidden]) {
+  margin-bottom: 10px;
+}
+#qaScript,
+#qaNext {
+  margin-left: auto;
+  color: var(--ex);
+  font-weight: 600;
+}
+.interview progress {
+  width: 100%;
+  display: block;
+  height: 6px;
+  margin: 14px 0 4px;
+  accent-color: var(--accent);
+}
+.qa-part {
+  padding: 16px 0;
+}
+.qa-part h3 {
+  font-size: 15px;
+  color: var(--muted);
+}
+.qa-line {
+  font-size: clamp(19px, 3vw, 23px);
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--ex);
+  text-wrap: pretty;
+}
+.qa-line:focus {
+  outline: none;
+}
+.qa-part p,
+.qa-part details {
+  margin: 6px 0 12px;
+}
+.qa-part details {
+  color: var(--muted);
+}
+.qa-part summary {
+  cursor: pointer;
+  padding-block: 7px;
+}
+#qaPrompt,
+#qaAnswer {
+  border-block: 1px solid var(--line);
+}
+#qaPrompt h3,
+#qaAnswer h3,
+#qaRecord {
+  color: var(--accent);
+}
+#qaAnswer .qa-line {
+  color: var(--text);
+}
+.qa-nav {
+  margin: 16px 0 10px;
+}
+@media (max-width: 440px) {
+  #dialog:has(.interview) {
+    padding: 14px;
+  }
+  .interview button {
+    font-size: 15px;
+    padding-inline: 9px;
+  }
+  .qa-part .row {
+    gap: 6px;
+  }
+  #qaRecord {
+    flex: 1 0 auto;
+  }
+}
