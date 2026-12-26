@@ -1,7 +1,7 @@
 import { $, $$, esc, askConfirm, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
 import { lastEx } from "../../core/examples.js";
-import { speak } from "../../speech/index.js";
+import { speak, stopSpeech } from "../../speech/index.js";
 import {
   filtersFor,
   deck,
@@ -17,7 +17,7 @@ import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
 import { exampleLine, sentenceHTML } from "./example.js";
 import { listWord } from "./card.js";
-import { bindReading, readingHTML } from "./pronunciation-guide.js";
+import { bindReading, readingHTML, stopReading } from "./pronunciation-guide.js";
 function renderDeck() {
   const tags = [["all", "全部"], ...filtersFor()];
   $("#deckFilters").innerHTML = tags
@@ -71,6 +71,7 @@ function addWord(w, zh, ex) {
 }
 
 function openAddWord() {
+  stopSpeech();
   $("#addW").value = $("#addZh").value = $("#addEx").value = "";
   $("#addReading").replaceChildren();
   $("#pasteExBox").hidden = !lastEx;
@@ -101,9 +102,13 @@ export function initLibrary(onChange) {
   $$(".add-word-btn").forEach((b) => (b.onclick = openAddWord));
   let previewTimer;
   const preview = $("#addReading");
-  $("#addW").oninput = () => {
+  function clearPreview() {
     clearTimeout(previewTimer);
+    stopReading(preview);
     preview.replaceChildren();
+  }
+  $("#addW").oninput = () => {
+    clearPreview();
     const text = $("#addW").value.trim();
     if (!text) return;
     previewTimer = setTimeout(() => {
@@ -119,8 +124,7 @@ export function initLibrary(onChange) {
     $("#addEx").value = lastEx;
   };
   $("#addDlg").addEventListener("close", () => {
-    clearTimeout(previewTimer);
-    preview.replaceChildren();
+    clearPreview();
     if ($("#addDlg").returnValue !== "ok") return;
     if (addWord($("#addW").value, $("#addZh").value, $("#addEx").value)) {
       toast("已添加到单词，会作为新词出现");

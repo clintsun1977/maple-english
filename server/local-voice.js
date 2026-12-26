@@ -1,6 +1,8 @@
 import { voices } from "../src/speech/voices.js";
 import { installed, modelDir } from "./model-files.js";
 import { forKokoro } from "./pronunciation.js";
+import { generateSyllable } from "./syllable.js";
+import { trimSilence } from "../src/speech/trim.js";
 
 async function loadModel() {
   const { KokoroTTS } = await import("kokoro-js");
@@ -26,14 +28,17 @@ export function localVoice() {
     id: "kokoro",
     label: "Kokoro · 本地神经语音",
     voices,
-    request({ text, voice, signal }) {
+    request({ text, syllable, voice, signal }) {
       // 单模型串行推理，快速翻卡时跳过已取消的任务。
       const job = pending.then(async () => {
         signal.throwIfAborted();
         model ??= await loadModel();
         signal.throwIfAborted();
-        const audio = await model.generate(forKokoro(text), { voice });
+        const audio = syllable
+          ? await generateSyllable(model, syllable, voice)
+          : await model.generate(forKokoro(text), { voice });
         signal.throwIfAborted();
+        if (syllable) audio.audio = trimSilence(audio.audio, audio.sampling_rate);
         return new Response(audio.toBlob());
       });
       pending = job.catch(() => {});

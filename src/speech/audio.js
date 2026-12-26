@@ -31,8 +31,9 @@ export function clearAudioCache() {
   used = 0;
 }
 
-export async function fetchAudio(text, voice, signal, prefetch = false) {
-  const key = JSON.stringify([voice, text]);
+// 原文是字符串，单音节用 { syllable: IPA }。两类输入即使字面相同也不能共用音频。
+export async function fetchAudio(input, voice, signal, prefetch = false) {
+  const key = JSON.stringify([voice, input]);
   const usable = (blob) =>
     blob && (loadAudio !== desktopAudio || prefetch !== "reference" || !compressed.has(blob));
   const audio = cache.get(key);
@@ -41,13 +42,13 @@ export async function fetchAudio(text, voice, signal, prefetch = false) {
     cache.set(key, audio);
     return audio;
   }
-  const raw = await loadAudio(text, voice, signal, prefetch);
+  const raw = await loadAudio(input, voice, signal, prefetch);
   signal.throwIfAborted();
   if (!raw && prefetch === "recorded") return;
   if (usable(cache.get(key))) return cache.get(key);
   const blob =
-    document.querySelector("#speechSource")?.value === "kokoro"
-      ? await questionAudio(text, raw, signal)
+    typeof input === "string" && document.querySelector("#speechSource")?.value === "kokoro"
+      ? await questionAudio(input, raw, signal)
       : raw;
   signal.throwIfAborted();
   if (raw.type === "audio/mp4") compressed.add(blob);
@@ -65,9 +66,9 @@ export async function fetchAudio(text, voice, signal, prefetch = false) {
   return blob;
 }
 
-export async function playAudio({ text, voice, rate, signal, onReady, onPlayback }) {
+export async function playAudio({ input, voice, rate, signal, onReady, onPlayback }) {
   preparePlayback();
-  const blob = await fetchAudio(text, voice, signal);
+  const blob = await fetchAudio(input, voice, signal);
   signal.throwIfAborted();
   onReady();
   const audio = player || new Audio();
@@ -99,8 +100,9 @@ export async function playAudio({ text, voice, rate, signal, onReady, onPlayback
   }
 }
 
-async function desktopAudio(text, voice, signal, mode) {
-  const canPlayClip = mode !== "reference" && new Audio().canPlayType("audio/mp4");
+async function desktopAudio(input, voice, signal, mode) {
+  const word = typeof input === "string";
+  const canPlayClip = word && mode !== "reference" && new Audio().canPlayType("audio/mp4");
   const res = await fetch("/api/speech", {
     method: "POST",
     mode: "same-origin",
@@ -109,7 +111,7 @@ async function desktopAudio(text, voice, signal, mode) {
       "Content-Type": "application/json",
       Accept: canPlayClip ? "audio/mp4, audio/wav" : "audio/wav",
     },
-    body: JSON.stringify({ text, voice }),
+    body: JSON.stringify(word ? { text: input, voice } : { syllable: input.syllable, voice }),
     signal,
   });
   if (!res.ok || !res.headers.get("content-type")?.startsWith("audio/")) {

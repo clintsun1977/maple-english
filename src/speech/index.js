@@ -6,6 +6,7 @@ import { sample, voices, partnerVoice } from "./voices.js";
 import { SCENARIOS } from "../content/scenarios/index.js";
 import { voiceSetupMB } from "./recordings.js";
 import { webAudio, webProgress, prepareWebVoice } from "./web-voice.js";
+import { pauseForLearner, playSyllables } from "./sequence.js";
 
 const unavailable = "本机朗读服务未就绪。请重新启动 Maple English 完整版后刷新重试。";
 let current,
@@ -63,20 +64,6 @@ export function stopSpeech() {
   $("#speechResult").textContent = "";
 }
 
-function pauseForLearner(ms, signal) {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
-}
-
 export function selectedVoice(who) {
   const primary = $("#speechSource").value && $("#modelVoice").value;
   if (!primary || who !== "them") return primary;
@@ -84,7 +71,11 @@ export function selectedVoice(who) {
 }
 
 // 所有朗读共用一个通道，跟读的留白和重播也由同一个任务取消。
-export async function speak(text, rateMul = 1, { rate: override, onPhase, who, onPlayback } = {}) {
+export async function speak(
+  text,
+  rateMul = 1,
+  { rate: override, onPhase, who, onPlayback, reading, onCancel } = {},
+) {
   stopSpeech();
   const voice = selectedVoice(who);
   const preview = document.body.dataset.tab === "settings";
@@ -100,8 +91,9 @@ export async function speak(text, rateMul = 1, { rate: override, onPhase, who, o
   const job = new AbortController();
   current = job;
   const { signal } = job;
+  if (onCancel) signal.addEventListener("abort", onCancel, { once: true });
   const rate = Math.max(0.4, Math.min(2, override ?? progress.settings.rate * rateMul));
-  async function playOnce() {
+  async function playOnce(input = text, speed = rate, onStart) {
     let started;
     const busy = setTimeout(() => {
       if (signal.aborted) return;
@@ -114,14 +106,15 @@ export async function speak(text, rateMul = 1, { rate: override, onPhase, who, o
     };
     try {
       await playAudio({
-        text,
+        input,
         voice,
-        rate,
+        rate: speed,
         signal,
         onPlayback,
         onReady() {
           started = performance.now();
           ready();
+          onStart?.();
         },
       });
       return performance.now() - started;
@@ -130,6 +123,14 @@ export async function speak(text, rateMul = 1, { rate: override, onPhase, who, o
     }
   }
   try {
+    if (reading) {
+      await playSyllables(text, reading, {
+        signal,
+        play: playOnce,
+        preload: (input) => fetchAudio(input, voice, signal, true),
+      });
+      return !signal.aborted;
+    }
     onPhase?.("listen");
     const duration = await playOnce();
     if (onPhase && !signal.aborted) {

@@ -108,8 +108,11 @@ function split(part, generated) {
     tokens.push(token);
   }
   return groups.map(({ start, strong }, i) => {
-    const syllable = spelling(tokens.slice(start, groups[i + 1]?.start));
-    return { text: strong ? syllable.toUpperCase() : syllable, strong };
+    const phones = tokens.slice(start, groups[i + 1]?.start);
+    const syllable = spelling(phones);
+    // 拼读提示只用于显示。合成时保留音素，避免把 STEE、er 等提示当作新单词。
+    const ipa = (strong ? "ˈ" : "") + phones.join("");
+    return { text: strong ? syllable.toUpperCase() : syllable, strong, ipa };
   });
 }
 

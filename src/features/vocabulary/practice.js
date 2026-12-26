@@ -8,7 +8,7 @@ import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday, vocabDeck } 
 import { nextState, ivLabel, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML } from "./card.js";
-import { bindReading } from "./pronunciation-guide.js";
+import { bindReading, stopReading } from "./pronunciation-guide.js";
 import {
   bindExample,
   cardAudio,
@@ -29,6 +29,7 @@ function buildQueue() {
 function renderFlash() {
   if (qPos >= queue.length) buildQueue();
   const el = $("#flash");
+  stopReading(el);
   const nNew = queue.slice(qPos).filter((w) => !progress.cards[keyOf(w)]).length;
   $("#vocabQueueInfo").textContent =
     queue.length > qPos ? `剩余 ${queue.length - qPos} 张（新词 ${nNew}）` : "";

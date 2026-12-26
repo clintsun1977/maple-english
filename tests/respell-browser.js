@@ -1,4 +1,4 @@
-// 构建电脑版后运行。语音接口返回原请求，便于核对播放器确实收到了完整词和慢速倍率。
+// 构建电脑版后运行。语音接口回传请求，按播放器实际播出的次序核对音素、整词和倍率。
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
@@ -38,13 +38,16 @@ try {
     return route.abort();
   });
   await page.addInitScript(() => {
-    window.slowWords = [];
+    window.spoken = [];
     HTMLMediaElement.prototype.play = async function () {
-      if (Math.abs(this.playbackRate - 0.7) < 0.001) {
-        const request = await (await fetch(this.src)).json();
-        window.slowWords.push(request.text);
-      }
-      this.onended?.();
+      const rate = Number(this.playbackRate.toFixed(3));
+      // 翻卡自动播放也走同一通道。只暂停拆读和慢听，便于逐步检查高亮和取消。
+      if (rate !== 0.7 && rate !== 1) return this.onended?.();
+      this.onerror = null; // 回传的 JSON 无需由浏览器真的解码。
+      const request = await (await fetch(this.src)).json();
+      if (rate === 1 && /[.?!]$/.test(request.text)) return this.onended?.();
+      window.spoken.push({ ...request, rate });
+      window.clip = this;
     };
   });
 
@@ -53,52 +56,103 @@ try {
     if (process.env.MAPLE_SNAPSHOTS)
       await page.screenshot({ path: ".packaging/respell-" + name + ".png", scale: "css" });
   };
-  const guide = async (card, word, spoken = word) => {
-    assert.equal(await page.innerText(card + " .word"), word);
-    const button = page.locator(card + " button.pronunciation-guide");
-    await button.waitFor();
-    if (word === "federal") {
-      assert.match(await button.locator("strong").first().innerText(), /fed/i);
-      assert.match(await button.innerText(), /fed.*er.*l/is);
-    }
+  const guide = async (card, word, sounds) => {
+    if (card !== "#addReading") assert.equal(await page.innerText(card + " .word"), word);
+    const box = page.locator(card + " .pronunciation-guide");
+    await box.waitFor();
+    assert.equal((await box.locator(".pronunciation-sounds").textContent()).trim(), sounds);
+    assert.deepEqual(await box.locator("button.syllable").allTextContents(), sounds.split(/[· ]/));
+    if (/[A-Z]/.test(sounds))
+      assert.equal(await box.locator("strong").first().textContent(), sounds.match(/[A-Z]+/)[0]);
     assert.ok(
-      await button.evaluate((el) => {
-        const box = el.getBoundingClientRect();
-        return box.left >= 0 && box.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1;
-      }),
-      word + " 的分音节提示应在屏幕内完整显示",
+      await box.evaluate((el) =>
+        [el, ...el.querySelectorAll("button")].every((item) => {
+          const rect = item.getBoundingClientRect();
+          return (
+            rect.width > 0 &&
+            rect.left >= -1 &&
+            rect.right <= innerWidth + 1 &&
+            item.scrollWidth <= item.clientWidth + 1
+          );
+        }),
+      ),
+      word + " 的分音节提示和播放按钮应在屏幕内完整显示",
     );
-    const count = await page.evaluate(() => window.slowWords.length);
-    await button.tap();
-    await page.waitForFunction((before) => window.slowWords.length > before, count);
-    assert.equal(await page.evaluate(() => window.slowWords.at(-1)), spoken);
+  };
+
+  let played = 0;
+  const expectClip = async (request, rate = 0.7) => {
+    await page.waitForFunction((n) => window.spoken.length > n, played);
+    const { voice, ...clip } = await page.evaluate((n) => window.spoken[n], played++);
+    assert.ok(voice);
+    assert.deepEqual(clip, { ...request, rate });
+  };
+  const finish = () => page.evaluate(() => window.clip.onended());
+  const slow = async (card, text) => {
+    await tap(card + " .pronunciation-slow");
+    await expectClip({ text });
+    await finish();
+  };
+  const syllable = async (card, i, ipa) => {
+    await expectClip({ syllable: ipa });
+    const buttons = page.locator(card + " button.syllable");
+    assert.deepEqual(
+      await buttons.evaluateAll((items) => items.map((el) => el.classList.contains("is-playing"))),
+      Array.from({ length: await buttons.count() }, (_, j) => i === j),
+    );
+  };
+  const point = async (card, i, ipa) => {
+    await page
+      .locator(card + " button.syllable")
+      .nth(i)
+      .tap();
+    await syllable(card, i, ipa);
+    await finish();
+    await page.waitForSelector(card + " button.syllable.is-playing", { state: "hidden" });
+  };
+  const sequence = async (card, text, parts) => {
+    await tap(card + " .pronunciation-sequence");
+    for (const [i, ipa] of parts.entries()) {
+      await syllable(card, i, ipa);
+      await finish();
+    }
+    await expectClip({ text }, 1);
+    await finish();
+    await page.waitForSelector(card + " .is-playing", { state: "hidden" });
   };
 
   await page.goto(url + "#vocab");
   await page.fill("#loginName", "word-guide");
   await tap("#loginForm button");
   await page.waitForSelector("#fReveal");
-  await guide("#flash", "federal");
+  await guide("#flash", "federal", "FED·er·uhl");
   await capture("federal");
+  await slow("#flash", "federal");
+  await point("#flash", 1, "ər");
+  await sequence("#flash", "federal", ["ˈfɛd", "ər", "əl"]);
+  await tap("#flash .pronunciation-sequence");
+  await syllable("#flash", 0, "ˈfɛd");
+  // 首段结束后让播放器先进入音节间隔，在下一轮事件循环点停止。
+  await page.evaluate(() => {
+    window.clip.onended();
+    setTimeout(() => document.querySelector("#flash .pronunciation-sequence").click(), 0);
+  });
+  await page.waitForTimeout(1000);
+  assert.equal(await page.evaluate(() => window.spoken.length), played, "间隔中停止后不能再播下一段");
+  assert.equal(await page.locator("#flash .is-playing").count(), 0);
   assert.ok(await page.isVisible("#fReveal"));
   await tap("#btnAddWord");
   await page.fill("#addW", "Steven");
-  const previewSounds = page.locator("#addReading .pronunciation-sounds");
-  await previewSounds.waitFor();
-  assert.equal(await previewSounds.innerText(), "STEE·vuhn");
+  await guide("#addReading", "Steven", "STEE·vuhn");
   await capture("steven");
-  await tap("#addReading .pronunciation-guide");
-  await page.waitForFunction(() => window.slowWords.at(-1) === "Steven");
+  await point("#addReading", 0, "ˈsti");
+  await sequence("#addReading", "Steven", ["ˈsti", "vən"]);
+  await slow("#addReading", "Steven");
   await page.fill("#addW", "Canada");
-  await page.waitForFunction(
-    () => document.querySelector("#addReading .pronunciation-sounds")?.textContent === "KAN·uh·duh",
-  );
+  await guide("#addReading", "Canada", "KAN·uh·duh");
   await page.fill("#addW", "lol");
-  await page.waitForFunction(
-    () => document.querySelector("#addReading .pronunciation-sounds")?.textContent === "el oh EL",
-  );
-  await tap("#addReading .pronunciation-guide");
-  await page.waitForFunction(() => window.slowWords.at(-1) === "L O L");
+  await guide("#addReading", "lol", "el oh EL");
+  await slow("#addReading", "L O L");
   await page.fill("#addW", "");
   assert.equal(await page.locator("#addReading button").count(), 0);
   await tap('#addDlg button[value="cancel"]');
@@ -106,26 +160,46 @@ try {
   assert.equal(await page.locator("#flash .pronunciation-guide").count(), 0);
   assert.doesNotMatch(await page.innerText("#flash"), /fed/i);
   await tap("#fReveal");
-  await guide("#flash", "federal");
+  await guide("#flash", "federal", "FED·er·uhl");
+  await point("#flash", 2, "əl");
   await capture("revealed");
   await tap('#vocabDock [data-q="2"]');
   assert.equal(await page.locator("#flash .pronunciation-guide").count(), 0);
 
   await tap('#tabs [data-tab="learned"]');
-  await guide("#learnedFlash", "federal");
+  await guide("#learnedFlash", "federal", "FED·er·uhl");
+  await point("#learnedFlash", 1, "ər");
   await tap("#lReveal");
-  await guide("#learnedFlash", "federal");
+  await guide("#learnedFlash", "federal", "FED·er·uhl");
+  await slow("#learnedFlash", "federal");
 
   await tap('#tabs [data-tab="vocab"]');
   await tap('#vocabMode [data-mode="read"]');
-  await tap('#studyTopics [data-topic="chat"]');
-  await guide("#flash", "LOL", "L O L");
-  await page.setViewportSize({ width: 1180, height: 820 });
+  for (const size of [
+    { width: 375, height: 780 },
+    { width: 1180, height: 820 },
+  ]) {
+    await page.setViewportSize(size);
+    await tap('#studyTopics [data-topic="slang"]');
+    await guide("#flash", "meme", "meem");
+    await point("#flash", 0, "mim");
+    await tap('#studyTopics [data-topic="chat"]');
+    await guide("#flash", "LOL", "el oh EL");
+    await slow("#flash", "L O L");
+    await tap("#flash .pronunciation-sequence");
+    await syllable("#flash", 0, "ɛl");
+    await tap('#studyTopics [data-topic="slang"]');
+    await page.waitForFunction(() => !window.clip.onended);
+    await point("#flash", 0, "mim");
+    await tap('#studyTopics [data-topic="chat"]');
+  }
   await tap("#fReveal");
-  await guide("#flash", "LOL", "L O L");
+  await guide("#flash", "LOL", "el oh EL");
+  await point("#flash", 2, "ˈɛl");
   await capture("chat");
+  assert.equal(await page.evaluate(() => window.spoken.length), played);
   assert.deepEqual(errors, []);
-  console.log("PASS 新词音节和重音、听词隐藏、已学复习、缩写慢听及窄屏显示");
+  console.log("PASS 单独点读、逐音节慢读和整词原速、间隔取消、切卡、听词、已学和手机平板布局");
 } finally {
   await browser?.close();
   await server.close();

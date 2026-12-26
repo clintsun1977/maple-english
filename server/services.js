@@ -2,6 +2,7 @@ import { asrRoute } from "./asr-route.js";
 import { coachRoute } from "./coach.js";
 import { isLocalRequest, json } from "./http.js";
 import { localVoice } from "./local-voice.js";
+import { installed } from "./model-files.js";
 import { phoneticsRoute } from "./phonetics.js";
 import { createProvider } from "./providers.js";
 import { scoreRoute } from "./score-route.js";
@@ -24,7 +25,9 @@ function speech(env) {
   const provider = env.TTS_PROVIDER?.trim().toLowerCase() || "kokoro";
   try {
     const service = ["kokoro", "browser"].includes(provider) ? localVoice() : createProvider(env);
-    return speechRoute(service);
+    // 外部接口只读原文。单音节始终用设备上的 Kokoro，避免把音标直接发给文字朗读接口。
+    const syllables = service.id === "kokoro" ? service : installed() ? localVoice() : null;
+    return speechRoute(service, "", syllables);
   } catch (error) {
     return speechRoute(null, error.message);
   }

@@ -142,6 +142,12 @@ async function checkModels() {
   assert.equal(speech.id, "kokoro");
   const listen = await (await request("/api/listen")).json();
   assert.ok(listen.enabled && listen.phonemes);
+  for (const syllable of ["ˈsti", "vən", "i"]) {
+    const clip = await request("/api/speech", { syllable, voice: "af_bella" });
+    const samples = samples16k(Buffer.from(await clip.arrayBuffer()));
+    assert.ok(samples.every(Number.isFinite) && samples.some((value) => Math.abs(value) > 0.01), syllable);
+  }
+  console.log("PASS 本机重读、弱读和独立元音合成");
   const text = "When did you get back?";
   const audio = await request("/api/speech", { text, voice: "am_fenrir" });
   assert.match(audio.headers.get("content-type"), /audio\/wav/);

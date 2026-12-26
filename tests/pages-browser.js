@@ -68,7 +68,7 @@ try {
     window.Worker = class extends worker {
       constructor(...args) {
         super(...args);
-        if (!String(args[0]).endsWith("/worker.js")) return;
+        if (!new URL(args[0], document.baseURI).pathname.endsWith("/worker.js")) return;
         this.addEventListener("message", ({ data }) => {
           if (data.type !== "progress") window.events.push([data.type, data.blob?.size, data.message]);
         });

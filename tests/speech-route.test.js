@@ -164,6 +164,37 @@ test("只有选择本机 Kokoro 的播放器复用同音色示范，评分和新
   assert.equal(calls, 4);
 });
 
+test("音节点读只使用本地模型，区分单音节和整词，严格校验输入", async () => {
+  const calls = [];
+  const local = {
+    id: "kokoro",
+    voices: [{ id: "af_bella" }, { id: "bm_george" }],
+    request: ({ voice, syllable, text }) => {
+      calls.push({ voice, syllable, text });
+      return response("audio/wav");
+    },
+  };
+  const route = speechRoute(local);
+  const part = { voice: "bm_george", syllable: "ˈsti" };
+  assert.equal((await call(route, { body: part })).status, 200);
+  for (const body of [
+    { ...part, text: "Steven" },
+    { ...part, syllable: null },
+    { ...part, voice: "unknown" },
+    { ...part, syllable: "ˈstivən" },
+    { ...part, syllable: "STEE" },
+  ])
+    assert.equal((await call(route, { body })).status, 400);
+  const remote = provider(() => assert.fail("音节不能传给外部服务"));
+  const body = { ...part, voice: "clara" };
+  assert.equal((await call(speechRoute(remote), { body })).status, 503);
+  assert.equal((await call(speechRoute(remote, "", local), { body })).status, 200);
+  assert.deepEqual(calls, [
+    { ...part, text: undefined },
+    { ...part, text: undefined, voice: "af_bella" },
+  ]);
+});
+
 test("屏蔽上游错误，拒绝空音频、伪装为成功的 JSON 及超限数据", async () => {
   for (const request of [
     () => {

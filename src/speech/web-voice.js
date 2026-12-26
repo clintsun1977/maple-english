@@ -75,7 +75,7 @@ function processNext() {
     }
     running = job;
     timer = setTimeout(() => fail(new Error("语音合成超时")), 60000);
-    worker.postMessage({ text: job.text, voice: job.voice });
+    worker.postMessage({ text: job.text, syllable: job.syllable, voice: job.voice });
     break;
   }
 }
@@ -84,7 +84,8 @@ function startWorker() {
   if (worker) return;
   status("正在检查本机语音模型… 可以先听双人考场示范。");
   try {
-    worker = new Worker(asset("worker.js"), { type: "module" });
+    // 新消息可传单音节，避免复用只接受文本的旧版脚本。模型缓存仍按原版本读取。
+    worker = new Worker(asset("worker.js?v=2"), { type: "module" });
     timer = setTimeout(() => fail(new Error("语音模型下载超时")), 300000);
     worker.onerror = () => fail(new Error("语音模型加载失败"));
     worker.onmessage = ({ data }) => {
@@ -116,8 +117,9 @@ function startWorker() {
   }
 }
 
-function synthesize(text, voice, signal, warm) {
-  const same = (job) => job && job.text === text && job.voice === voice;
+function synthesize(input, voice, signal, warm) {
+  const { text, syllable } = typeof input === "string" ? { text: input } : input;
+  const same = (job) => job && job.text === text && job.syllable === syllable && job.voice === voice;
   const existing = same(running) ? running : waiting.find(same);
   if (existing) {
     existing.signals.push(signal);
@@ -136,7 +138,7 @@ function synthesize(text, voice, signal, warm) {
       job.reject(new DOMException("已取消", "AbortError"));
     }
   }
-  const job = { text, voice, warm, signals: [signal] };
+  const job = { text, syllable, voice, warm, signals: [signal] };
   job.result = new Promise((resolve, reject) => Object.assign(job, { resolve, reject }));
   if (warm) waiting.push(job);
   else waiting.unshift(job);
@@ -151,11 +153,13 @@ export function prepareWebVoice() {
   setTimeout(startWorker, 350);
 }
 
-export async function webAudio(text, voice, signal, prefetch) {
+export async function webAudio(input, voice, signal, prefetch) {
+  // 音节直接按音素合成，只在当前标签页缓存，不查整词录音。
+  if (typeof input !== "string") return synthesize(input, voice, signal, false);
   const warm = prefetch === true || prefetch === "recorded";
   if (!warm) foreground++;
   try {
-    return await loadAudio(text, voice, signal, prefetch);
+    return await loadAudio(input, voice, signal, prefetch);
   } finally {
     if (!warm) {
       foreground--;

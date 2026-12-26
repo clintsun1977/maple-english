@@ -3,6 +3,7 @@ import { runtime } from "./runtime.js";
 import { KokoroTTS } from "kokoro-js";
 import { env } from "@huggingface/transformers";
 import { forKokoro } from "../server/pronunciation.js";
+import { generateSyllable } from "../server/syllable.js";
 import { trimSilence } from "../src/speech/trim.js";
 import { readCached, saveModel } from "../src/speech/voice-cache.js";
 
@@ -66,10 +67,12 @@ async function load() {
 
 const ready = load();
 ready.catch((error) => self.postMessage({ type: "failed", message: error.message }));
-self.onmessage = async ({ data: { text, voice } }) => {
+self.onmessage = async ({ data: { text, syllable, voice } }) => {
   try {
     const model = await ready;
-    const audio = await model.generate(forKokoro(text), { voice });
+    const audio = syllable
+      ? await generateSyllable(model, syllable, voice)
+      : await model.generate(forKokoro(text), { voice });
     audio.audio = trimSilence(audio.audio, audio.sampling_rate);
     self.postMessage({ type: "audio", blob: audio.toBlob() });
   } catch (error) {

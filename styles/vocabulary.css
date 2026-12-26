@@ -57,57 +57,91 @@
   align-items: center;
   align-self: center;
   max-width: 100%;
-  gap: 5px;
-  padding: 8px 16px;
-  border: 1px solid color-mix(in srgb, var(--ex) 20%, transparent);
-  background: color-mix(in srgb, var(--ex) 5%, var(--card));
-  border-radius: 13px;
+  gap: 6px;
   line-height: 1.3;
 }
 #addReading {
   text-align: center;
   min-width: 0;
 }
-.pronunciation-guide:hover {
-  border-color: var(--ex);
-}
 .pronunciation-sounds {
   max-width: 100%;
-  font-weight: 500;
   font-size: 21px;
-  word-spacing: 0.38em;
+  font-weight: 500;
+  word-spacing: 0.45em;
   text-wrap: balance;
-  overflow-wrap: anywhere;
 }
 .pronunciation-part {
   display: inline-block;
   max-width: 100%;
   vertical-align: top;
 }
-.pronunciation-part strong {
+.syllable {
+  max-width: 100%;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 5px 11px;
+  margin-block: 2px;
   color: var(--ex);
-  font-weight: 750;
+  background: color-mix(in srgb, var(--ex) 6%, var(--card));
+  border-color: color-mix(in srgb, var(--ex) 23%, transparent);
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.syllable strong {
+  font-weight: 800;
 }
 .syllable-dot {
   color: var(--muted);
-  padding-inline: 0.17em;
+  padding-inline: 0.14em;
+  vertical-align: middle;
 }
 .pronunciation-note {
   color: var(--muted);
   font-size: 13px;
-  font-weight: 500;
 }
-.pronunciation-note span {
-  display: inline-block;
+.pronunciation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  max-width: 100%;
+}
+.pronunciation-actions button {
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 38px;
+  padding: 7px 11px;
   color: var(--ex);
-  margin-left: 12px;
+}
+.pronunciation-actions .pronunciation-sequence {
+  min-width: 108px;
+  color: var(--card);
+  background: var(--ex);
+  border-color: var(--ex);
+}
+.syllable:hover,
+.pronunciation-actions button:hover {
+  border-color: var(--ex);
+}
+.syllable.is-playing,
+.pronunciation-sequence[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--card);
 }
 @media (max-width: 600px) {
-  .pronunciation-guide {
-    padding: 7px 11px;
+  .flash:has(.pronunciation-guide) {
+    gap: 7px;
   }
   .pronunciation-sounds {
     font-size: 19px;
+  }
+  .syllable {
+    padding-inline: 8px;
+  }
+  .pronunciation-actions button {
+    padding-inline: 8px;
   }
 }
 .flash .en-def {

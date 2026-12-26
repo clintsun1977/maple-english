@@ -5,7 +5,7 @@ import { IDIOM_CATS } from "../../content/index.js";
 import { wordDeck, isIdiom } from "./deck.js";
 import { keyOf, IDIOM_LIST, TAGS, pronunciation, matchesWord } from "./catalog.js";
 import { listWord, wordHTML, answerHTML } from "./card.js";
-import { bindReading } from "./pronunciation-guide.js";
+import { bindReading, stopReading } from "./pronunciation-guide.js";
 import { bindExample, cardAudio, exampleLine, speakExample } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
@@ -36,6 +36,7 @@ function renderLearned() {
   const el = $("#learnedFlash"),
     dock = $("#learnedDock"),
     n = learnedOrder.length;
+  stopReading(el);
   $("#learnedInfo").textContent = n ? `第 ${learnedPos + 1} / ${n} 个` : "";
   const spacer = `<button class="dock-spacer" tabindex="-1" aria-hidden="true">·</button>`;
   if (!n) {

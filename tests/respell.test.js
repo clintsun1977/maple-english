@@ -8,8 +8,8 @@ const display = (groups) => groups.map((group) => group.map((s) => s.text).join(
 test("Steven 的 st 连读，长元音 ee 合在第一音节", () => {
   const expected = [
     [
-      { text: "STEE", strong: true },
-      { text: "vuhn", strong: false },
+      { text: "STEE", strong: true, ipa: "ˈsti" },
+      { text: "vuhn", strong: false, ipa: "vən" },
     ],
   ];
   assert.deepEqual(respell("/ˈstiːvən/"), expected);
