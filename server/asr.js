@@ -38,7 +38,7 @@ export async function transcribe(samples, signal) {
       .replace(/<[^>]*>/g, "")
       .trim()
       .toLowerCase();
-    return text || retryTranscript(input.input_values.data, signal);
+    return text || retryTranscript(samples, signal);
   });
   pending = job.then(
     () => {},

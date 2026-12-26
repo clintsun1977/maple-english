@@ -1,6 +1,7 @@
 // 在 npm run setup:all 后运行。仅 Windows 单文件安装测试联网获取程序及依赖。
 import assert from "node:assert/strict";
 import { samples16k } from "./voice-sample.js";
+import { retryTranscript } from "../server/asr-retry.js";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -152,6 +153,12 @@ async function checkModels() {
   );
   const recording = encodePCM(samples);
   const heard = await (await request("/api/listen", recording)).json();
+  const retry = await retryTranscript(
+    Float32Array.from(new Int16Array(recording), (v) => v / 32768),
+    AbortSignal.timeout(30000),
+  );
+  assert.match(retry, /\bwhen\b.*\bback\b/i, "原始语音重新分帧后应能识别测试例句");
+  console.log("PASS 独立标准化及本机复核", retry);
   assert.match(
     heard.text,
     /\bwhen\b.*\bback\b/i,

@@ -1,3 +1,11 @@
+// Wav2Vec2 英文识别输入。音素模型自带标准化，要使用原始信号。
+export function normalizeSpeech(samples) {
+  const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+  const variance = samples.reduce((sum, value) => sum + (value - mean) ** 2, 0) / samples.length;
+  const scale = Math.sqrt(variance + 1e-7);
+  return samples.map((value) => (value - mean) / scale);
+}
+
 export function labelsFor(vocab) {
   const labels = [];
   for (const [symbol, id] of Object.entries(vocab)) labels[id] = symbol;

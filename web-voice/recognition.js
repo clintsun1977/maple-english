@@ -1,14 +1,6 @@
 /* global MAPLE_ASR_VOCAB, MAPLE_PHONES_VOCAB */
 import { InferenceSession, Tensor } from "onnxruntime-web/wasm";
-import { decodePhones, decodeTranscript, labelsFor } from "../src/features/shadow/ctc.js";
-
-// 与电脑版 Wav2Vec2FeatureExtractor 保持一致。音素模型内置标准化，必须保留原样本。
-function normalized(samples) {
-  const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
-  const variance = samples.reduce((sum, value) => sum + (value - mean) ** 2, 0) / samples.length;
-  const scale = Math.sqrt(variance + 1e-7);
-  return samples.map((value) => (value - mean) / scale);
-}
+import { decodePhones, decodeTranscript, labelsFor, normalizeSpeech } from "../src/features/shadow/ctc.js";
 
 export async function createRecognizer(kind, bytes) {
   if (kind !== "asr" && kind !== "phones") throw new Error("未知的语音模型。");
@@ -24,7 +16,7 @@ export async function createRecognizer(kind, bytes) {
     if (!(samples instanceof Float32Array) || samples.length > 320000 || !samples.every(Number.isFinite))
       throw new RangeError("录音格式错误。");
     if (samples.length < 1600 || !samples.some((x) => Math.abs(x) > 0.001)) return phones ? [] : "";
-    const input = new Tensor("float32", phones ? samples : normalized(samples), [1, samples.length]);
+    const input = new Tensor("float32", phones ? samples : normalizeSpeech(samples), [1, samples.length]);
     const { logits } = await session.run(phones ? { audio: input } : { input_values: input });
     return phones ? decodePhones(logits, labels) : decodeTranscript(logits, labels);
   }
