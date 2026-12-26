@@ -2,13 +2,13 @@ import { $, $$, esc, askConfirm, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
 import { lastEx } from "../../core/examples.js";
 import { speak } from "../../speech/index.js";
-import { tagsFor, deck, wordDeck, deckFilter, filterDeck, vocabDeck } from "./deck.js";
+import { filtersFor, deck, wordDeck, deckFilter, filterDeck, vocabDeck } from "./deck.js";
 import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
 import { sentenceHTML } from "./example.js";
 import { listWord } from "./card.js";
 function renderDeck() {
-  const tags = [["all", "全部"], ...Object.entries(tagsFor())];
+  const tags = [["all", "全部"], ...filtersFor()];
   $("#deckFilters").innerHTML = tags
     .map(([k, n]) => `<button data-f="${k}" class="${k === deckFilter ? "active" : ""}">${n}</button>`)
     .join("");

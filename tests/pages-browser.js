@@ -90,6 +90,12 @@ try {
   const packs = () => requests.filter((url) => /\/course-[a-f0-9]+\.bin$/.test(url)).length;
   const generatedCount = () => page.evaluate(() => window.events.filter(([type]) => type === "audio").length);
   await listen("#tabs [data-tab=vocab]", "单词");
+  assert.ok(await page.isVisible("#tabs [data-tab=casi] + [data-tab=firearms] + [data-tab=cbc]"));
+  assert.deepEqual(
+    await page.locator("#studyTopics button").evaluateAll((buttons) => buttons.map((b) => b.dataset.topic)),
+    ["all", "slang", "chat"],
+  );
+  assert.equal(await page.locator("#deckFilters [data-f=casi], #deckFilters [data-f=firearms]").count(), 0);
   assert.equal(await page.innerText("#flash .word"), "federal");
   const first = await listen("#fReveal", "例句");
   assert.ok(first.seconds > 2);

@@ -1,4 +1,4 @@
-import { examCards, VOCAB_SPLIT } from "./catalog.js";
+import { VOCAB_SPLIT } from "./catalog.js";
 import { EXAMS, isExam } from "../../content/topics.js";
 import { $, $$ } from "../../core/dom.js";
 import { initLibrary, renderDeck } from "./library.js";
@@ -66,14 +66,13 @@ export function initVocabulary(showTab) {
   const topicBar = $("#studyTopics");
   topicBar.innerHTML = [["all", "综合练习"], ...topics]
     .map(([tag, name]) => {
-      const size = isExam(tag) ? examCards(tag).length : VOCAB_SPLIT.groups[tag]?.length;
-      return `<button data-topic="${tag}">${EXAMS[tag]?.title || name}${size ? ` <small>${size}</small>` : ""}</button>`;
+      const size = VOCAB_SPLIT.groups[tag]?.length;
+      return `<button data-topic="${tag}">${name}${size ? ` <small>${size}</small>` : ""}</button>`;
     })
     .join("");
   topicBar.addEventListener("click", (e) => {
     const b = e.target.closest("[data-topic]");
     if (!b || b.dataset.topic === studyTopic) return;
-    if (isExam(b.dataset.topic)) return showTab(b.dataset.topic);
     if (isExam(vocabDeck)) return showTab("vocab");
     selectTopic(b.dataset.topic);
     renderVocabulary();

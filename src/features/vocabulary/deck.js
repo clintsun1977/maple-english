@@ -16,7 +16,12 @@ const newToday = () => (isIdiom() ? today().nwI || 0 : today().nw);
 let studyTopic = "all";
 const studyDeck = () => (studyTopic === "all" || isExam(vocabDeck) ? deck() : VOCAB_SPLIT.groups[studyTopic]);
 
-const topics = Object.entries(VOCAB_TOPICS).filter(([tag]) => VOCAB_SPLIT.groups[tag]?.length);
+// 考试各有独立导航。保留完整的 TAGS 给词卡和已学记录显示分类。
+const wordFilters = Object.entries(TAGS).filter(([tag]) => !isExam(tag));
+const filtersFor = () => (isIdiom() ? Object.entries(IDIOM_CATS) : wordFilters);
+const topics = wordFilters.filter(
+  ([tag]) => Object.hasOwn(VOCAB_TOPICS, tag) && VOCAB_SPLIT.groups[tag]?.length,
+);
 let deckFilter = "all";
 
 export function setFocus(focus) {
@@ -39,6 +44,7 @@ export {
   wordDeck,
   deck,
   tagsFor,
+  filtersFor,
   perDay,
   newToday,
   studyTopic,
