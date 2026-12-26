@@ -180,3 +180,24 @@ test("实测示范不依赖学习者发音，能在录音完成前覆盖预读�
   assert.equal(cues[1].tone, "rise");
   assert.equal(cues[2].tone, "fall");
 });
+
+test("sliding 中间短暂丢失基频时，两个元音方向相反仍可标出，只有一个可靠元音时不猜", () => {
+  const data = setup([even, down, even], [even, up, even], ["Try", "sliding", "now"]);
+  const {
+    reference: r,
+    recording: m,
+    result: { sounds: s },
+  } = data;
+  const a = s.alignment[1];
+  const at = (audio, offset) => audio.ratings[1].start + offset / 50;
+  Object.assign(a, { refTime: at(r, 3), userTime: at(m, 4), nuclei: 2 });
+  s.alignment.splice(2, 0, { ...a, refTime: at(r, 11), userTime: at(m, 14), nucleus: 2 });
+  const start = Math.round(at(m, 0) * 50);
+  m.contour.hz.fill(null, start + 5, start + 10);
+  const [item] = issues(data);
+  assert.equal(item.word, "sliding");
+  assert.equal(item.difference, "rise");
+  assert.equal(item.tone, "fall");
+  m.contour.hz.fill(null, start + 10, start + 18);
+  assert.deepEqual(issues(data), []);
+});

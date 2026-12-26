@@ -49,6 +49,29 @@ function measure(audio, track, range, time) {
   return { level, steady, delta: group.length >= 6 && Math.abs(delta) <= 9 ? delta : null };
 }
 
+// 同一个词有两个以上对齐的元音时，可分别观察首尾元音。
+// 中间的清辅音会使连续音高断开，不跨空白插值，也不拿相邻词的音做比较。
+function vowelChange(audio, track, range, first, last) {
+  if (last - first < 0.1 || last - first > 0.65) return;
+  const { hz, perSecond = 50 } = audio.contour;
+  const start = Math.max(0, Math.floor(Math.max(range[0], first - 0.12) * perSecond));
+  const end = Math.min(hz.length, Math.ceil(Math.min(range[1], last + 0.12) * perSecond));
+  const groups = [];
+  for (let i = start; i + 2 < end; i++) {
+    const values = hz.slice(i, i + 3).map((h) => 12 * Math.log2(h / track.middle));
+    if (
+      values.every((v) => Number.isFinite(v) && Math.abs(v) <= 8) &&
+      Math.max(...values) - Math.min(...values) <= 2
+    )
+      groups.push({ time: (i + 1) / perSecond, level: median(values) });
+  }
+  const head = groups[0],
+    tail = groups.at(-1);
+  if (!head || head.time > first + 0.04 || tail.time < last - 0.04 || tail.time - head.time < 0.1) return;
+  const change = tail.level - head.level;
+  if (Math.abs(change) <= 8) return change;
+}
+
 function observeSide(audio, track, item, times, key, vowels) {
   const range = interval(
     audio,
@@ -59,7 +82,9 @@ function observeSide(audio, track, item, times, key, vowels) {
   if (!range) return;
   const vowel = vowels.find((p) => p.nucleus === p.primary) ?? vowels[0];
   const at = vowel[key];
-  return { range, at, primary: vowel.nucleus === vowel.primary, ...measure(audio, track, range, at) };
+  const change =
+    vowels.length > 1 ? vowelChange(audio, track, range, vowels[0][key], vowels.at(-1)[key]) : undefined;
+  return { range, at, change, primary: vowel.nucleus === vowel.primary, ...measure(audio, track, range, at) };
 }
 
 function transition(previous, current, audio) {
@@ -106,6 +131,14 @@ function guideTone(item, previous, data, last) {
     )
       item.difference = recording.ending;
     return;
+  }
+  // 当重读元音中间断开，要求双方都有首尾元音证据，并且示范的两种测法不能相反。
+  const compatible = (side) =>
+    side.delta == null || Math.abs(side.delta) < 2 || Math.sign(side.delta) === Math.sign(side.change);
+  if ((demo.delta == null || (mine && mine.delta == null)) && compatible(demo)) {
+    // 断开的元音只判断明显的反向，不能据此断言对方读平了。
+    const change = mine && compatible(mine) && Math.abs(mine.change) >= 2 ? mine.change : undefined;
+    if (compareMotion(item, demo.change, change, 3)) return;
   }
   if (compareMotion(item, demo.delta, mine?.delta, 2)) return;
   if (previous?.demo) {
