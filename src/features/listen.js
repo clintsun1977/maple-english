@@ -60,11 +60,11 @@ function prepareClips() {
   prefetchSpeech(null, listeningAudio(current()), listeningAudio(next()));
 }
 
-function dictPlay(mul = 1) {
+function dictPlay(rate) {
   dictPlays++;
   updateProgress();
   const { en, who } = listeningAudio(current());
-  speak(en, mul, { who });
+  speak(en, { rate, who });
   prefetchSpeech(listeningAudio(next()));
 }
 

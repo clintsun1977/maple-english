@@ -68,7 +68,7 @@ export function renderInterview(scene, round, openScene) {
     openScene(scene.id);
     $("#dialog").scrollIntoView({ block: "start" });
   };
-  const play = (line, rate = 1) => speak(line.en, 1, { rate, who: line.who });
+  const play = (line, rate) => speak(line.en, { rate, who: line.who });
   $("#qaPlay").onclick = () => play(question);
   $("#qaSlow").onclick = () => play(question, 0.8);
   $("#qaReveal").onclick = () => {

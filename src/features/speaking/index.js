@@ -143,7 +143,7 @@ function renderSpeak(route = "") {
       $$("#dialog .line").forEach(
         (el) => (el.style.outline = Number(el.dataset.i) === i ? "2px solid var(--accent)" : ""),
       );
-      const playing = speak(lines[i].en, 1, { who: lines[i].who });
+      const playing = speak(lines[i].en, { who: lines[i].who });
       if (!localServer && lines[i + 1]) prefetchSpeech(lines[i + 1], lines[i + 2]);
       if (!(await playing)) break;
       if (i + 1 < lines.length) await new Promise((r) => setTimeout(r, 280));
@@ -159,7 +159,7 @@ function playLine({ en, who }, rate) {
     stopScene();
     renderSpeak();
   }
-  return speak(en, rate, { who });
+  return speak(en, { rate, who });
 }
 export function stopScene() {
   stopMock();

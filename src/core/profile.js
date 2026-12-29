@@ -4,15 +4,17 @@ const USERS_KEY = "maple-en-users",
 const DEFAULT = {
   updatedAt: 0,
   settings: {
-    rate: 0.95,
-    naturalExamples: true,
+    rate: 0.8,
+    naturalExamples: false,
+    playbackVersion: 2,
     newPerDay: 15,
+    reviewPerDay: null, // 自动跟随新词目标，只有手动设置时才保存具体数量。
     dictGoal: 10,
     speakGoal: 10,
     focus: "balanced",
     idiomPerDay: 5,
   },
-  cards: {}, // 单词复习状态 key -> {ef, iv, reps, due, lapses}
+  cards: {}, // 单词复习状态 key -> {ef, iv, reps, due, lapses, t0, lastStudy}
   custom: [], // 自己添加的生词
   days: {}, // 'YYYY-MM-DD' -> {nw, rv, dict, speak}
   dictIdx: { 1: 0, 2: 0, 3: 0 },
@@ -42,7 +44,13 @@ function parseState(raw) {
         return null;
     }
     if (o.custom?.some((item) => typeof item?.w !== "string")) return null;
-    return deepMerge(structuredClone(DEFAULT), o);
+    const state = deepMerge(structuredClone(DEFAULT), o);
+    // 旧版把 0.95× 和例句原速写入每个档案。只迁移一次，以后用户选回 0.95× 也保留。
+    if (!o.settings.playbackVersion && (o.settings.rate == null || o.settings.rate === 0.95)) {
+      state.settings.rate = DEFAULT.settings.rate;
+      state.settings.naturalExamples = DEFAULT.settings.naturalExamples;
+    }
+    return state;
   } catch {
     /* ignore */
   }

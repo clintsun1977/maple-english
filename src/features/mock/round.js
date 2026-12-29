@@ -23,9 +23,9 @@ export function askQuestion({ item, upcoming, signal, advance }) {
     audio.pause();
     URL.revokeObjectURL(url);
   }
-  function listen(line, rate = 1) {
+  function listen(line, rate) {
     stop();
-    const task = speak(line.en, 1, { who: line.who, rate });
+    const task = speak(line.en, { who: line.who, rate });
     if (line === item.question) prefetchSpeech(item.answer, upcoming?.question);
     else if (upcoming) prefetchSpeech(upcoming.question);
     return task;

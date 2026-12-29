@@ -45,7 +45,7 @@ export function exampleLine(w) {
 
 export function speakExample(w, rate = progress.settings.naturalExamples ? 1 : undefined, onPhase) {
   const { en, who } = exampleLine(w);
-  return speak(en, 1, { rate, onPhase, who });
+  return speak(en, { rate, onPhase, who });
 }
 
 const phases = { listen: "先听一遍", repeat: "轮到你读", again: "再听一遍" };
@@ -68,7 +68,7 @@ export function bindExample(w, id, upcoming) {
     if (repeat.getAttribute("aria-pressed") === "true") return stopSpeech();
     repeat.setAttribute("aria-pressed", "true");
     try {
-      await speakExample(w, 1, (phase) => {
+      await speakExample(w, undefined, (phase) => {
         repeat.textContent = "■ " + phases[phase];
       });
     } finally {

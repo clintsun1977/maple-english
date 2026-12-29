@@ -85,6 +85,12 @@ try {
     console.log(label, sound);
     return sound;
   }
+  async function listenTopic(tag, label) {
+    await tap("#tabs [data-tab=topics]");
+    const sound = await listen(`#topicChoices [data-category=${tag}]`, label);
+    assert.equal(new URL(page.url()).hash, ["chat", "slang"].includes(tag) ? "#vocab/" + tag : "#" + tag);
+    return sound;
+  }
   page.on("requestfailed", (r) => console.log("未完成", r.url().slice(0, 125), r.failure()?.errorText));
   await page.goto(base);
   await page.fill("#loginName", "ipad-test");
@@ -96,19 +102,21 @@ try {
   const packs = () => requests.filter((url) => /\/course-[a-f0-9]+\.bin$/.test(url)).length;
   const generatedCount = () => page.evaluate(() => window.events.filter(([type]) => type === "audio").length);
   await listen("#tabs [data-tab=vocab]", "单词");
-  assert.ok(await page.isVisible("#tabs [data-tab=casi] + [data-tab=firearms] + [data-tab=cbc]"));
+  assert.ok(await page.isVisible("#tabs [data-tab=vocab] + [data-tab=topics]"));
   assert.deepEqual(
     await page.locator("#studyTopics button").evaluateAll((buttons) => buttons.map((b) => b.dataset.topic)),
-    ["all", "slang", "chat"],
+    ["all", "core", "casi", "firearms"],
   );
   assert.equal(await page.locator("#deckFilters [data-f=casi], #deckFilters [data-f=firearms]").count(), 0);
   assert.equal(await page.innerText("#flash .word"), "federal");
   const first = await listen("#fReveal", "例句");
+  assert.equal(first.rate, 0.8);
   assert.ok(first.seconds > 2);
   const replay = await listen("#flash [data-slow]", "慢听");
   assert.equal(replay.rate, 0.8);
   assert.equal(replay.seconds, first.seconds);
-  await listen("#tabs [data-tab=firearms]", "枪牌考官口令");
+  await listen("#studyTopics [data-topic=firearms]", "枪牌考官口令");
+  assert.equal(new URL(page.url()).hash, "#firearms");
   assert.equal(await page.innerText("#flash .word"), "walk me through");
   await listen("#examPreview", "枪牌考官例句");
   await tap("#examDialog");
@@ -124,17 +132,19 @@ try {
   await tap("#examDialog");
   await listen("#dialog [data-play='0']", "事件陈述对话");
   await listen("#backToExam", "返回事件陈述");
-  await listen("#tabs [data-tab=casi]", "CASI 短语");
+  await listen("#studyTopics [data-topic=casi]", "CASI 短语");
+  assert.equal(new URL(page.url()).hash, "#casi");
   await listen("#examSections [data-section=equipment]", "CASI 新场景");
   assert.equal(await page.innerText("#flash .word"), "equipment check");
   await listen("#examPreview", "装备调整例句");
   await listen("#examSections [data-section=transition]", "单板换刃时机");
   assert.equal(await page.innerText("#flash .word"), "transition");
   await listen("#examPreview", "换刃时机例句");
-  await listen("#tabs [data-tab=casi]", "返回 CASI");
+  await listen("#examSections [data-section=all]", "返回 CASI");
+  assert.equal(new URL(page.url()).hash, "#casi");
   assert.equal(await page.innerText("#flash .word"), "show me");
   const snow = await listen("#fReveal", "CASI 例句");
-  assert.equal(snow.rate, 1);
+  assert.equal(snow.rate, 0.8);
   assert.ok(snow.seconds > 2);
   assert.ok(await page.innerText("#flash .ex-zh"));
   assert.ok(await page.isVisible("#flash [data-repeat]"));
@@ -190,23 +200,25 @@ try {
   await listen("#tabs [data-tab=learned]", "重新打开已学词卡");
   assert.equal(await page.innerText("#learnedCount"), "1");
   assert.equal(await page.innerText("#learnedFlash .word"), "show me");
-  await listen("#tabs [data-tab=casi]", "刷新后进入 CASI");
+  await listenTopic("casi", "刷新后进入 CASI");
   await listen("#examSections [data-section=debrief]", "首次点播已下载的考场词条");
   assert.equal(await page.innerText("#flash .word"), "self-assessment");
   const newExample = await listen("#examPreview", "首次点播已下载的考场例句");
-  assert.equal(newExample.rate, 1);
+  assert.equal(newExample.rate, 0.8);
   assert.ok(newExample.seconds > 2);
   for (const [tag, section] of [
     ["casi", "intake"],
     ["firearms", "station"],
   ]) {
-    await listen(`#tabs [data-tab=${tag}]`, "进入考场");
+    await listenTopic(tag, "进入考场");
     const prompt = await listen("#examQA", "考官提问");
     assert.equal(await page.inputValue("#qaScene"), tag + "-" + section);
     assert.ok(await page.isHidden("#qaAnswer"));
     await tap("#qaHint summary");
     assert.ok(await page.isHidden("#qaAnswer"));
     const answer = await listen("#qaReveal", "参考回答");
+    assert.equal(prompt.rate, 0.8);
+    assert.equal(answer.rate, 0.8);
     assert.ok(prompt.seconds > 1 && answer.seconds > 1);
     assert.ok(await page.isVisible("#qaRecord"));
     const slow = await listen("#qaSlowAnswer", "慢听回答");
@@ -220,14 +232,14 @@ try {
     ["chat", "线上协作", "FYI"],
     ["slang", "游戏直播", "speedrun"],
   ]) {
-    await listen(`#studyTopics [data-topic=${tag}]`, tag);
+    await listenTopic(tag, tag);
     const count = await page.evaluate(() => window.sounds.length);
     await page.selectOption("#topicGroup", group);
     // 先等切组自动朗读的词开始播放，再单独检查翻卡的例句。
     await page.waitForFunction((n) => window.sounds.length > n, count);
     assert.equal(await page.innerText("#flash .word"), word);
     const sentence = await listen("#fReveal", group + "例句");
-    assert.equal(sentence.rate, 1);
+    assert.equal(sentence.rate, 0.8);
     assert.ok(sentence.seconds > 1);
     assert.equal(await page.innerText("#fEx mark"), word);
   }

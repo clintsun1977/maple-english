@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
 import { SCENARIOS } from "../src/content/index.js";
-import { VOCAB_SPLIT, extraOf } from "../src/features/vocabulary/catalog.js";
+import { computeBase, VOCAB_SPLIT, extraOf } from "../src/features/vocabulary/catalog.js";
 import { voices } from "../src/speech/voices.js";
 
 const server = await preview({
@@ -77,7 +77,7 @@ try {
       ),
       "听写按钮和选择栏应完整显示",
     );
-  const speech = async (sel, expected, expectedRate = 0.95) => {
+  const speech = async (sel, expected, expectedRate = 0.8) => {
     const before = await page.evaluate(() => window.spoken.length);
     await tap(sel);
     await page.waitForFunction((n) => window.spoken.length > n, before);
@@ -114,10 +114,10 @@ try {
     await open();
     assert.match(await page.innerText("#dictProgress"), /1 \/ 212/);
     await speech("#dictPlay", question);
-    await speech("#dictSlow", question, 0.665);
+    await speech("#dictSlow", question, 0.7);
     await reveal(question);
     await speech("#dRe", question);
-    await speech("#dReSlow", question, 0.665);
+    await speech("#dReSlow", question, 0.7);
     await tap("#dictResult [data-shadow]");
     await page.waitForFunction(() =>
       document.querySelector("#shadowActivity").textContent.includes("麦克风权限"),
@@ -128,7 +128,7 @@ try {
     await speech("#shadowDemo", question, 1);
     await tap("#shadowFinish");
     await speech("#dictNext", answer);
-    await speech("#dictSlow", answer, 0.665);
+    await speech("#dictSlow", answer, 0.7);
     await reveal(answer);
     await speech("#dictResult .dict-en", answer);
     await fits();
@@ -187,7 +187,7 @@ try {
         await fits();
         if (tag === "chat") {
           assert.ok(details.includes(extraOf(line.term).en));
-          await speech("#dReSlow", line, 0.665);
+          await speech("#dReSlow", line, 0.7);
           await tap("#dictResult [data-shadow]");
           await page.waitForFunction(() =>
             document.querySelector("#shadowActivity").textContent.includes("麦克风权限"),
@@ -222,12 +222,17 @@ try {
   const seen = [];
   for (let i = 0; i < 10; i++) {
     const word = await page.innerText("#flash .word");
-    if (word === "meme" || word === "LOL") seen.push(word);
+    seen.push(word);
     await tap("#fReveal");
     await tap('#vocabDock [data-q="2"]');
   }
-  assert.deepEqual(seen, ["meme", "LOL"]);
-  console.log("PASS 今日单词默认综合练习穿插流行语与缩写");
+  assert.deepEqual(
+    seen,
+    computeBase("life")
+      .slice(0, 10)
+      .map((card) => card.w),
+  );
+  console.log("PASS 今日单词综合练习遵循学习方向，四个专题独立练习");
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

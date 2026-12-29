@@ -32,13 +32,16 @@
     </label>
     <label
       >朗读语速 <span id="rateVal"></span>
-      <input type="range" id="setRate" min="0.6" max="1.3" step="0.05" />
+      <input type="range" id="setRate" min="0.6" max="1.3" step="0.05" value="0.8" />
     </label>
+    <p class="small muted">
+      默认 0.8×。调整后，单词、听写、对话和口试随之改变。慢听和原速示范按各自标注的速度播放。
+    </p>
     <label
       >词卡例句语速
       <select id="exampleRate">
-        <option value="natural">自然原速（1×）</option>
         <option value="global">跟随朗读语速</option>
+        <option value="natural">自然原速（1×）</option>
       </select>
     </label>
     <div class="row">
@@ -62,8 +65,18 @@
     <h3>学习目标<span class="practice-only">与跟读</span></h3>
     <label
       >每天新词数量
-      <input type="number" id="setNewPerDay" min="5" max="50" />
+      <input type="number" id="setNewPerDay" min="1" max="50" />
     </label>
+    <div class="form-row">
+      <label for="setReviewPerDay" class="label">
+        每天复习单词上限 <span id="reviewMode" class="muted small"></span>
+      </label>
+      <input type="number" id="setReviewPerDay" min="0" aria-describedby="reviewNote" />
+      <p class="muted small" id="reviewNote">
+        每天重新计算，没学的天数不累加。同一天重复练习同一个词只算一次。
+        <button id="resetReviewPerDay" type="button" hidden>恢复自动</button>
+      </p>
+    </div>
     <label
       >每天新俗语数量
       <input type="number" id="setIdiomPerDay" min="1" max="50" />

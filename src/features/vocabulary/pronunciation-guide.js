@@ -86,7 +86,7 @@ function bindGuide(guide, word) {
         ? { rate: 0.7, onPlayback: () => highlight(parts.length) }
         : { reading: { parts, single, onStep: highlight } };
     try {
-      await speak(word, 1, { ...options, onCancel: reset });
+      await speak(word, { ...options, onCancel: reset });
     } finally {
       reset();
     }

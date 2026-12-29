@@ -18,6 +18,58 @@
 .flash .tagpill {
   align-self: center;
 }
+.word-tools,
+.word-tools > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.word-tools {
+  flex-wrap: wrap;
+}
+.word-tools button {
+  color: var(--ex);
+  min-height: 40px;
+  padding: 5px 10px;
+  font-size: 14px;
+}
+#wordRelations {
+  overflow-wrap: anywhere;
+}
+#wordRelations form {
+  display: grid;
+  gap: 14px;
+}
+#relationKinds button {
+  flex: 1;
+  min-height: 44px;
+}
+#relationTitle {
+  margin: 0 0 4px;
+}
+#relationList {
+  display: grid;
+  gap: 8px;
+}
+.related-word {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  column-gap: 12px;
+}
+.related-word [lang] {
+  color: var(--ex);
+  font-weight: 650;
+  font-size: 18px;
+}
+.related-word .muted {
+  font-size: 14px;
+}
+.related-word :last-child {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+}
 .flash .zh {
   font-size: 24px;
   color: var(--accent);
@@ -209,10 +261,57 @@
   padding: 7px 12px;
   font-size: 14px;
 }
-#studyTopics small {
-  margin-left: 3px;
-  opacity: 0.85;
-  font-variant-numeric: tabular-nums;
+#topicChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 14px;
+}
+.topic-choice {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  margin: 0;
+  gap: 4px;
+}
+.topic-choice:hover,
+.topic-choice:focus-visible {
+  border-color: var(--accent);
+}
+.topic-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text);
+  font-size: 21px;
+  font-weight: 700;
+}
+.topic-name span {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--accent);
+}
+.topic-choice progress {
+  width: 100%;
+  height: 8px;
+  margin-top: 8px;
+  accent-color: var(--accent);
+}
+#internetHeader {
+  margin: 0 0 14px;
+}
+#internetTitle {
+  margin: 0;
+  font-size: 21px;
+}
+#examBasics {
+  color: var(--ex);
+  padding: 6px 9px;
+  font-size: 14px;
+}
+#examBasics[aria-pressed="true"] {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
 }
 #topicGroup {
   margin-left: auto;

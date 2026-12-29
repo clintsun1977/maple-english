@@ -1,19 +1,11 @@
-import { VOCAB_SPLIT } from "./catalog.js";
+import { VOCAB_SPLIT, TAGS, examCards } from "./catalog.js";
 import { EXAMS, isExam } from "../../content/topics.js";
 import { oralScenes } from "../../content/vocabulary/topics/oral.js";
 import { $, $$ } from "../../core/dom.js";
 import { initLibrary, renderDeck } from "./library.js";
+import { bindTopics } from "./topics.js";
 import { buildQueue, renderFlash, initPractice } from "./practice.js";
-import {
-  changeDeck,
-  changeTopic,
-  topics,
-  studyTopic,
-  studySection,
-  isIdiom,
-  vocabDeck,
-  setFocus,
-} from "./deck.js";
+import { changeDeck, changeTopic, studyTopic, studySection, isIdiom, vocabDeck, setFocus } from "./deck.js";
 
 export function renderVocabulary() {
   renderFlash();
@@ -23,19 +15,22 @@ export function renderVocabulary() {
 export function resetVocabulary(focus) {
   setFocus(focus);
   changeDeck("words");
-  configureDeck();
   selectTopic("all");
 }
 
 export function selectTopic(tag, group = "") {
   changeTopic(tag, group);
+  configureDeck();
+  $("#vocab details").open = false;
   $("#deckSearch").value = "";
   $("#deckSearch").placeholder = isExam(tag)
     ? "搜索单词、中文或例句里的表达……"
-    : "搜索英文、中文、网络例句或缩写全称……";
+    : ["slang", "chat"].includes(tag)
+      ? "搜索英文、中文、网络例句或缩写全称……"
+      : "搜索英文或中文……";
   $$("#studyTopics button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.topic === tag));
   const menu = $("#topicGroup");
-  const words = VOCAB_SPLIT.groups[tag] || [];
+  const words = ["slang", "chat"].includes(tag) ? VOCAB_SPLIT.groups[tag] : [];
   const counts = new Map();
   for (const word of words) {
     if (word.group) counts.set(word.group, (counts.get(word.group) || 0) + 1);
@@ -48,14 +43,27 @@ export function selectTopic(tag, group = "") {
 }
 function configureDeck() {
   const exam = EXAMS[vocabDeck];
+  const internet = ["slang", "chat"].includes(studyTopic);
+  $("#internetHeader").hidden = !internet;
+  if (internet) $("#internetTitle").textContent = TAGS[studyTopic];
   $("#examHeader").hidden = !exam;
-  $("#deckSwitch").hidden = $("#btnAddWord").hidden = $("#deckFilters").hidden = !!exam;
-  $("#studyTopics").hidden = isIdiom() || !!exam;
+  $("#deckSwitch").hidden = $("#btnAddWord").hidden = !!exam || internet;
+  $("#deckFilters").hidden = studyTopic !== "all";
+  $("#studyTopics").hidden = isIdiom();
   $('#vocabMode [data-mode="listen"]').textContent = exam ? "听整句" : "听词";
-  $("#deckTitle").textContent = exam ? "本组词句" : isIdiom() ? "📚 俗语库" : "📚 我的词库";
+  $("#deckTitle").textContent =
+    exam || internet
+      ? "本组词句"
+      : isIdiom()
+        ? "📚 俗语库"
+        : studyTopic === "core"
+          ? "📚 核心词"
+          : "📚 我的词库";
   $$("#deckSwitch button").forEach((b) => b.classList.toggle("active", b.dataset.deck === vocabDeck));
   if (!exam) return;
   $("#examTitle").textContent = exam.title;
+  $("#examBasics").textContent = `基础词 ${examCards(vocabDeck, "basics").length}`;
+  $("#examBasics").setAttribute("aria-pressed", studySection === "basics");
   $("#examSections").innerHTML = [["all", "全部场景"], ...Object.entries(exam.sections)]
     .map(
       ([key, title]) =>
@@ -63,18 +71,15 @@ function configureDeck() {
     )
     .join("");
 }
-function setDeck(d, section = "all") {
-  if (vocabDeck === d && studySection === section) return;
+function setDeck(d, section = "all", tag = isExam(d) ? d : "all") {
+  if (vocabDeck === d && studySection === section && studyTopic === tag) return;
   changeDeck(d, section);
-  configureDeck();
-  selectTopic(isExam(d) ? d : "all");
-  $("#vocab details").open = false;
+  selectTopic(tag);
 }
-// 允许直接打开网络专题，单词页的网址只接受这里实际提供的练习范围。
+// 保留已收藏的网络词库网址。
 export function openWordTopic(tag) {
-  setDeck("words");
-  const topic = topics.some(([id]) => id === tag) ? tag : "all";
-  if (topic !== studyTopic) selectTopic(topic);
+  const topic = ["core", "chat", "slang"].includes(tag) ? tag : "all";
+  setDeck("words", "all", topic);
   return topic === "all" ? "" : topic;
 }
 export function initVocabulary(showTab) {
@@ -83,41 +88,31 @@ export function initVocabulary(showTab) {
     buildQueue();
     if (document.body.dataset.tab === "vocab") renderVocabulary();
   });
-  const topicBar = $("#studyTopics");
-  topicBar.innerHTML = [["all", "综合练习"], ...topics]
-    .map(([tag, name]) => {
-      const size = VOCAB_SPLIT.groups[tag]?.length;
-      return `<button data-topic="${tag}">${name}${size ? ` <small>${size}</small>` : ""}</button>`;
-    })
-    .join("");
-  const menu = document.createElement("select");
-  menu.id = "topicGroup";
-  menu.hidden = true;
-  menu.setAttribute("aria-label", "按分组练习");
+  bindTopics(showTab);
+  const menu = $("#topicGroup");
   menu.onchange = () => {
     selectTopic(studyTopic, menu.value);
     renderVocabulary();
   };
-  topicBar.append(menu);
-  topicBar.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-topic]");
-    if (!b || b.dataset.topic === studyTopic) return;
-    showTab("vocab", b.dataset.topic);
-  });
+  $("#examBasics").onclick = () => showTab(vocabDeck, studySection === "basics" ? "" : "basics");
   $("#examSections").onclick = (e) => {
     const section = e.target.closest("[data-section]")?.dataset.section;
     if (section && section !== studySection) showTab(vocabDeck, section);
   };
   $("#examMock").onclick = () => showTab(vocabDeck, "mock");
   $("#examDialog").onclick = () => {
-    const group = studySection === "all" ? $("#examDialog").dataset.section : studySection;
+    const group = Object.hasOwn(EXAMS[vocabDeck].sections, studySection)
+      ? studySection
+      : $("#examDialog").dataset.section;
     showTab("speak", vocabDeck + "-" + (group || Object.keys(EXAMS[vocabDeck].sections)[0]));
   };
   $("#examQA").onclick = () => {
     const round = $("#examQA").dataset.round;
     const section = round ? $("#examDialog").dataset.section : studySection;
     const scene =
-      section === "all" ? oralScenes.find((s) => s.cat === vocabDeck).id : vocabDeck + "-" + section;
+      section === "all" || section === "basics"
+        ? oralScenes.find((s) => s.cat === vocabDeck).id
+        : vocabDeck + "-" + section;
     showTab("speak", scene + "/qa" + (round ? "/" + round : ""));
   };
   $("#deckSwitch").addEventListener("click", (e) => {

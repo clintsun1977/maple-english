@@ -172,7 +172,7 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
   }
   function play(text, rate) {
     stopPlayback();
-    speak(text, 1, {
+    speak(text, {
       rate,
       who,
       onPlayback: text === spoken ? (audio) => pitch?.follow("demo", audio) : undefined,

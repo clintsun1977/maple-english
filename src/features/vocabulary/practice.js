@@ -1,14 +1,16 @@
-import { $, $$, toast, esc } from "../../core/dom.js";
+import { $, $$, toast } from "../../core/dom.js";
 import { layout } from "../../core/layout.js";
+import { dateKey } from "../../core/dates.js";
 import { EXAMS } from "../../content/topics.js";
 import { progress, today, save } from "../../core/store.js";
 import { prefetchCard, prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { TAGS, keyOf, pronunciation } from "./catalog.js";
 import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday, vocabDeck } from "./deck.js";
-import { nextState, ivLabel, reviewQueue } from "./review.js";
+import { nextState, ivLabel, recordStudy, remainingReviews, reviewLimit, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML } from "./card.js";
 import { bindReading, stopReading } from "./pronunciation-guide.js";
+import { bindRelations, wordTools } from "./relations.js";
 import {
   bindExample,
   cardAudio,
@@ -18,16 +20,22 @@ import {
   sentenceHTML,
 } from "./example.js";
 let queue = [],
+  queuePlan = "",
   qPos = 0,
   revealed = false,
   vocabMode = "read";
+// 从设置切回原词卡或页面停留到隔天时，旧队列不再适用。
+const currentPlan = () => [dateKey(), perDay(), reviewLimit(progress.settings)].join("/");
+
 function buildQueue() {
-  queue = reviewQueue(studyDeck(), progress.cards, perDay() - newToday());
+  queuePlan = currentPlan();
+  const remaining = isIdiom() ? Infinity : remainingReviews(progress.settings, today());
+  queue = reviewQueue(studyDeck(), progress.cards, perDay() - newToday(), remaining);
   qPos = 0;
   revealed = false;
 }
 function renderFlash() {
-  if (qPos >= queue.length) buildQueue();
+  if (qPos >= queue.length || queuePlan !== currentPlan()) buildQueue();
   const el = $("#flash");
   stopReading(el);
   const nNew = queue.slice(qPos).filter((w) => !progress.cards[keyOf(w)]).length;
@@ -45,14 +53,14 @@ function renderFlash() {
   }
   if (qPos >= queue.length) {
     stopSpeech();
+    const capped = !isIdiom() && !remainingReviews(progress.settings, today());
+    const notice = capped ? "今天的复习已达上限，剩余的词会按到期顺序分天安排。" : "";
     if (studyTopic !== "all") {
       const left = studyDeck().filter((w) => !progress.cards[keyOf(w)]).length;
       const n = Math.min(5, left);
       el.innerHTML = `<h2>${exam?.title || TAGS[studyTopic]}</h2><p class="muted">${
-        left
-          ? `今日新词目标已完成，本专题还有 ${left} 个新词可加练。`
-          : "本专题已全部学过，目前没有到期的复习词。"
-      }可切回综合练习查看其他待复习的词。</p>`;
+        left ? `今日新词目标已完成，本组还有 ${left} 个新词可加练。` : "本组单词已全部学过。"
+      }${notice || "可切回综合练习查看其他待复习的词。"}</p>`;
       dock.innerHTML = n
         ? `<button class="primary" id="moreNew">再学 ${n} 个新词</button>`
         : `<button id="resumeAll">返回综合练习</button>`;
@@ -63,7 +71,7 @@ function renderFlash() {
     }
     const what = isIdiom() ? "俗语" : "单词";
     el.innerHTML = `<div style="font-size:48px">🎉</div><h2>今天的${what}完成了！</h2>
-      <p class="muted">明天再来复习。${isIdiom() ? "也可以切换到单词，或去练听写和口语。" : "也可以去练听写和口语，或者添加新闻里听到的生词。"}</p>`;
+      <p class="muted">${notice || "明天再来复习。"}${isIdiom() ? "也可以切换到单词，或去练听写和口语。" : "也可以去练听写和口语，或者添加新闻里听到的生词。"}</p>`;
     dock.innerHTML = `<button class="primary" id="moreNew">再学 5 个新${what}</button>`;
     dock.classList.remove("pre");
     $("#moreNew").onclick = () => extraNew(5);
@@ -73,10 +81,11 @@ function renderFlash() {
     c = progress.cards[keyOf(w)];
   const speaker = exampleSpeaker(w);
   const role = !speaker ? "" : speaker === "you" ? " · 参考回答" : " · 考官提问";
-  const tagName = exam ? exam.sections[w.section] + role : tagsFor()[w.tag] || w.tag;
+  const tagName = exam ? (exam.sections[w.section] || "基础词") + role : tagsFor()[w.tag] || w.tag;
   const isNew = !c;
   const hearSentence = exam && vocabMode === "listen" && !revealed;
-  let html = `<span class="tagpill">${isNew ? (isIdiom() ? "🆕 新俗语 · " : "🆕 新词 · ") : "🔁 复习 · "}${esc(tagName)}</span>`;
+  const prefix = isNew ? (isIdiom() ? "🆕 新俗语 · " : "🆕 新词 · ") : "🔁 复习 · ";
+  let html = wordTools(w, prefix + tagName, vocabMode !== "listen" || revealed);
   if (vocabMode === "listen" && !revealed) {
     html += hearSentence
       ? `<div class="word">🎧</div><p class="muted">听一遍考场原句，想想这句话是什么意思，再看答案。</p>`
@@ -109,9 +118,10 @@ function renderFlash() {
   }
   el.innerHTML = html;
   bindReading(el, w);
+  bindRelations(el, w);
   dock.innerHTML = dockHtml;
   dock.classList.toggle("pre", !revealed); // 显示答案前不画底板，避免占位处出现空白框
-  const play = () => (hearSentence ? speakExample(w) : speak(pronunciation(w), 0.9));
+  const play = () => (hearSentence ? speakExample(w) : speak(pronunciation(w)));
   $("#fPlay").onclick = play;
   if ($("#examPreview")) $("#examPreview").onclick = () => speakExample(w);
   if ($("#fReveal")) $("#fReveal").onclick = reveal;
@@ -135,6 +145,7 @@ function extraNew(n) {
 function reveal() {
   revealed = true;
   renderFlash();
+  if (!revealed) return;
   // 手机底部的固定按钮会挡住长例句，翻卡时只滚动必要的距离。
   if (layout !== "top" && matchMedia("(max-width: 600px)").matches) {
     const card = $("#flash").getBoundingClientRect();
@@ -151,17 +162,8 @@ function reveal() {
   }
 }
 function rate(q) {
-  const w = queue[qPos],
-    k = keyOf(w),
-    wasNew = !progress.cards[k];
-  progress.cards[k] = nextState(progress.cards[k], q);
-  if (wasNew) progress.cards[k].t0 = Date.now(); // 首次学习时间，"已学"列表按它排序
-  const t = today();
-  if (w.idiom) {
-    if (wasNew) t.nwI = (t.nwI || 0) + 1;
-    else t.rvI = (t.rvI || 0) + 1;
-  } else if (wasNew) t.nw++;
-  else t.rv++;
+  const w = queue[qPos];
+  recordStudy(w, progress.cards, today(), q);
   save();
   if (q === 0) queue.splice(Math.min(queue.length, qPos + 4), 0, w); // 忘了的词几张之后再出现
   qPos++;

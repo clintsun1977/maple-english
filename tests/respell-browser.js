@@ -41,6 +41,12 @@ try {
     window.spoken = [];
     HTMLMediaElement.prototype.play = async function () {
       const rate = Number(this.playbackRate.toFixed(3));
+      if (rate === 0.8) {
+        this.onerror = null;
+        const clip = await (await fetch(this.src)).json();
+        window.normalWord = clip.text;
+        return this.onended?.();
+      }
       // 翻卡自动播放也走同一通道。只暂停拆读和慢听，便于逐步检查高亮和取消。
       if (rate !== 0.7 && rate !== 1) return this.onended?.();
       this.onerror = null; // 回传的 JSON 无需由浏览器真的解码。
@@ -127,6 +133,16 @@ try {
   await page.waitForSelector("#fReveal");
   await guide("#flash", "federal", "FED·er·uhl");
   await capture("federal");
+  await tap('#flash [data-relation="synonyms"]');
+  assert.equal(await page.innerText("#relationTitle"), "federal");
+  assert.match(await page.innerText("#relationList"), /national/);
+  await capture("relations");
+  await tap("#relationList .related-word:first-of-type");
+  await page.waitForFunction(() => window.normalWord === "national");
+  await tap('#relationKinds [data-kind="antonyms"]');
+  assert.match(await page.innerText("#relationList"), /non-federal/);
+  await tap("#wordRelations .primary");
+  assert.ok(await page.isVisible("#fReveal"), "查近反义词后仍然停在原词卡");
   await slow("#flash", "federal");
   await point("#flash", 1, "ər");
   await sequence("#flash", "federal", ["ˈfɛd", "ər", "əl"]);
@@ -157,9 +173,11 @@ try {
   assert.equal(await page.locator("#addReading button").count(), 0);
   await tap('#addDlg button[value="cancel"]');
   await tap('#vocabMode [data-mode="listen"]');
+  assert.equal(await page.locator("#flash [data-relation]").count(), 0);
   assert.equal(await page.locator("#flash .pronunciation-guide").count(), 0);
   assert.doesNotMatch(await page.innerText("#flash"), /fed/i);
   await tap("#fReveal");
+  assert.equal(await page.locator("#flash [data-relation]").count(), 2);
   await guide("#flash", "federal", "FED·er·uhl");
   await point("#flash", 2, "əl");
   await capture("revealed");
@@ -167,6 +185,9 @@ try {
   assert.equal(await page.locator("#flash .pronunciation-guide").count(), 0);
 
   await tap('#tabs [data-tab="learned"]');
+  await tap('#learnedFlash [data-relation="antonyms"]');
+  assert.match(await page.innerText("#relationList"), /non-federal/);
+  await tap("#wordRelations .primary");
   await guide("#learnedFlash", "federal", "FED·er·uhl");
   await point("#learnedFlash", 1, "ər");
   await tap("#lReveal");
@@ -175,23 +196,28 @@ try {
 
   await tap('#tabs [data-tab="vocab"]');
   await tap('#vocabMode [data-mode="read"]');
+  async function openTopic(tag) {
+    await tap('#tabs [data-tab="topics"]');
+    await tap(`#topicChoices [data-category="${tag}"]`);
+    assert.equal(new URL(page.url()).hash, "#vocab/" + tag);
+  }
   for (const size of [
     { width: 375, height: 780 },
     { width: 1180, height: 820 },
   ]) {
     await page.setViewportSize(size);
-    await tap('#studyTopics [data-topic="slang"]');
+    await openTopic("slang");
     await guide("#flash", "meme", "meem");
     await point("#flash", 0, "mim");
-    await tap('#studyTopics [data-topic="chat"]');
+    await openTopic("chat");
     await guide("#flash", "LOL", "el oh EL");
     await slow("#flash", "L O L");
     await tap("#flash .pronunciation-sequence");
     await syllable("#flash", 0, "ɛl");
-    await tap('#studyTopics [data-topic="slang"]');
+    await openTopic("slang");
     await page.waitForFunction(() => !window.clip.onended);
     await point("#flash", 0, "mim");
-    await tap('#studyTopics [data-topic="chat"]');
+    await openTopic("chat");
   }
   await tap("#fReveal");
   await guide("#flash", "LOL", "el oh EL");

@@ -2,17 +2,7 @@ import { $, $$, esc, askConfirm, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
 import { lastEx } from "../../core/examples.js";
 import { speak, stopSpeech } from "../../speech/index.js";
-import {
-  filtersFor,
-  deck,
-  wordDeck,
-  deckFilter,
-  filterDeck,
-  vocabDeck,
-  studyDeck,
-  studyGroup,
-  studyTopic,
-} from "./deck.js";
+import { filtersFor, allWords, deckFilter, filterDeck, vocabDeck, studyDeck } from "./deck.js";
 import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
 import { exampleLine, sentenceHTML } from "./example.js";
@@ -24,10 +14,10 @@ function renderDeck() {
     .map(([k, n]) => `<button data-f="${k}" class="${k === deckFilter ? "active" : ""}">${n}</button>`)
     .join("");
   const q = $("#deckSearch").value.trim().toLowerCase();
-  const pool = studyGroup && deckFilter === studyTopic ? studyDeck() : deck();
+  const pool = studyDeck();
   const all = pool.filter((w) => (deckFilter === "all" || w.tag === deckFilter) && matchesWord(w, q));
   const list = isExam(vocabDeck) ? all : all.slice(0, 200);
-  $("#deckCount").textContent = deck().length;
+  $("#deckCount").textContent = pool.length;
   $("#deckShown").textContent =
     all.length > list.length
       ? `共 ${all.length} 个，显示前 ${list.length} 个，可用搜索查找`
@@ -61,7 +51,7 @@ function renderDeck() {
 function addWord(w, zh, ex) {
   w = w.trim();
   if (!w) return false;
-  if (wordDeck().some((x) => x.w.toLowerCase() === w.toLowerCase() || keyOf(x) === w.toLowerCase())) {
+  if (allWords().some((x) => x.w.toLowerCase() === w.toLowerCase() || keyOf(x) === w.toLowerCase())) {
     toast(`"${w}" 已在词库中`);
     return false;
   }
@@ -89,7 +79,7 @@ export function initLibrary(onChange) {
   $("#deckSearch").addEventListener("input", () => renderDeck());
   $("#deckList").addEventListener("click", async (e) => {
     const s = e.target.closest("[data-say]");
-    if (s) speak(s.dataset.say, s.classList.contains("exam-line") ? 1 : 0.9, { who: s.dataset.who });
+    if (s) speak(s.dataset.say, { who: s.dataset.who });
     const d = e.target.closest("[data-del]");
     if (d && (await askConfirm(`删除生词 "${d.dataset.del}"？`))) {
       progress.custom = progress.custom.filter((w) => w.w !== d.dataset.del);
@@ -112,7 +102,7 @@ export function initLibrary(onChange) {
     const text = $("#addW").value.trim();
     if (!text) return;
     previewTimer = setTimeout(() => {
-      const words = wordDeck();
+      const words = allWords();
       const key = text.toLowerCase();
       const word = words.find((entry) => entry.w === text) ||
         words.find((entry) => entry.w.toLowerCase() === key) || { w: text, tag: "mine" };

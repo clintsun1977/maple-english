@@ -84,11 +84,11 @@ function renderLesson(content, lesson, plan, index = 0) {
         renderLesson(content, lesson, plan, i);
         $(`[data-sample="${i}"]`, content).focus({ preventScroll: true });
       }
-      speak(items[i].word, 1, { rate: 1 });
+      speak(items[i].word);
     };
   }
-  $("#drillDemo").onclick = () => speak(item.line, 1, { rate: 1 });
-  $("#drillSlow").onclick = () => speak(item.line, 1, { rate: 0.8 });
+  $("#drillDemo").onclick = () => speak(item.line);
+  $("#drillSlow").onclick = () => speak(item.line, { rate: 0.8 });
   bindPractice($("#drillRecord"), {
     text: item.line,
     key,

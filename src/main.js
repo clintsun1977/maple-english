@@ -10,6 +10,7 @@ import { initDict, renderDict } from "./features/listen.js";
 import { initSpeaking, resetScene, renderSpeak, stopScene } from "./features/speaking/index.js";
 import { openMock } from "./features/mock/index.js";
 import { initVocabulary, openWordTopic, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
+import { renderTopics } from "./features/vocabulary/topics.js";
 import { initCoach, clearCoachCache } from "./features/vocabulary/coach.js";
 import { canPractice, initShadow } from "./features/shadow/practice.js";
 import { initPronunciation, renderPronunciation } from "./features/pronunciation/index.js";
@@ -22,7 +23,7 @@ await mountViews();
 if (!localServer) {
   const sections = Object.keys(EXAMS.casi.sections).length;
   $("#home .hero-text p").textContent =
-    `枪牌和 CASI 各有 ${sections} 个考场场景。` +
+    `「专题」里有网络流行语、网络缩写，以及枪牌和 CASI 各 ${sections} 个考场场景。` +
     (canPractice ? "点「模拟考试」用英语作答，检查内容和发音。" : "点「考官问答」听问题和示范。");
 }
 if (!canPractice) {
@@ -36,7 +37,7 @@ function showTab(navTab, detail = "") {
   const mock = canPractice && exam && detail === "mock";
   const t = mock ? "speak" : navTab === "idioms" || exam ? "vocab" : navTab;
   if (exam && !mock) {
-    if (!Object.hasOwn(EXAMS[navTab].sections, detail)) detail = "";
+    if (detail !== "basics" && !Object.hasOwn(EXAMS[navTab].sections, detail)) detail = "";
     setDeck(navTab, detail || "all");
   } else if (navTab === "vocab") {
     detail = openWordTopic(detail);
@@ -45,8 +46,9 @@ function showTab(navTab, detail = "") {
     if (t !== "speak" && t !== "pronounce" && t !== "listen") detail = "";
   }
   document.body.dataset.tab = t;
+  const activeTab = exam || (navTab === "vocab" && ["chat", "slang"].includes(detail)) ? "topics" : navTab;
   $$("#tabs button").forEach((b) => {
-    const active = b.dataset.tab === navTab;
+    const active = b.dataset.tab === activeTab;
     b.classList.toggle("active", active);
     if (active) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
@@ -54,6 +56,7 @@ function showTab(navTab, detail = "") {
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === t));
   stopScene();
   if (t === "home") renderHome();
+  if (t === "topics") renderTopics();
   if (t === "vocab") renderVocabulary();
   if (t === "listen") detail = renderDict(detail);
   if (t === "learned") {
@@ -110,5 +113,5 @@ initLogin(async () => {
   await speechReady;
   const [tab, ...parts] = location.hash.slice(1).split("/");
   const detail = tab === "speak" ? parts.join("/") : parts[0];
-  restoreProfile($$("#tabs button").some((b) => b.dataset.tab === tab) ? tab : "home", detail);
+  restoreProfile(isExam(tab) || $$("#tabs button").some((b) => b.dataset.tab === tab) ? tab : "home", detail);
 });

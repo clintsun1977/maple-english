@@ -4,7 +4,7 @@ import { progress, save, today } from "../core/store.js";
 import { DAY, dateKey, startOfToday } from "../core/dates.js";
 import { IDIOM_LIST, FOCUS, FOCUS_NOTE } from "./vocabulary/catalog.js";
 import { wordDeck } from "./vocabulary/deck.js";
-import { dueCards } from "./vocabulary/review.js";
+import { dueCards, remainingReviews } from "./vocabulary/review.js";
 import { resetVocabulary } from "./vocabulary/index.js";
 import { setDictFocus } from "./listen.js";
 import { canPractice } from "./shadow/practice.js";
@@ -37,7 +37,8 @@ function streak() {
 function renderHome() {
   const t = today(),
     st = progress.settings;
-  const due = dueCards(wordDeck(), progress.cards).length;
+  const due = dueCards(wordDeck(), progress.cards, Date.now(), remainingReviews(st, t)).length;
+  const reviewed = t.rv || 0;
   const vocabDone = t.nw >= st.newPerDay && due === 0;
   const dueI = dueCards(IDIOM_LIST, progress.cards).length,
     nwI = t.nwI || 0;
@@ -46,8 +47,8 @@ function renderHome() {
       tab: "vocab",
       title: "📖 单词",
       num: `${t.nw}/${st.newPerDay}`,
-      sub: `新词 · 已复习 ${t.rv} · 待复习 ${due}`,
-      p: Math.min(1, t.nw / st.newPerDay) * (due ? 0.9 : 1),
+      sub: `新词 · 已复习 ${reviewed} · 今日待复习 ${due}`,
+      p: (Math.min(t.nw, st.newPerDay) + reviewed) / (st.newPerDay + reviewed + due),
       done: vocabDone,
     },
     {

@@ -1,32 +1,30 @@
 import { IDIOM_CATS, VOCAB_TOPICS } from "../../content/index.js";
 import { isExam } from "../../content/topics.js";
 import { progress, today } from "../../core/store.js";
-import { computeBase, examCards, IDIOM_LIST, TAGS, VOCAB_SPLIT } from "./catalog.js";
+import { ALL_WORDS, computeBase, examCards, IDIOM_LIST, TAGS, VOCAB_SPLIT } from "./catalog.js";
 let baseWords = [];
 let vocabDeck = "words";
 let studySection = "all";
 const isIdiom = () => vocabDeck === "idioms";
 const wordDeck = () => (progress.custom.length ? [...baseWords, ...progress.custom] : baseWords);
-const deck = () =>
-  isIdiom() ? IDIOM_LIST : isExam(vocabDeck) ? examCards(vocabDeck, studySection) : wordDeck();
+// 自由复习和查重需要包含所有专题，综合队列只使用普通词和自添词。
+const allWords = () => (progress.custom.length ? [...ALL_WORDS, ...progress.custom] : ALL_WORDS);
 const tagsFor = () => (isIdiom() ? IDIOM_CATS : TAGS);
 const perDay = () => (isIdiom() ? progress.settings.idiomPerDay : progress.settings.newPerDay);
 const newToday = () => (isIdiom() ? today().nwI || 0 : today().nw);
-// 专题只限定当前练习，仍共用每日目标和复习记录。词库列表可单独筛选。
+// 列表、复习和新词共用同一范围，避免切换或加练时混入其他专题。
 let studyTopic = "all";
 let studyGroup = "";
 function studyDeck() {
-  if (studyTopic === "all" || isExam(vocabDeck)) return deck();
+  if (isIdiom()) return IDIOM_LIST;
+  if (isExam(vocabDeck)) return examCards(vocabDeck, studySection);
+  if (studyTopic === "all") return wordDeck();
   const words = VOCAB_SPLIT.groups[studyTopic];
   return studyGroup ? words.filter((word) => word.group === studyGroup) : words;
 }
 
-// 考试各有独立导航。保留完整的 TAGS 给词卡和已学记录显示分类。
-const wordFilters = Object.entries(TAGS).filter(([tag]) => !isExam(tag));
+const wordFilters = Object.entries(TAGS).filter(([tag]) => !Object.hasOwn(VOCAB_TOPICS, tag));
 const filtersFor = () => (isIdiom() ? Object.entries(IDIOM_CATS) : wordFilters);
-const topics = wordFilters.filter(
-  ([tag]) => Object.hasOwn(VOCAB_TOPICS, tag) && VOCAB_SPLIT.groups[tag]?.length,
-);
 let deckFilter = "all";
 
 export function setFocus(focus) {
@@ -37,7 +35,8 @@ export function changeDeck(value, section = "all") {
   studySection = section;
 }
 export function changeTopic(tag, group = "") {
-  studyTopic = deckFilter = tag;
+  studyTopic = tag;
+  deckFilter = "all";
   studyGroup = group;
 }
 export function filterDeck(tag) {
@@ -48,7 +47,7 @@ export {
   vocabDeck,
   isIdiom,
   wordDeck,
-  deck,
+  allWords,
   tagsFor,
   filtersFor,
   perDay,
@@ -57,6 +56,5 @@ export {
   studyGroup,
   studySection,
   studyDeck,
-  topics,
   deckFilter,
 };

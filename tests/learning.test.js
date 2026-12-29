@@ -3,11 +3,13 @@ import test from "node:test";
 import { VOCAB } from "../src/content/index.js";
 import { KEY_OLD, LAST_KEY, USERS_KEY, parseState, slugOf, userKey } from "../src/core/profile.js";
 import { bestOf, compare } from "../src/features/speaking/score.js";
-import { computeBase, keyOf } from "../src/features/vocabulary/catalog.js";
+import { ALL_WORDS, computeBase, examCards, keyOf, VOCAB_SPLIT } from "../src/features/vocabulary/catalog.js";
 import { dueCards, ivLabel, nextState, reviewQueue } from "../src/features/vocabulary/review.js";
 
-test("三种学习方向只改变顺序，每张词卡恰好出现一次", () => {
-  const expected = new Set(VOCAB.map(keyOf));
+const topics = ["slang", "chat", "firearms", "casi"];
+
+test("三种学习方向只改变顺序，每张普通词卡恰好出现一次，包含核心词", () => {
+  const expected = new Set(VOCAB.filter((w) => !topics.includes(w.tag)).map(keyOf));
   for (const focus of ["balanced", "news", "life"]) {
     const words = computeBase(focus);
     assert.equal(words.length, expected.size);
@@ -17,20 +19,34 @@ test("三种学习方向只改变顺序，每张词卡恰好出现一次", () =>
   }
 });
 
-test("各方向从首批综合新词就穿插流行语和缩写，专题学过的词不会重复算新词", () => {
-  const slang = VOCAB.filter((w) => w.tag === "slang");
-  const chat = VOCAB.filter((w) => w.tag === "chat");
-  const internet = (list) => list.filter((w) => w.tag === "slang" || w.tag === "chat");
+test("四个专题可单独学习，已学专题即使到期也不进入综合练习", () => {
+  const groups = VOCAB_SPLIT.groups;
+  const allKeys = new Set(VOCAB.map(keyOf));
+  assert.deepEqual(new Set(ALL_WORDS.map(keyOf)), allKeys);
+  assert.equal(ALL_WORDS.length, allKeys.size);
+  const cards = {};
+  for (const tag of topics) {
+    assert.ok(groups[tag].length > 0);
+    assert.ok(groups[tag].every((w) => w.tag === tag));
+    for (const card of groups[tag]) cards[keyOf(card)] = { due: 0 };
+    assert.deepEqual(reviewQueue(groups[tag], cards, 0), groups[tag]);
+  }
   for (const focus of ["balanced", "news", "life"]) {
     const words = computeBase(focus);
-    const first = reviewQueue(words, {}, 15);
-    assert.deepEqual(internet(first).map(keyOf), ["slang:meme", "chat:lol"]);
-    assert.deepEqual(
-      internet(words),
-      slang.flatMap((w, i) => [w, chat[i]]),
-    );
-    const seen = { "slang:meme": { due: Number.MAX_SAFE_INTEGER }, "chat:lol": { due: 0 } };
-    assert.deepEqual(internet(reviewQueue(words, seen, 15)).map(keyOf), ["chat:lol"]);
+    assert.deepEqual(reviewQueue(words, cards, 0), []);
+    assert.deepEqual(reviewQueue(words, cards, 15), words.slice(0, 15));
+  }
+});
+
+test("枪牌和 CASI 的基础词与考试场景分别直达，合起来覆盖整个专题", () => {
+  for (const tag of ["firearms", "casi"]) {
+    const basics = examCards(tag, "basics");
+    const scenes = examCards(tag);
+    assert.ok(basics.length > 0 && basics.every((w) => !w.section));
+    assert.ok(scenes.length > 0 && scenes.every((w) => w.section));
+    const combined = [...basics, ...scenes];
+    assert.equal(combined.length, VOCAB_SPLIT.groups[tag].length);
+    assert.deepEqual(new Set(combined.map(keyOf)), new Set(VOCAB_SPLIT.groups[tag].map(keyOf)));
   }
 });
 

@@ -71,11 +71,7 @@ export function selectedVoice(who) {
 }
 
 // 所有朗读共用一个通道，跟读的留白和重播也由同一个任务取消。
-export async function speak(
-  text,
-  rateMul = 1,
-  { rate: override, onPhase, who, onPlayback, reading, onCancel } = {},
-) {
+export async function speak(text, { rate: override, onPhase, who, onPlayback, reading, onCancel } = {}) {
   stopSpeech();
   const voice = selectedVoice(who);
   const preview = document.body.dataset.tab === "settings";
@@ -92,7 +88,8 @@ export async function speak(
   current = job;
   const { signal } = job;
   if (onCancel) signal.addEventListener("abort", onCancel, { once: true });
-  const rate = Math.max(0.4, Math.min(2, override ?? progress.settings.rate * rateMul));
+  // 各处统一使用绝对倍速。慢听和原速按钮按标注播放，不再乘以用户设置。
+  const rate = Math.max(0.4, Math.min(2, override ?? progress.settings.rate));
   async function playOnce(input = text, speed = rate, onStart) {
     let started;
     const busy = setTimeout(() => {
@@ -237,7 +234,7 @@ export async function initSpeech() {
   };
   $("#btnTestPair").onclick = async () => {
     for (const { en, who } of SCENARIOS[0].lines.slice(0, 2)) {
-      if (!(await speak(en, 1, { who }))) break;
+      if (!(await speak(en, { who }))) break;
     }
   };
   source.onchange = () => {

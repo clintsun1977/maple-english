@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { computeBase, extraOf } from "../src/features/vocabulary/catalog.js";
+import { ALL_WORDS, extraOf } from "../src/features/vocabulary/catalog.js";
 import { customReading, respell } from "../src/features/vocabulary/respell.js";
 
 const display = (groups) => groups.map((group) => group.map((s) => s.text).join("·")).join(" ");
@@ -51,7 +51,7 @@ test("个人生词可用本地美式发音词典拆读", async () => {
 });
 
 test("每张内置单词卡都按原音标保留分词和主重音", () => {
-  const cards = computeBase("balanced");
+  const cards = ALL_WORDS;
   assert.ok(cards.length > 0);
   for (const word of cards) {
     const { ipa } = extraOf(word);

@@ -1,8 +1,20 @@
 <section id="vocab" class="page">
+  <div class="filters" id="studyTopics" role="group" aria-label="单词练习范围">
+    <button data-topic="all">综合练习</button>
+    <button data-topic="core">核心词</button>
+    <button data-topic="casi">CASI</button>
+    <button data-topic="firearms">枪牌</button>
+  </div>
+  <div id="internetHeader" class="row" hidden>
+    <button id="backToTopics">‹ 专题</button>
+    <h2 id="internetTitle"></h2>
+    <select id="topicGroup" aria-label="按分组练习"></select>
+  </div>
   <div id="examHeader" hidden>
     <div class="row exam-heading">
       <h2 id="examTitle"></h2>
       <span id="examProgress" class="small muted"></span>
+      <button id="examBasics" aria-pressed="false">基础词</button>
       <div class="exam-links">
         <button id="examDialog">模拟对话</button>
         <button id="examQA">考官问答</button>
@@ -23,7 +35,6 @@
     <span class="muted" id="vocabQueueInfo"></span>
     <button class="ghost add-word-btn" id="btnAddWord">＋ 添加生词</button>
   </div>
-  <div class="filters" id="studyTopics" role="group" aria-label="单词练习范围"></div>
   <div class="flash card" id="flash"></div>
   <div class="dock" id="vocabDock"></div>
   <details class="card">

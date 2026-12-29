@@ -89,6 +89,8 @@ try {
   await page.fill("#loginName", "mock-boundary");
   await tap("#loginForm button");
   await page.waitForSelector("#mockQuestion");
+  assert.equal(new URL(page.url()).hash, "#casi/mock");
+  assert.ok(await page.isVisible('#tabs [data-tab="topics"][aria-current="page"]'));
   await noAnswer();
   await tap("#mockPlay");
   await page.waitForFunction(() => window.mic.played > 0);
@@ -166,8 +168,11 @@ try {
       assert.match(await text(".mock-head"), /1 \/ 4/);
       await tap("#mockExit");
       await page.setViewportSize({ width: 375, height: 780 });
-      await tap('#tabs [data-tab="firearms"]');
+      await tap('#tabs [data-tab="topics"]');
+      await tap('#topicChoices [data-category="firearms"]');
+      assert.equal(new URL(page.url()).hash, "#firearms");
       await tap("#examMock");
+      assert.equal(new URL(page.url()).hash, "#firearms/mock");
       await noAnswer();
     } else {
       await tap("#mockRetry");

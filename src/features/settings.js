@@ -3,12 +3,23 @@ import { inArtifact } from "../core/device.js";
 import { progress, currentUser, save, replaceState } from "../core/store.js";
 import { DEFAULT, parseState } from "../core/profile.js";
 import { dateKey } from "../core/dates.js";
+import { reviewLimit } from "./vocabulary/review.js";
+
+function showReviewLimit(newPerDay = progress.settings.newPerDay) {
+  const { reviewPerDay } = progress.settings;
+  const automatic = reviewPerDay == null;
+  $("#setReviewPerDay").value = reviewLimit({ newPerDay, reviewPerDay });
+  $("#reviewMode").textContent = automatic ? "自动 · 新词数的 3 倍" : "自定";
+  $("#resetReviewPerDay").hidden = automatic;
+}
+
 function bindSettings() {
   const st = progress.settings;
   $("#setRate").value = st.rate;
   $("#exampleRate").value = st.naturalExamples ? "natural" : "global";
-  $("#rateVal").textContent = st.rate + "x";
+  $("#rateVal").textContent = st.rate + "×";
   $("#setNewPerDay").value = st.newPerDay;
+  showReviewLimit();
   $("#setDictGoal").value = st.dictGoal;
   $("#setSpeakGoal").value = st.speakGoal;
   $("#setIdiomPerDay").value = st.idiomPerDay;
@@ -20,7 +31,7 @@ export function initSettings(onRestore) {
   };
   $("#setRate").oninput = (e) => {
     progress.settings.rate = +e.target.value;
-    $("#rateVal").textContent = progress.settings.rate + "x";
+    $("#rateVal").textContent = progress.settings.rate + "×";
     save();
   };
   const numSet = (id, k) =>
@@ -28,9 +39,20 @@ export function initSettings(onRestore) {
       const v = Math.max(1, Math.min(50, parseInt(e.target.value) || DEFAULT.settings[k]));
       progress.settings[k] = v;
       e.target.value = v;
+      if (k === "newPerDay") showReviewLimit();
       save();
     });
   numSet("#setNewPerDay", "newPerDay");
+  $("#setNewPerDay").oninput = (e) => {
+    if (e.target.validity.valid && e.target.value) showReviewLimit(e.target.valueAsNumber);
+  };
+  function setReviewLimit(value) {
+    progress.settings.reviewPerDay = Number.isSafeInteger(value) && value >= 0 ? value : null;
+    showReviewLimit();
+    save();
+  }
+  $("#setReviewPerDay").onchange = (e) => setReviewLimit(e.target.valueAsNumber);
+  $("#resetReviewPerDay").onclick = () => setReviewLimit(null);
   numSet("#setDictGoal", "dictGoal");
   numSet("#setSpeakGoal", "speakGoal");
   numSet("#setIdiomPerDay", "idiomPerDay");

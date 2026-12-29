@@ -103,7 +103,7 @@ export async function reviewReply({
     $("#mockModelSlow").onclick = () => listen(answer, 0.8);
     $$("[data-issue]", work).forEach((button) => {
       const { word, start, end } = sounds.issues[button.dataset.issue];
-      const playWord = () => listen({ en: word, who: "you" }, 0.85);
+      const playWord = () => listen({ en: word, who: "you" });
       button.onclick = () => {
         if (start == null) return playWord();
         const clip = samples.slice(Math.round(start * 16000), Math.round(end * 16000));

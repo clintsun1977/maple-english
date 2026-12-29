@@ -13,14 +13,12 @@
       <nav id="tabs">
         <button data-tab="home" class="active">今日</button>
         <button data-tab="vocab">单词</button>
+        <button data-tab="topics">专题</button>
         <button data-tab="idioms">俗语</button>
         <button data-tab="learned">已学</button>
         <button data-tab="listen">听写</button>
         <button data-tab="speak">口语</button>
         <button class="practice-only" data-tab="pronounce" title="专项训练和个人发音档案">发音</button>
-        <button data-tab="casi" title="单板教练考场英语">CASI</button>
-        <button data-tab="firearms" title="加拿大枪牌考场英语">枪牌</button>
-        <button data-tab="cbc">CBC 计划</button>
         <button data-tab="settings">设置</button>
       </nav>
       <div class="userbox">
@@ -58,6 +56,7 @@
 
       <!-- 单词 -->
       <template data-view="vocab"></template>
+      <template data-view="topics"></template>
 
       <!-- 已学：自由复习所有学过的单词和俗语（不影响复习计划） -->
       <template data-view="learned"></template>
@@ -68,9 +67,6 @@
       <!-- 口语 -->
       <template data-view="speak"></template>
       <template data-view="pronounce"></template>
-
-      <!-- CBC 计划 -->
-      <template data-view="cbc"></template>
 
       <!-- 设置 -->
       <template data-view="settings"></template>
@@ -93,6 +89,21 @@
           <button value="cancel" class="ghost" formnovalidate>取消</button>
           <button value="ok" class="primary" id="addOk">保存</button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="wordRelations" aria-labelledby="relationTitle">
+      <form method="dialog" class="form">
+        <div>
+          <h2 id="relationTitle" lang="en"></h2>
+          <div class="muted" id="relationMeaning"></div>
+        </div>
+        <div id="relationKinds" class="seg" role="group" aria-label="词义关系">
+          <button type="button" data-kind="synonyms">近义词</button>
+          <button type="button" data-kind="antonyms">反义词</button>
+        </div>
+        <div id="relationList" aria-live="polite"></div>
+        <button class="primary" value="close">关闭</button>
       </form>
     </dialog>
 

@@ -1,11 +1,12 @@
-import { $, $$, esc, toast } from "../../core/dom.js";
+import { $, $$, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
 import { prefetchCard, prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
 import { IDIOM_CATS } from "../../content/index.js";
-import { wordDeck, isIdiom } from "./deck.js";
+import { allWords, isIdiom } from "./deck.js";
 import { keyOf, IDIOM_LIST, TAGS, pronunciation, matchesWord } from "./catalog.js";
 import { listWord, wordHTML, answerHTML } from "./card.js";
 import { bindReading, stopReading } from "./pronunciation-guide.js";
+import { bindRelations, wordTools } from "./relations.js";
 import { bindExample, cardAudio, exampleLine, speakExample } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
@@ -16,10 +17,10 @@ let learnedKind = "all",
 function learnedAll() {
   const src =
     learnedKind === "words"
-      ? wordDeck()
+      ? allWords()
       : learnedKind === "idioms"
         ? IDIOM_LIST
-        : [...wordDeck(), ...IDIOM_LIST];
+        : [...allWords(), ...IDIOM_LIST];
   return src.filter((w) => progress.cards[keyOf(w)]);
 }
 function shuffleLearned() {
@@ -49,24 +50,23 @@ function renderLearned() {
   }
   const w = learnedOrder[learnedPos];
   const cat = (w.idiom ? IDIOM_CATS : TAGS)[w.tag] || w.tag;
-  let html = `<span class="tagpill">${w.idiom ? "💬 俗语" : "📖 单词"} · ${esc(cat)}</span>
-
-    ${wordHTML(w)}`;
+  let html = wordTools(w, (w.idiom ? "💬 俗语" : "📖 单词") + " · " + cat) + wordHTML(w);
   let dk = `<button id="lPlay">🔊 发音</button>`;
   if (learnedRevealed) {
     html += answerHTML(w, "lEx");
     dk +=
       (w.ex ? `<button id="lExPlay">🔈 例句</button>` : spacer) +
-      `<button class="rate-btn r0" id="lAgain">没记住<small>加入今天复习</small></button><button class="primary" id="lNext">下一个 →</button>`;
+      `<button class="rate-btn r0" id="lAgain">没记住<small>加入复习队列</small></button><button class="primary" id="lNext">下一个 →</button>`;
   } else {
     // 占位按钮和"没记住"一样高，显示答案前后每个按钮位置不变
     dk += `<button class="primary" id="lReveal">显示答案</button><button class="rate-btn dock-spacer" tabindex="-1" aria-hidden="true">没记住<small>-</small></button><button id="lNext">下一个 →</button>`;
   }
   el.innerHTML = html;
   bindReading(el, w);
+  bindRelations(el, w);
   dock.innerHTML = dk;
   dock.classList.toggle("pre", !learnedRevealed);
-  $("#lPlay").onclick = () => speak(pronunciation(w), 0.9);
+  $("#lPlay").onclick = () => speak(pronunciation(w));
   const upcoming = cardAudio(learnedOrder[learnedPos + 1]);
   if ($("#lReveal"))
     $("#lReveal").onclick = () => {
@@ -81,7 +81,7 @@ function renderLearned() {
       progress.cards[keyOf(w)].due = Date.now();
       save();
       if (!!w.idiom === isIdiom()) buildQueue();
-      toast("已加入今天的复习");
+      toast("已加入复习队列");
       learnedPos++;
       learnedRevealed = false;
       renderLearned();
@@ -92,7 +92,7 @@ function renderLearned() {
     renderLearned();
   };
   if (!learnedRevealed) {
-    speak(pronunciation(w), 0.9);
+    speak(pronunciation(w));
     if (w.ex) prefetchSpeech(exampleLine(w));
   }
   renderLearnedList();
@@ -133,7 +133,7 @@ export function initLearned() {
   $("#learnedSearch").addEventListener("input", renderLearnedList);
   $("#learnedList").addEventListener("click", (e) => {
     const s = e.target.closest("[data-say]");
-    if (s) speak(s.dataset.say, 0.9);
+    if (s) speak(s.dataset.say);
   });
 }
 

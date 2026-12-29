@@ -55,10 +55,6 @@ body.layout-right nav button:first-child,
 body.layout-left nav button:first-child {
   margin-top: auto;
 }
-nav [data-tab="cbc"] {
-  white-space: nowrap;
-  font-size: 14px;
-}
 body.layout-right .userbox,
 body.layout-left .userbox {
   margin-left: auto;

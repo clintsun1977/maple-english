@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateSyllable, validSyllable } from "../server/syllable.js";
-import { computeBase, extraOf } from "../src/features/vocabulary/catalog.js";
+import { ALL_WORDS, extraOf } from "../src/features/vocabulary/catalog.js";
 import { customReading, respell } from "../src/features/vocabulary/respell.js";
 
 test("只接受一个规范化音节，双元音算一个元音核", () => {
@@ -30,7 +30,7 @@ test("只接受一个规范化音节，双元音算一个元音核", () => {
 });
 
 test("内置词卡与美式自添词的每个音节都能单独播放", async () => {
-  const readings = computeBase("balanced").map((card) => respell(extraOf(card).ipa));
+  const readings = ALL_WORDS.map((card) => respell(extraOf(card).ipa));
   for (const word of ["Steven", "Canada", "Google", "bird", "federal", "snowboard", "responsibility"])
     readings.push(await customReading(word));
   for (const groups of readings) {
