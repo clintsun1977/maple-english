@@ -2,6 +2,16 @@
 
 在电脑上学加拿大生活英语、练听写、听新闻，还可以录下自己的发音，和示范逐句对比。**默认在本机朗读和评分，无需 API 密钥。**
 
+## 查单词
+
+登录后点顶部的「查单词」，输入英文、中文、短语或缩写。可直接查普通课程、专题、俗语和当前用户的生词，不用先选词库。关闭后回到刚才的页面，查阅不计入当天的学习或复习量。
+
+- 试试 `present`。点词性听对应读音，点例句听整句。课程词条沿用原来的音标、重音和双语例句。
+- 输入「手枪」、`figure out`、`LOL` 或它的完整写法都能查。输入 `went` 可找到 `go`，点 `went` 也可以听变形后的读音。没有匹配时会尝试提示相近拼写。
+- 课程以外的词可以点「加入我的生词」，以后在「单词」的「我的生词」中复习。补充词典以释义和整词朗读为主，仅部分常用词有配套例句。
+
+网页版第一次打开查词时会从本站加载补充词典，输入内容在本机检索。若网络不通，仍可查已载入的课程和自己的生词。电脑版随程序打包。词典数据选自 [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a)（MIT，Copyright © 2025 Linwei），筛选了常用词和词形，并校订了部分释义。完整许可随数据保存在 `src/content/dictionary/reference.js`，也可在查词结果底部展开查看。更新数据的方法见 `scripts/build-dictionary.py`。
+
 ## iPad 网页版
 
 在 Safari 打开 [Maple English 网页版](https://clintsun1977.github.io/maple-english/)，输入名字，点「单词」即可听示范。点「显示答案」听例句，点「录音跟读」可检查发音，点「留白跟读」可不开麦自行练习。可在 Safari 里点分享，选择「添加到主屏幕」。无需电脑开机或 API 密钥。
@@ -194,6 +204,7 @@ python3 scripts/package-windows.py
 | `npm run setup:all` | 下载缺失的模型并按固定版本、文件大小和 SHA-256 校验 |
 | `npm run check` | 运行 ESLint、Node 单元测试和生产构建 |
 | `npm run test:browser` | 使用本机 Chrome 和临时用户验证界面，使用合成音轨测试跟读，无需真实麦克风 |
+| `node tests/dictionary-browser.js` | 构建后测试查词、点读、添加生词和账号切换，设置 `MAPLE_WEBKIT=1` 可使用 WebKit |
 | `node tests/mock-browser.js` | 构建后测试电脑版模拟考试。网页构建后用 `node tests/mock-browser.js pages`，设置 `MAPLE_WEBKIT=1` 可用已安装的 Playwright WebKit 测试 |
 | `node tests/shadow-calibration.js` | 用两种本机音色测试转写错误、漏读、重复、替换单词和读错句子的评分 |
 | `node tests/word-sound-calibration.js` | 用三种本地音色核对正确发音、漏掉词尾 /s/、单词标红和回放区间 |

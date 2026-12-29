@@ -54,7 +54,7 @@ function renderDeck() {
       })
       .join("") || `<p class="muted">还没有内容</p>`;
 }
-function addWord(w, zh, ex, pos, extra) {
+export function addWord(w, zh, ex, pos, extra) {
   w = w.trim();
   if (!w) return false;
   if (allWords().some((x) => x.w.toLowerCase() === w.toLowerCase() || keyOf(x) === w.toLowerCase())) {

@@ -63,7 +63,7 @@ export function answerHTML(w, id) {
       const sentence = ex ? exampleHTML({ ...w, ex }, exampleId, exZh, true) : "";
       return `<section class="word-sense" data-pos="${pos}" aria-label="${parts[pos][1]}">
         <h3>${partButton(w, pos)} <span lang="zh">${esc(zh)}</span></h3>
-        ${stressHTML(w, pos)}
+        ${stressHTML(partIpa(w, pos))}
         ${i === 0 ? definition : ""}
         ${sentence}
       </section>`;

@@ -301,6 +301,15 @@ try {
   await listen('#senseContent [data-read-pos="n"]', "close 名词");
   assert.deepEqual(await page.evaluate((n) => window.wordIpas.slice(n), before), ["kloʊs", "kloʊz"]);
   await tap("#senseDialog .sense-heading button");
+  await tap("#openDictionary");
+  await page.fill("#lookupQuery", "present");
+  const found = await listen('#lookupDetail [aria-label="听动词读音"]', "查词点读 present 动词");
+  assert.equal(found.seconds, verb.seconds);
+  await page.fill("#lookupQuery", "serendipity");
+  await page.waitForSelector("#lookupDetail h3:text-is('serendipity')");
+  await listen("#lookupDetail [data-pronounce]", "补充词典整词朗读");
+  await tap("#closeDictionary");
+  assert.equal(await page.inputValue("#deckSearch"), "close");
   assert.deepEqual(errors, []);
   console.log("PASS 词卡、例句、变速、听写、对话、后台合成与模型缓存", base);
 } catch (err) {

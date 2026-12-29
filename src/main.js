@@ -7,6 +7,7 @@ import { initLogin } from "./features/login.js";
 import { initSettings, bindSettings } from "./features/settings.js";
 import { initHome, applyFocus, renderHome } from "./features/home.js";
 import { initDict, renderDict } from "./features/listen.js";
+import { initDictionary } from "./features/dictionary/index.js";
 import { initSpeaking, resetScene, renderSpeak, stopScene } from "./features/speaking/index.js";
 import { openMock } from "./features/mock/index.js";
 import { initVocabulary, openWordTopic, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
@@ -105,6 +106,7 @@ const speechReady = Promise.all([initSpeech(), canPractice && initShadow()]).the
 if (localServer) initCoach();
 initHome(showTab);
 initVocabulary(showTab);
+initDictionary();
 initLearned();
 initDict();
 initSpeaking(showTab);

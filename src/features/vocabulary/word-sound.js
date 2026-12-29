@@ -27,8 +27,7 @@ export function partButton(w, pos, compact = false) {
   return `<button type="button" class="word-pos" title="${label}" aria-label="${label}" data-read-pos="${pos}" ${soundAttributes(w, pos)}>${text}${phonetic}</button>`;
 }
 
-export function stressHTML(w, pos) {
-  const ipa = partIpa(w, pos);
+export function stressHTML(ipa) {
   if (!ipa) return "";
   const sounds = respell(ipa).flat();
   const index = sounds.findIndex((s) => s.strong);

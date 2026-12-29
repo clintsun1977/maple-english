@@ -1,0 +1,241 @@
+#openDictionary {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+  min-height: 38px;
+  font-weight: 650;
+}
+#openDictionary:hover {
+  border-color: currentColor;
+}
+#dictionary {
+  width: min(610px, 94vw);
+  margin-block-start: min(6dvh, max(10px, (100vh - var(--kb, 0px)) * 0.06));
+  padding: 0;
+  max-height: 88vh;
+  max-height: min(88dvh, calc(100vh - var(--kb, 0px) - 20px));
+  overflow: hidden;
+}
+#dictionary[open] {
+  display: flex;
+  flex-direction: column;
+}
+#dictionary::backdrop {
+  background: rgb(15 20 30 / 45%);
+}
+body:has(#dictionary[open]) {
+  overflow: hidden;
+}
+.lookup-head,
+#lookupForm,
+.lookup-term,
+.lookup-samples,
+.lookup-row > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lookup-head {
+  justify-content: space-between;
+  padding: 18px 20px 12px;
+}
+.lookup-head h2,
+.lookup-term h3 {
+  margin: 0;
+}
+#closeDictionary,
+#lookupContent button {
+  min-height: 40px;
+  padding: 6px 12px;
+}
+#lookupForm {
+  padding: 0 20px 16px;
+  border-bottom: 1px solid var(--line);
+  align-items: stretch;
+}
+#lookupQuery {
+  min-width: 0;
+}
+#lookupForm .primary {
+  flex: none;
+  padding-inline: 18px;
+  font-weight: 600;
+}
+#lookupScroll {
+  padding: 0 20px 18px;
+  overscroll-behavior: contain;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+  min-height: 0;
+}
+#lookupStatus:not(:empty) {
+  padding-top: 12px;
+}
+#lookupContent > h3 {
+  font-size: 16px;
+  margin: 18px 0 10px;
+}
+.lookup-samples,
+.lookup-term,
+.lookup-row > span:first-child {
+  flex-wrap: wrap;
+}
+.lookup-samples button:hover,
+#lookupContent .lookup-row:hover {
+  background: var(--bg);
+}
+#lookupContent .lookup-row {
+  width: 100%;
+  display: block;
+  text-align: left;
+  padding: 12px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.lookup-row b {
+  font-size: 19px;
+}
+.lookup-source {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lookup-meaning {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+#lookupDetail {
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.lookup-term h3 {
+  font-size: clamp(26px, 6vw, 34px);
+  line-height: 1.16;
+}
+#lookupContent [data-pronounce],
+#lookupContent [data-form] {
+  color: var(--ex);
+  font-weight: 600;
+}
+.lookup-ipa,
+.lookup-english {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 17px;
+}
+.lookup-sense {
+  padding: 12px 0;
+}
+.lookup-sense + .lookup-sense {
+  border-top: 1px dashed var(--line);
+}
+.lookup-sense h4 {
+  font-size: 19px;
+  margin: 0 0 4px;
+  line-height: 1.6;
+}
+#lookupContent .word-pos {
+  margin: 0 5px 4px 0;
+  white-space: normal;
+}
+.lookup-sense .word-pos[aria-pressed="true"] {
+  background: var(--ex);
+  color: var(--card);
+}
+#lookupContent .lookup-example {
+  color: var(--ex);
+  text-align: left;
+  border: 0;
+  font-size: 18px;
+  padding: 4px 0;
+}
+.lookup-example > span {
+  font-size: 13px;
+}
+.lookup-example mark {
+  color: inherit;
+  font-weight: 700;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lookup-example:hover {
+  text-decoration: underline;
+}
+#lookupDetail p {
+  font-size: 18px;
+  margin: 9px 0;
+}
+.lookup-form-word,
+#lookupContent > button[data-back],
+#lookupContent [data-save-word],
+#lookupContent [data-more] {
+  margin-top: 12px;
+}
+#lookupContent [data-save-word] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+#lookupContent [data-more] {
+  width: 100%;
+}
+.lookup-license {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 18px;
+  white-space: pre-line;
+}
+.lookup-license summary {
+  cursor: pointer;
+}
+@media (max-width: 740px) {
+  .userbox #syncBadge {
+    display: none;
+  }
+  .topbar .userbox {
+    gap: 6px;
+  }
+  #btnSwitchUser {
+    max-width: 19vw;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 450px) {
+  .topbar > .brand {
+    font-size: clamp(13px, 4vw, 17px);
+  }
+  .topbar .cat-ava {
+    height: 26px;
+    width: 26px;
+  }
+  #openDictionary {
+    padding-inline: 7px;
+    gap: 3px;
+  }
+  .lookup-head,
+  #lookupForm,
+  #lookupScroll {
+    padding-inline: 14px;
+  }
+  #lookupScroll {
+    scrollbar-gutter: auto;
+  }
+}
+@media (max-height: 480px) {
+  .lookup-head {
+    padding-block: 6px;
+  }
+  #lookupForm {
+    padding-bottom: 8px;
+  }
+}
