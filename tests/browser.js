@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { installed } from "../server/model-files.js";
 import { SCENARIOS } from "../src/content/index.js";
-import { computeBase, examCards, TAGS, VOCAB_SPLIT } from "../src/features/vocabulary/catalog.js";
+import { computeBase, examCards, VOCAB_SPLIT } from "../src/features/vocabulary/catalog.js";
 
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -84,21 +84,38 @@ try {
   const text = (sel) => page.locator(sel).first().innerText();
   const tab = (name) => click("#tabs [data-tab=" + name + "]");
   const generalSize = String(computeBase("balanced").length);
-  const topicTags = ["slang", "chat", "firearms", "casi"];
+  const topicTags = ["internet", "firearms", "casi"];
+  async function checkInternet(kind) {
+    assert.equal(new URL(page.url()).hash, "#vocab/" + kind);
+    assert.equal(await text("#internetTitle"), "网络语");
+    assert.ok(await page.isVisible('#tabs [data-tab="topics"][aria-current="page"]'));
+    assert.ok(await page.isVisible('#studyTopics [data-topic="internet"][aria-pressed="true"]'));
+    assert.equal(await page.isVisible("#topicGroup"), kind !== "internet");
+    assert.equal(await text("#deckCount"), kind === "internet" ? "296" : "148");
+  }
   async function openTopic(tag) {
     await tab("topics");
     assert.equal(new URL(page.url()).hash, "#topics");
+    if (["internet", "slang", "chat"].includes(tag)) {
+      await click('#topicChoices [data-category="internet"]');
+      await checkInternet("internet");
+      if (tag !== "internet") {
+        await click(`#internetKinds [data-kind="${tag}"]`);
+        await checkInternet(tag);
+      }
+      return;
+    }
     await click(`#topicChoices [data-category="${tag}"]`);
-    const hash = ["chat", "slang"].includes(tag) ? "#vocab/" + tag : "#" + tag;
-    assert.equal(new URL(page.url()).hash, hash);
+    assert.equal(new URL(page.url()).hash, "#" + tag);
     assert.ok(await page.isVisible('#tabs [data-tab="topics"][aria-current="page"]'));
   }
   async function checkWordOptions() {
     assert.deepEqual(
       await page.locator("#studyTopics button").evaluateAll((buttons) => buttons.map((b) => b.dataset.topic)),
-      ["all", "core", "casi", "firearms"],
+      ["all", "core", "casi", "firearms", "internet"],
     );
-    for (const tag of topicTags) {
+    assert.equal(await text("#studyTopics [data-topic=internet]"), "网络语");
+    for (const tag of [...topicTags, "slang", "chat"]) {
       assert.equal(
         await page.locator(`#deckFilters [data-f="${tag}"], #tabs [data-tab="${tag}"]`).count(),
         0,
@@ -242,6 +259,16 @@ try {
     await click("#studyTopics [data-topic=all]");
     assert.equal(new URL(page.url()).hash, "#vocab");
   }
+  await click("#studyTopics [data-topic=internet]");
+  await checkInternet("internet");
+  assert.deepEqual(await page.locator("#internetKinds button").allTextContents(), ["全部", "流行语", "缩写"]);
+  assert.equal(await text("#flash .word"), "meme");
+  assert.deepEqual((await page.locator("#deckList .deckitem b[data-say]").allTextContents()).slice(0, 4), [
+    "meme",
+    "LOL",
+    "go viral",
+    "LMAO",
+  ]);
   await tab("topics");
   assert.deepEqual(
     await page
@@ -257,7 +284,6 @@ try {
   ]) {
     await openTopic(tag);
     if (tag === "firearms" || tag === "casi") await checkExamLayout([5, 5, 5, 5]);
-    else assert.equal(await text("#internetTitle"), TAGS[tag]);
     assert.equal(await text("#flash .word"), word);
     assert.equal(await page.locator("#deckList .deckitem").count(), n);
     await click("#fReveal");
@@ -329,6 +355,9 @@ try {
   }
   await page.selectOption("#topicGroup", "");
   assert.equal(await page.locator("#deckList .deckitem").count(), 148);
+  await click("#internetKinds [data-kind=internet]");
+  await checkInternet("internet");
+  assert.equal(await text("#flash .word"), "go viral", "两个子库与网络语共用已学词进度");
   await click("#backToTopics");
   assert.equal(new URL(page.url()).hash, "#topics");
   await tab("vocab");
@@ -501,6 +530,7 @@ try {
   assert.equal(await text("#deckCount"), generalSize);
   assert.ok(await page.isHidden("#examHeader"));
   for (const [route, expected, activeTab, size] of [
+    ["#vocab/internet", "#vocab/internet", "topics", 296],
     ["#vocab/slang", "#vocab/slang", "topics", VOCAB_SPLIT.groups.slang.length],
     ["#vocab/chat", "#vocab/chat", "topics", VOCAB_SPLIT.groups.chat.length],
     ["#vocab/core", "#vocab/core", "vocab", VOCAB_SPLIT.groups.core.length],
@@ -518,8 +548,7 @@ try {
     assert.ok(await page.isVisible(`#tabs [data-tab="${activeTab}"][aria-current="page"]`));
     assert.equal(await text("#deckCount"), String(size));
     if (expected.startsWith("#vocab/") && activeTab === "topics") {
-      assert.equal(await text("#internetTitle"), TAGS[expected.split("/")[1]]);
-      assert.ok(await page.isVisible("#topicGroup"));
+      await checkInternet(expected.split("/")[1]);
     } else if (activeTab === "topics") {
       assert.ok(await page.isVisible("#examHeader"));
       assert.equal(

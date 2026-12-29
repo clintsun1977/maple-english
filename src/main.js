@@ -11,6 +11,7 @@ import { initSpeaking, resetScene, renderSpeak, stopScene } from "./features/spe
 import { openMock } from "./features/mock/index.js";
 import { initVocabulary, openWordTopic, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
 import { renderTopics } from "./features/vocabulary/topics.js";
+import { isInternetTopic } from "./features/vocabulary/catalog.js";
 import { initCoach, clearCoachCache } from "./features/vocabulary/coach.js";
 import { canPractice, initShadow } from "./features/shadow/practice.js";
 import { initPronunciation, renderPronunciation } from "./features/pronunciation/index.js";
@@ -23,7 +24,7 @@ await mountViews();
 if (!localServer) {
   const sections = Object.keys(EXAMS.casi.sections).length;
   $("#home .hero-text p").textContent =
-    `「专题」里有网络流行语、网络缩写，以及枪牌和 CASI 各 ${sections} 个考场场景。` +
+    `「网络语」可以一起练流行语和缩写，枪牌和 CASI 各有 ${sections} 个考场场景。` +
     (canPractice ? "点「模拟考试」用英语作答，检查内容和发音。" : "点「考官问答」听问题和示范。");
 }
 if (!canPractice) {
@@ -46,7 +47,7 @@ function showTab(navTab, detail = "") {
     if (t !== "speak" && t !== "pronounce" && t !== "listen") detail = "";
   }
   document.body.dataset.tab = t;
-  const activeTab = exam || (navTab === "vocab" && ["chat", "slang"].includes(detail)) ? "topics" : navTab;
+  const activeTab = exam || (navTab === "vocab" && isInternetTopic(detail)) ? "topics" : navTab;
   $$("#tabs button").forEach((b) => {
     const active = b.dataset.tab === activeTab;
     b.classList.toggle("active", active);

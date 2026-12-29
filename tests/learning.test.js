@@ -3,10 +3,32 @@ import test from "node:test";
 import { VOCAB } from "../src/content/index.js";
 import { KEY_OLD, LAST_KEY, USERS_KEY, parseState, slugOf, userKey } from "../src/core/profile.js";
 import { bestOf, compare } from "../src/features/speaking/score.js";
-import { ALL_WORDS, computeBase, examCards, keyOf, VOCAB_SPLIT } from "../src/features/vocabulary/catalog.js";
+import {
+  ALL_WORDS,
+  computeBase,
+  examCards,
+  keyOf,
+  topicCards,
+  VOCAB_SPLIT,
+} from "../src/features/vocabulary/catalog.js";
 import { dueCards, ivLabel, nextState, reviewQueue } from "../src/features/vocabulary/review.js";
 
 const topics = ["slang", "chat", "firearms", "casi"];
+
+test("网络语交替出题，沿用原来两组卡片和复习记录", () => {
+  const all = topicCards("internet");
+  const { slang, chat } = VOCAB_SPLIT.groups;
+  assert.equal(all.length, slang.length + chat.length);
+  assert.equal(new Set(all.map(keyOf)).size, all.length);
+  assert.deepEqual(all.slice(0, 4), [slang[0], chat[0], slang[1], chat[1]]);
+  const learned = { "chat:lol": { due: 1 }, "slang:meme": { due: 2 } };
+  assert.deepEqual(reviewQueue(all, learned, 2).map(keyOf), [
+    "chat:lol",
+    "slang:meme",
+    "slang:go viral",
+    "chat:lmao",
+  ]);
+});
 
 test("三种学习方向只改变顺序，每张普通词卡恰好出现一次，包含核心词", () => {
   const expected = new Set(VOCAB.filter((w) => !topics.includes(w.tag)).map(keyOf));

@@ -88,7 +88,7 @@ try {
   async function listenTopic(tag, label) {
     await tap("#tabs [data-tab=topics]");
     const sound = await listen(`#topicChoices [data-category=${tag}]`, label);
-    assert.equal(new URL(page.url()).hash, ["chat", "slang"].includes(tag) ? "#vocab/" + tag : "#" + tag);
+    assert.equal(new URL(page.url()).hash, tag === "internet" ? "#vocab/internet" : "#" + tag);
     return sound;
   }
   page.on("requestfailed", (r) => console.log("未完成", r.url().slice(0, 125), r.failure()?.errorText));
@@ -105,7 +105,7 @@ try {
   assert.ok(await page.isVisible("#tabs [data-tab=vocab] + [data-tab=topics]"));
   assert.deepEqual(
     await page.locator("#studyTopics button").evaluateAll((buttons) => buttons.map((b) => b.dataset.topic)),
-    ["all", "core", "casi", "firearms"],
+    ["all", "core", "casi", "firearms", "internet"],
   );
   assert.equal(await page.locator("#deckFilters [data-f=casi], #deckFilters [data-f=firearms]").count(), 0);
   assert.equal(await page.innerText("#flash .word"), "federal");
@@ -228,11 +228,22 @@ try {
     assert.ok(await page.isHidden("#qaAnswer"));
   }
   await listen("#tabs [data-tab=vocab]", "返回综合练习");
+  await listen("#studyTopics [data-topic=internet]", "网络语");
+  assert.equal(await page.innerText("#deckCount"), "296");
+  assert.equal(await page.innerText("#flash .word"), "meme");
+  assert.ok(await page.isHidden("#topicGroup"));
+  await listen("#fReveal", "网络流行语例句");
+  await listen("#vocabDock [data-q='2']", "网络缩写");
+  assert.equal(await page.innerText("#flash .word"), "LOL");
+  await listenTopic("internet", "从专题返回网络语");
+  assert.equal(await page.innerText("#flash .word"), "LOL");
   for (const [tag, group, word] of [
     ["chat", "线上协作", "FYI"],
     ["slang", "游戏直播", "speedrun"],
   ]) {
-    await listenTopic(tag, tag);
+    await listen(`#internetKinds [data-kind=${tag}]`, tag);
+    assert.equal(new URL(page.url()).hash, "#vocab/" + tag);
+    assert.equal(await page.innerText("#deckCount"), "148");
     const count = await page.evaluate(() => window.sounds.length);
     await page.selectOption("#topicGroup", group);
     // 先等切组自动朗读的词开始播放，再单独检查翻卡的例句。

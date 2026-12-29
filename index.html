@@ -79,6 +79,11 @@
         <h3>添加生词</h3>
         <label>单词 / 短语 <input id="addW" required /></label>
         <div id="addReading" aria-live="polite"></div>
+        <label
+          >词性（选填）<select id="addPos">
+            <option value="">暂不标注</option>
+          </select></label
+        >
         <label>中文意思 <input id="addZh" /></label>
         <label>例句（可以粘贴新闻原句） <textarea id="addEx" rows="2"></textarea></label>
         <div class="paste-ex" id="pasteExBox">
@@ -95,7 +100,9 @@
     <dialog id="wordRelations" aria-labelledby="relationTitle">
       <form method="dialog" class="form">
         <div>
-          <h2 id="relationTitle" lang="en"></h2>
+          <h2 class="relation-heading">
+            <span id="relationTitle" lang="en"></span><span id="relationPart"></span>
+          </h2>
           <div class="muted" id="relationMeaning"></div>
         </div>
         <div id="relationKinds" class="seg" role="group" aria-label="词义关系">

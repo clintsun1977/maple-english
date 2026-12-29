@@ -1,4 +1,4 @@
-import { VOCAB_SPLIT, TAGS, examCards } from "./catalog.js";
+import { VOCAB_SPLIT, isInternetTopic, examCards } from "./catalog.js";
 import { EXAMS, isExam } from "../../content/topics.js";
 import { oralScenes } from "../../content/vocabulary/topics/oral.js";
 import { $, $$ } from "../../core/dom.js";
@@ -25,10 +25,11 @@ export function selectTopic(tag, group = "") {
   $("#deckSearch").value = "";
   $("#deckSearch").placeholder = isExam(tag)
     ? "搜索单词、中文或例句里的表达……"
-    : ["slang", "chat"].includes(tag)
+    : isInternetTopic(tag)
       ? "搜索英文、中文、网络例句或缩写全称……"
       : "搜索英文或中文……";
-  $$("#studyTopics button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.topic === tag));
+  const selectedTopic = isInternetTopic(tag) ? "internet" : tag;
+  $$("#studyTopics button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.topic === selectedTopic));
   const menu = $("#topicGroup");
   const words = ["slang", "chat"].includes(tag) ? VOCAB_SPLIT.groups[tag] : [];
   const counts = new Map();
@@ -43,9 +44,15 @@ export function selectTopic(tag, group = "") {
 }
 function configureDeck() {
   const exam = EXAMS[vocabDeck];
-  const internet = ["slang", "chat"].includes(studyTopic);
+  const internet = isInternetTopic(studyTopic);
   $("#internetHeader").hidden = !internet;
-  if (internet) $("#internetTitle").textContent = TAGS[studyTopic];
+  if (internet) {
+    for (const button of $$("#internetKinds button")) {
+      const selected = button.dataset.kind === studyTopic;
+      button.setAttribute("aria-pressed", selected);
+      button.classList.toggle("active", selected);
+    }
+  }
   $("#examHeader").hidden = !exam;
   $("#deckSwitch").hidden = $("#btnAddWord").hidden = !!exam || internet;
   $("#deckFilters").hidden = studyTopic !== "all";
@@ -78,7 +85,7 @@ function setDeck(d, section = "all", tag = isExam(d) ? d : "all") {
 }
 // 保留已收藏的网络词库网址。
 export function openWordTopic(tag) {
-  const topic = ["core", "chat", "slang"].includes(tag) ? tag : "all";
+  const topic = tag === "core" || isInternetTopic(tag) ? tag : "all";
   setDeck("words", "all", topic);
   return topic === "all" ? "" : topic;
 }

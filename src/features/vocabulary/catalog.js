@@ -33,6 +33,16 @@ const VOCAB_SPLIT = (() => {
   return { initial, groups };
 })();
 
+// 合并练习只改变出题顺序，保留原来的分组、读法与学习记录键。
+export const isInternetTopic = (tag) => ["internet", "slang", "chat"].includes(tag);
+const { slang, chat } = VOCAB_SPLIT.groups;
+const internetWords = [];
+for (let i = 0; i < Math.max(slang.length, chat.length); i++) {
+  if (slang[i]) internetWords.push(slang[i]);
+  if (chat[i]) internetWords.push(chat[i]);
+}
+export const topicCards = (tag) => (tag === "internet" ? internetWords : VOCAB_SPLIT.groups[tag]);
+
 // 术语和缩写有自己的基础词组，场景练习仍从第一句考官口令开始。
 export function examCards(tag, section = "all") {
   if (section === "basics") return VOCAB_SPLIT.groups[tag].filter((w) => !w.section);
@@ -41,7 +51,7 @@ export function examCards(tag, section = "all") {
 // 学习方向：决定新词出现顺序。均衡=各类按比例穿插；新闻/生活为主=该类出现得更早更密
 const FOCUS = { balanced: "⚖️ 均衡", news: "📰 新闻为主", life: "🏠 生活为主" };
 const FOCUS_NOTE = {
-  balanced: "综合练习包含生活、新闻、口语和核心词。网络流行语、网络缩写、枪牌和 CASI 请到「专题」练习。",
+  balanced: "综合练习包含生活、新闻、口语和核心词。网络语、枪牌和 CASI 可在单词页上方或「专题」里单独练习。",
   news: "新词以新闻时事词为主，其次是核心词；听写默认从新闻短句开始。适合想尽快听懂 CBC 新闻。",
   life: "新词以加拿大生活词和口语短语为主；听写换成日常短句、生活对话和新闻短句三级。适合先解决日常交流。",
 };

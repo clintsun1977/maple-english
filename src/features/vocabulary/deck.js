@@ -1,7 +1,7 @@
 import { IDIOM_CATS, VOCAB_TOPICS } from "../../content/index.js";
 import { isExam } from "../../content/topics.js";
 import { progress, today } from "../../core/store.js";
-import { ALL_WORDS, computeBase, examCards, IDIOM_LIST, TAGS, VOCAB_SPLIT } from "./catalog.js";
+import { ALL_WORDS, computeBase, examCards, IDIOM_LIST, TAGS, topicCards } from "./catalog.js";
 let baseWords = [];
 let vocabDeck = "words";
 let studySection = "all";
@@ -19,7 +19,7 @@ function studyDeck() {
   if (isIdiom()) return IDIOM_LIST;
   if (isExam(vocabDeck)) return examCards(vocabDeck, studySection);
   if (studyTopic === "all") return wordDeck();
-  const words = VOCAB_SPLIT.groups[studyTopic];
+  const words = topicCards(studyTopic);
   return studyGroup ? words.filter((word) => word.group === studyGroup) : words;
 }
 

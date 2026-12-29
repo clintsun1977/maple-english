@@ -58,7 +58,8 @@ function renderFlash() {
     if (studyTopic !== "all") {
       const left = studyDeck().filter((w) => !progress.cards[keyOf(w)]).length;
       const n = Math.min(5, left);
-      el.innerHTML = `<h2>${exam?.title || TAGS[studyTopic]}</h2><p class="muted">${
+      const title = studyTopic === "internet" ? "网络语" : exam?.title || TAGS[studyTopic];
+      el.innerHTML = `<h2>${title}</h2><p class="muted">${
         left ? `今日新词目标已完成，本组还有 ${left} 个新词可加练。` : "本组单词已全部学过。"
       }${notice || "可切回综合练习查看其他待复习的词。"}</p>`;
       dock.innerHTML = n

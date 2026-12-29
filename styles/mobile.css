@@ -32,23 +32,11 @@
   .rate {
     grid-template-columns: repeat(2, 1fr);
   }
-  .deckitem b {
+  .deckitem .list-term {
     min-width: min(100px, 30%);
   }
-  #studyTopics {
-    display: grid;
-    grid-template-columns: 1.25fr 1fr 1fr 1fr;
-    gap: 5px;
-  }
-  #studyTopics button {
-    padding: 7px 2px;
+  .word-pos {
     font-size: 13px;
-    min-height: 42px;
-    white-space: nowrap;
-  }
-  #topicGroup {
-    width: 100%;
-    text-align: center;
   }
   #topicChoices {
     gap: 10px;
@@ -62,5 +50,29 @@
   }
   .topic-choice progress {
     margin-top: 4px;
+  }
+}
+/* 窄平板还要给侧栏和操作区预留空间。 */
+@media (max-width: 740px) {
+  #studyTopics {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 0.9fr 0.82fr 1fr;
+    gap: 4px;
+  }
+  #studyTopics button {
+    padding: 7px 2px;
+    font-size: 13px;
+    min-height: 42px;
+    white-space: nowrap;
+  }
+  #topicGroup {
+    width: 100%;
+    text-align: center;
+  }
+  #internetKinds {
+    flex: 1 0 100%;
+  }
+  #internetKinds button {
+    flex: 1;
   }
 }

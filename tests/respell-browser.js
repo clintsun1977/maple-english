@@ -131,10 +131,30 @@ try {
   await page.fill("#loginName", "word-guide");
   await tap("#loginForm button");
   await page.waitForSelector("#fReveal");
+  for (const width of [320, 601, 820, 375]) {
+    await page.setViewportSize({ width, height: 780 });
+    assert.ok(
+      await page
+        .locator("#studyTopics button")
+        .evaluateAll((buttons) =>
+          buttons.every(
+            (button) =>
+              button.offsetTop === buttons[0].offsetTop &&
+              button.scrollWidth <= button.clientWidth + 1 &&
+              button.getBoundingClientRect().right <= innerWidth,
+          ),
+        ),
+      width + "px 下五个词库入口应在同一排完整显示",
+    );
+  }
   await guide("#flash", "federal", "FED·er·uhl");
+  assert.equal(await page.innerText("#flash .word-pos"), "adj. 形容词");
+  assert.equal(await page.locator("#deckList .list-term .word-pos").first().textContent(), "adj.");
+  await page.waitForFunction(() => window.normalWord === "federal");
   await capture("federal");
   await tap('#flash [data-relation="synonyms"]');
   assert.equal(await page.innerText("#relationTitle"), "federal");
+  assert.equal(await page.innerText("#relationPart"), "adj. 形容词");
   assert.match(await page.innerText("#relationList"), /national/);
   await capture("relations");
   await tap("#relationList .related-word:first-of-type");
@@ -173,10 +193,12 @@ try {
   assert.equal(await page.locator("#addReading button").count(), 0);
   await tap('#addDlg button[value="cancel"]');
   await tap('#vocabMode [data-mode="listen"]');
+  assert.equal(await page.locator("#flash .word-pos").count(), 0);
   assert.equal(await page.locator("#flash [data-relation]").count(), 0);
   assert.equal(await page.locator("#flash .pronunciation-guide").count(), 0);
   assert.doesNotMatch(await page.innerText("#flash"), /fed/i);
   await tap("#fReveal");
+  assert.equal(await page.innerText("#flash .word-pos"), "adj. 形容词");
   assert.equal(await page.locator("#flash [data-relation]").count(), 2);
   await guide("#flash", "federal", "FED·er·uhl");
   await point("#flash", 2, "əl");
@@ -185,6 +207,7 @@ try {
   assert.equal(await page.locator("#flash .pronunciation-guide").count(), 0);
 
   await tap('#tabs [data-tab="learned"]');
+  assert.equal(await page.innerText("#learnedFlash .word-pos"), "adj. 形容词");
   await tap('#learnedFlash [data-relation="antonyms"]');
   assert.match(await page.innerText("#relationList"), /non-federal/);
   await tap("#wordRelations .primary");
@@ -198,7 +221,8 @@ try {
   await tap('#vocabMode [data-mode="read"]');
   async function openTopic(tag) {
     await tap('#tabs [data-tab="topics"]');
-    await tap(`#topicChoices [data-category="${tag}"]`);
+    await tap('#topicChoices [data-category="internet"]');
+    await tap(`#internetKinds [data-kind="${tag}"]`);
     assert.equal(new URL(page.url()).hash, "#vocab/" + tag);
   }
   for (const size of [
@@ -207,9 +231,11 @@ try {
   ]) {
     await page.setViewportSize(size);
     await openTopic("slang");
+    assert.equal(await page.innerText("#flash .word-pos"), "n. 名词");
     await guide("#flash", "meme", "meem");
     await point("#flash", 0, "mim");
     await openTopic("chat");
+    assert.equal(await page.innerText("#flash .word-pos"), "abbr. 缩写");
     await guide("#flash", "LOL", "el oh EL");
     await slow("#flash", "L O L");
     await tap("#flash .pronunciation-sequence");

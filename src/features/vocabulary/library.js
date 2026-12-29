@@ -2,9 +2,10 @@ import { $, $$, esc, askConfirm, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
 import { lastEx } from "../../core/examples.js";
 import { speak, stopSpeech } from "../../speech/index.js";
-import { filtersFor, allWords, deckFilter, filterDeck, vocabDeck, studyDeck } from "./deck.js";
+import { filtersFor, allWords, deckFilter, filterDeck, vocabDeck, studyDeck, studyTopic } from "./deck.js";
 import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
+import { parts } from "../../content/pos/index.js";
 import { exampleLine, sentenceHTML } from "./example.js";
 import { listWord } from "./card.js";
 import { bindReading, readingHTML, stopReading } from "./pronunciation-guide.js";
@@ -16,7 +17,7 @@ function renderDeck() {
   const q = $("#deckSearch").value.trim().toLowerCase();
   const pool = studyDeck();
   const all = pool.filter((w) => (deckFilter === "all" || w.tag === deckFilter) && matchesWord(w, q));
-  const list = isExam(vocabDeck) ? all : all.slice(0, 200);
+  const list = isExam(vocabDeck) || studyTopic === "internet" ? all : all.slice(0, 200);
   $("#deckCount").textContent = pool.length;
   $("#deckShown").textContent =
     all.length > list.length
@@ -48,27 +49,29 @@ function renderDeck() {
       })
       .join("") || `<p class="muted">还没有内容</p>`;
 }
-function addWord(w, zh, ex) {
+function addWord(w, zh, ex, pos) {
   w = w.trim();
   if (!w) return false;
   if (allWords().some((x) => x.w.toLowerCase() === w.toLowerCase() || keyOf(x) === w.toLowerCase())) {
     toast(`"${w}" 已在词库中`);
     return false;
   }
-  progress.custom.push({ w, zh: zh.trim(), ex: ex.trim(), tag: "mine" });
+  progress.custom.push({ w, zh: zh.trim(), ex: ex.trim(), tag: "mine", pos });
   save();
   return true;
 }
 
 function openAddWord() {
   stopSpeech();
-  $("#addW").value = $("#addZh").value = $("#addEx").value = "";
+  $("#addW").value = $("#addZh").value = $("#addEx").value = $("#addPos").value = "";
   $("#addReading").replaceChildren();
   $("#pasteExBox").hidden = !lastEx;
   $("#pasteExText").textContent = lastEx.length > 70 ? lastEx.slice(0, 70) + "…" : lastEx;
   $("#addDlg").showModal();
 }
 export function initLibrary(onChange) {
+  for (const [code, [abbreviation, name]] of Object.entries(parts))
+    $("#addPos").add(new Option(`${abbreviation} ${name}`, code));
   $("#deckFilters").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (b) {
@@ -116,7 +119,7 @@ export function initLibrary(onChange) {
   $("#addDlg").addEventListener("close", () => {
     clearPreview();
     if ($("#addDlg").returnValue !== "ok") return;
-    if (addWord($("#addW").value, $("#addZh").value, $("#addEx").value)) {
+    if (addWord($("#addW").value, $("#addZh").value, $("#addEx").value, $("#addPos").value)) {
       toast("已添加到单词，会作为新词出现");
       onChange();
     }

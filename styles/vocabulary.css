@@ -7,9 +7,28 @@
   justify-content: center;
   gap: 12px;
 }
-.flash .word {
+.word-line {
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+.word-pos {
+  display: inline-block;
+  margin-inline-start: 0.65em;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ex) 8%, var(--card));
+  color: var(--ex);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: 0.15em;
+}
+.word-pos [lang] {
+  font-weight: 650;
+}
+.flash .word {
+  overflow-wrap: anywhere;
   line-height: 1.25;
   font-size: 40px;
   font-weight: 700;
@@ -45,7 +64,7 @@
   flex: 1;
   min-height: 44px;
 }
-#relationTitle {
+.relation-heading {
   margin: 0 0 4px;
 }
 #relationList {
@@ -263,7 +282,7 @@
 }
 #topicChoices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 14px;
 }
 .topic-choice {
@@ -429,8 +448,17 @@
   border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
-.deckitem b {
+.deckitem .list-term {
   min-width: 140px;
+  overflow-wrap: anywhere;
+}
+.deckitem .word-pos {
+  font-size: 12px;
+  padding: 0 4px;
+  margin-inline-start: 0.4em;
+  vertical-align: baseline;
+}
+.deckitem b {
   cursor: pointer;
 }
 .deckitem .full-form {

@@ -80,7 +80,7 @@ try {
   };
   const openChat = async () => {
     await tab("topics");
-    await page.locator("#topicChoices [data-category=chat]").tap();
+    await page.locator("#topicChoices [data-category=internet]").tap();
   };
 
   await goal.waitFor();
