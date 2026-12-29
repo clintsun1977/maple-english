@@ -170,7 +170,9 @@ export async function webAudio(input, voice, signal, prefetch) {
 
 async function loadAudio(text, voice, signal, prefetch) {
   // 自定义词和例句只放在标签页内存，教材音频在复习时可直接取用。
-  const custom = profile.custom.some((w) => w.w === text || w.ex === text);
+  const custom = profile.custom.some(
+    (w) => w.w === text || w.ex === text || (Array.isArray(w.senses) && w.senses.some((s) => s?.ex === text)),
+  );
   const key = JSON.stringify(["kokoro-v1-q8", voice, text]);
   const clip = await readRecording(voice, text, signal, prefetch);
   signal.throwIfAborted();

@@ -1,13 +1,25 @@
 import { $, esc } from "../../core/dom.js";
 import { progress } from "../../core/store.js";
 import { isExam } from "../../content/topics.js";
-import { speak, stopSpeech } from "../../speech/index.js";
+import { otherSenses } from "../../content/senses/index.js";
+import { rememberExample } from "../../core/examples.js";
+import { prefetchCard, speak, stopSpeech } from "../../speech/index.js";
 import { extraOf, keyOf, pronunciation } from "./catalog.js";
 import { bindPractice } from "../shadow/practice.js";
 import { bindCoach } from "./coach.js";
 
-export function sentenceHTML(w) {
-  const start = w.section || w.group ? w.ex.toLowerCase().indexOf(w.w.toLowerCase()) : -1;
+export function sentenceHTML(w, highlight = false) {
+  if (!(w.section || w.group || highlight) || !w.w) return esc(w.ex);
+  const text = w.ex.toLowerCase();
+  const word = w.w.toLowerCase();
+  let start = text.indexOf(word);
+  while (
+    highlight &&
+    start >= 0 &&
+    (/[a-z]/.test(text.charAt(start - 1)) || /[a-z]/.test(text.charAt(start + word.length)))
+  ) {
+    start = text.indexOf(word, start + 1);
+  }
   if (start < 0) return esc(w.ex);
   const end = start + w.w.length;
   return (
@@ -15,9 +27,8 @@ export function sentenceHTML(w) {
   );
 }
 
-export function exampleHTML(w, id) {
-  const { exZh } = extraOf(w);
-  return `<button class="ex" id="${id}" lang="en" title="点击朗读例句">🔈 ${sentenceHTML(w)}</button>
+export function exampleHTML(w, id, exZh, highlight = false) {
+  return `<button class="ex" id="${id}" lang="en" title="点击朗读例句">🔈 ${sentenceHTML(w, highlight)}</button>
     ${exZh ? `<div class="ex-zh">${esc(exZh)}</div>` : ""}
     <div class="example-actions" id="${id}Actions">
       <button data-slow>0.8× 慢听</button>
@@ -58,17 +69,51 @@ export function cardAudio(card, sentenceFirst = false) {
   return sentenceFirst ? [sentence, word] : [word, sentence];
 }
 
+// 显示答案后依次准备其余用法和下一张卡。网页一次只合成一句，点播时优先播放所选的例句。
+export function followingAudio(w, upcoming) {
+  const more = otherSenses(w).map(({ ex }) => ({ en: pronounce(w, ex), defer: true }));
+  return [...more, ...upcoming];
+}
+
 export function bindExample(w, id, upcoming) {
+  if (!$("#" + id + "Actions")) return;
+  const dock = $("#" + id + "Play");
+  const lines = followingAudio(w, upcoming);
+  if (!dock) prefetchCard(exampleLine(w), ...lines);
+  function select(card, play) {
+    if (dock) dock.onclick = () => play();
+    rememberExample(card.ex);
+  }
+  bindSentence(w, id, lines, "card:" + keyOf(w), select, true);
+  for (const [index, { pos, ex }] of otherSenses(w).entries()) {
+    // 其它词性的例句是独立示范，不继承考场对话中的角色。
+    const example = { ...w, ex, line: undefined };
+    bindSentence(example, id + "-" + pos, lines.slice(index + 1), "sense:" + keyOf(w) + ":" + pos, select);
+  }
+}
+
+function bindSentence(w, id, upcoming, key, select, first = false) {
   const actions = $("#" + id + "Actions");
   if (!actions) return;
-  $("#" + id).onclick = $("#" + id + "Play").onclick = () => speakExample(w);
-  $("[data-slow]", actions).onclick = () => speakExample(w, 0.8);
+  function play(rate, onPhase) {
+    const result = speakExample(w, rate, onPhase);
+    if (upcoming.length) prefetchCard(...upcoming);
+    return result;
+  }
+  if (first) select(w, play);
+  const button = $("#" + id);
+  button.onclick = () => {
+    select(w, play);
+    play();
+  };
+  actions.addEventListener("click", () => select(w, play), true);
+  $("[data-slow]", actions).onclick = () => play(0.8);
   const repeat = $("[data-repeat]", actions);
   repeat.onclick = async () => {
     if (repeat.getAttribute("aria-pressed") === "true") return stopSpeech();
     repeat.setAttribute("aria-pressed", "true");
     try {
-      await speakExample(w, undefined, (phase) => {
+      await play(undefined, (phase) => {
         repeat.textContent = "■ " + phases[phase];
       });
     } finally {
@@ -78,7 +123,7 @@ export function bindExample(w, id, upcoming) {
   };
   bindCoach($("[data-tip]", actions), $("#" + id + "Tip"), w.ex);
   bindPractice($("[data-shadow]", actions), {
-    key: "card:" + keyOf(w),
+    key,
     text: w.ex,
     who: exampleSpeaker(w),
     upcoming,

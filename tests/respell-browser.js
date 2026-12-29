@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
+import { userKey } from "../src/core/profile.js";
 import { voices } from "../src/speech/voices.js";
 
 const server = await preview({
@@ -250,6 +251,67 @@ try {
   await point("#flash", 2, "ˈɛl");
   await capture("chat");
   assert.equal(await page.evaluate(() => window.spoken.length), played);
+
+  // 在同一档案里安排一张多词性复习卡，检查翻卡、分别点读和列表查阅。
+  await page.evaluate((key) => {
+    const profile = JSON.parse(localStorage.getItem(key));
+    profile.cards.present = { ef: 2.5, iv: 1, reps: 1, due: 1, t0: 1, lapses: 0 };
+    localStorage.setItem(key, JSON.stringify(profile));
+  }, userKey("word-guide"));
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.goto(url + "#vocab");
+  await page.reload();
+  await page.waitForSelector("#fReveal");
+  assert.equal(await page.innerText("#flash .word"), "present");
+  assert.equal(await page.locator("#flash .word-line .word-pos").count(), 3);
+  assert.equal(await page.locator("#flash .word-sense").count(), 0);
+  await tap("#fReveal");
+  assert.equal(await page.locator("#flash .word-sense .ex-zh").count(), 3);
+  assert.match(await page.innerText('#flash [data-pos="n"] .en-def'), /a gift/);
+  assert.equal(await page.locator("#flash .word-sense [data-shadow]").count(), 3);
+  assert.match(await page.innerText('#flash [data-pos="n"] h3'), /礼物/);
+  assert.match(await page.innerText('#flash [data-pos="adj"] h3'), /在场/);
+  assert.match(await page.innerText('#flash [data-pos="v"] h3'), /展示/);
+  await capture("senses");
+  await tap("#fEx-v");
+  await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
+  await tap("#fPlay");
+  await page.waitForFunction(() => window.normalWord === "present");
+  await tap("#fExPlay");
+  await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
+  await capture("senses-end");
+  await tap('#vocabDock [data-q="2"]');
+  assert.ok(await page.locator("#flash .word").evaluate((word) => word.getBoundingClientRect().top >= 0));
+  await tap("#deckTitle");
+  await page.fill("#deckSearch", "在场的");
+  await tap('#deckList [data-senses="present"]');
+  assert.equal(await page.locator("#senseContent .word-sense").count(), 3);
+  await capture("senses-detail");
+  await tap("#detailEx-adj");
+  await page.waitForFunction(() => window.normalWord === "Everyone on the team was present.");
+  await tap("#senseDialog .sense-heading button");
+  await tap("#btnAddWord");
+  await page.fill("#addW", "Testword");
+  await page.selectOption("#addPos", "n");
+  await page.fill("#addZh", "测试词");
+  await page.fill("#addEx", "Here is a testword.");
+  await tap("#addSense");
+  assert.ok(await page.isDisabled('#extraSenses option[value="n"]'));
+  await page.fill("#addExZh", "这是一个测试词。");
+  await page.selectOption("#extraSenses select", "v");
+  await page.fill("#extraSenses [data-zh]", "测试");
+  await page.fill("#extraSenses [data-ex]", "We testword it.");
+  await page.fill("#extraSenses [data-translation]", "我们测试它。");
+  await tap("#addOk");
+  await page.waitForSelector("#addDlg", { state: "hidden" });
+  await page.fill("#deckSearch", "Testword");
+  await tap('#deckList [data-senses="testword"]');
+  assert.deepEqual(await page.locator("#senseContent .ex-zh").allTextContents(), [
+    "这是一个测试词。",
+    "我们测试它。",
+  ]);
+  await tap("#senseDialog .sense-heading button");
+  console.log("PASS 多词性翻卡、例句点读和重播、词库查阅和自添词");
   assert.deepEqual(errors, []);
   console.log("PASS 单独点读、逐音节慢读和整词原速、间隔取消、切卡、听词、已学和手机平板布局");
 } finally {

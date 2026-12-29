@@ -1,11 +1,16 @@
 import { VOCAB, VOCAB_INITIAL, VOCAB_TOPICS, IDIOMS, EXTRA, vocabKey } from "../../content/index.js";
+import { otherSenses, primaryMeaning } from "../../content/senses/index.js";
 const keyOf = (w) => (w.idiom ? "i:" + w.w.toLowerCase() : vocabKey(w));
 const extraOf = (w) => (w.idiom ? w : EXTRA[keyOf(w)] || {});
 const pronunciation = (w) => extraOf(w).say || w.w;
 function matchesWord(w, q) {
-  if (!q || w.w.toLowerCase().includes(q) || (w.zh || "").toLowerCase().includes(q)) return true;
+  if (!q || w.w.toLowerCase().includes(q) || (primaryMeaning(w) || "").toLowerCase().includes(q)) return true;
   const x = extraOf(w);
-  if ((w.section || w.group) && (w.ex.toLowerCase().includes(q) || x.exZh.includes(q))) return true;
+  const more = otherSenses(w);
+  const matches = (text) => typeof text === "string" && text.toLowerCase().includes(q);
+  if (more.some(({ zh, ex, exZh }) => matches(zh) || matches(ex) || matches(exZh))) return true;
+  if ((w.section || w.group || more.length) && (matches(w.ex) || matches(x.exZh) || matches(w.exZh)))
+    return true;
   return x.say && (x.en.toLowerCase().includes(q) || w.w.replace(/[.;&]/g, "").toLowerCase().includes(q));
 }
 // 词库分组：基础词单独放最前，其余按类别分组，核心词用固定种子打乱

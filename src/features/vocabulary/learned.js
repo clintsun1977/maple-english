@@ -4,10 +4,10 @@ import { prefetchCard, prefetchSpeech, speak, stopSpeech } from "../../speech/in
 import { IDIOM_CATS } from "../../content/index.js";
 import { allWords, isIdiom } from "./deck.js";
 import { keyOf, IDIOM_LIST, TAGS, pronunciation, matchesWord } from "./catalog.js";
-import { listWord, wordHTML, answerHTML } from "./card.js";
+import { listWord, wordHTML, answerHTML, showCardTop } from "./card.js";
 import { bindReading, stopReading } from "./pronunciation-guide.js";
 import { bindRelations, wordTools } from "./relations.js";
-import { bindExample, cardAudio, exampleLine, speakExample } from "./example.js";
+import { bindExample, cardAudio, exampleLine, followingAudio, speakExample } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
 let learnedKind = "all",
@@ -73,7 +73,7 @@ function renderLearned() {
       learnedRevealed = true;
       renderLearned();
       if (w.ex) speakExample(w);
-      if (upcoming.length) prefetchCard(...upcoming);
+      prefetchCard(...followingAudio(w, upcoming));
     };
   bindExample(w, "lEx", upcoming);
   if ($("#lAgain"))
@@ -85,11 +85,13 @@ function renderLearned() {
       learnedPos++;
       learnedRevealed = false;
       renderLearned();
+      showCardTop(el);
     };
   $("#lNext").onclick = () => {
     learnedPos++;
     learnedRevealed = false;
     renderLearned();
+    showCardTop(el);
   };
   if (!learnedRevealed) {
     speak(pronunciation(w));

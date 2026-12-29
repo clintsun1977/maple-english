@@ -37,8 +37,12 @@ register(general);
 register(core);
 for (const [tag, groups] of Object.entries(expressions)) register(groups, tag);
 
-export function partOfSpeech(card) {
+export function partCode(card) {
   if (card.idiom) return;
   const code = card.tag === "mine" ? card.pos : byKey.get(vocabKey(card));
-  return typeof code === "string" && Object.hasOwn(parts, code) ? parts[code] : undefined;
+  return typeof code === "string" && Object.hasOwn(parts, code) ? code : undefined;
+}
+
+export function partOfSpeech(card) {
+  return parts[partCode(card)];
 }

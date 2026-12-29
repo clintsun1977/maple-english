@@ -80,21 +80,33 @@
         <label>单词 / 短语 <input id="addW" required /></label>
         <div id="addReading" aria-live="polite"></div>
         <label
-          >词性（选填）<select id="addPos">
+          >词性<span id="optionalPart">（选填）</span
+          ><select id="addPos">
             <option value="">暂不标注</option>
           </select></label
         >
         <label>中文意思 <input id="addZh" /></label>
         <label>例句（可以粘贴新闻原句） <textarea id="addEx" rows="2"></textarea></label>
+        <label id="firstTranslation" hidden>例句翻译（选填）<input id="addExZh" /></label>
         <div class="paste-ex" id="pasteExBox">
           <button type="button" id="pasteEx">📋 填入刚才的例句</button>
           <span class="muted small" id="pasteExText"></span>
         </div>
+        <div id="extraSenses"></div>
+        <button type="button" id="addSense">＋ 添加另一种词性</button>
         <div class="row">
           <button value="cancel" class="ghost" formnovalidate>取消</button>
           <button value="ok" class="primary" id="addOk">保存</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="senseDialog" aria-labelledby="senseTitle">
+      <form method="dialog" class="sense-heading">
+        <h2 id="senseTitle" lang="en"></h2>
+        <button value="close">关闭</button>
+      </form>
+      <div class="flash" id="senseContent"></div>
     </dialog>
 
     <dialog id="wordRelations" aria-labelledby="relationTitle">

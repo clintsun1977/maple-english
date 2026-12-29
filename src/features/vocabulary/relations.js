@@ -1,5 +1,6 @@
 import { $, $$, esc } from "../../core/dom.js";
 import { relationsFor } from "../../content/relations/index.js";
+import { primaryMeaning } from "../../content/senses/index.js";
 import { speak, stopSpeech } from "../../speech/index.js";
 import { extraOf } from "./catalog.js";
 import { partHTML } from "./card.js";
@@ -28,7 +29,7 @@ function renderList(list, card, kind, entries) {
     const { en, say } = extraOf(card);
     if (kind === "synonyms" && en) {
       hint += `<strong>${say ? "缩写全称" : "英文释义"}</strong>`;
-      entries = [{ word: en, zh: card.zh }];
+      entries = [{ word: en, zh: primaryMeaning(card) }];
     }
   }
   list.innerHTML =
@@ -61,8 +62,8 @@ async function showRelations(card, kind) {
     if (results) renderList(list, card, kind, results[kind]);
   }
   $("#relationTitle").textContent = card.w;
-  $("#relationPart").innerHTML = partHTML(card);
-  $("#relationMeaning").textContent = card.zh || "";
+  $("#relationPart").innerHTML = partHTML(card, false, true);
+  $("#relationMeaning").textContent = primaryMeaning(card) || "";
   list.textContent = "正在查找…";
   for (const tab of tabs) tab.onclick = () => select(tab.dataset.kind);
   select(kind);

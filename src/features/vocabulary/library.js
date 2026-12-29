@@ -6,6 +6,8 @@ import { filtersFor, allWords, deckFilter, filterDeck, vocabDeck, studyDeck, stu
 import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
 import { parts } from "../../content/pos/index.js";
+import { otherSenses } from "../../content/senses/index.js";
+import { initSenseDialog, initSenseForm } from "./word-senses.js";
 import { exampleLine, sentenceHTML } from "./example.js";
 import { listWord } from "./card.js";
 import { bindReading, readingHTML, stopReading } from "./pronunciation-guide.js";
@@ -17,6 +19,8 @@ function renderDeck() {
   const q = $("#deckSearch").value.trim().toLowerCase();
   const pool = studyDeck();
   const all = pool.filter((w) => (deckFilter === "all" || w.tag === deckFilter) && matchesWord(w, q));
+  // 搜整词时把词条放在例句里提到它的其他结果之前。
+  if (q) all.sort((a, b) => Number(b.w.toLowerCase() === q) - Number(a.w.toLowerCase() === q));
   const list = isExam(vocabDeck) || studyTopic === "internet" ? all : all.slice(0, 200);
   $("#deckCount").textContent = pool.length;
   $("#deckShown").textContent =
@@ -49,14 +53,14 @@ function renderDeck() {
       })
       .join("") || `<p class="muted">还没有内容</p>`;
 }
-function addWord(w, zh, ex, pos) {
+function addWord(w, zh, ex, pos, extra) {
   w = w.trim();
   if (!w) return false;
   if (allWords().some((x) => x.w.toLowerCase() === w.toLowerCase() || keyOf(x) === w.toLowerCase())) {
     toast(`"${w}" 已在词库中`);
     return false;
   }
-  progress.custom.push({ w, zh: zh.trim(), ex: ex.trim(), tag: "mine", pos });
+  progress.custom.push({ w, zh: zh.trim(), ex: ex.trim(), tag: "mine", pos, ...extra });
   save();
   return true;
 }
@@ -64,6 +68,7 @@ function addWord(w, zh, ex, pos) {
 function openAddWord() {
   stopSpeech();
   $("#addW").value = $("#addZh").value = $("#addEx").value = $("#addPos").value = "";
+  $("#addDlg").returnValue = "";
   $("#addReading").replaceChildren();
   $("#pasteExBox").hidden = !lastEx;
   $("#pasteExText").textContent = lastEx.length > 70 ? lastEx.slice(0, 70) + "…" : lastEx;
@@ -72,6 +77,8 @@ function openAddWord() {
 export function initLibrary(onChange) {
   for (const [code, [abbreviation, name]] of Object.entries(parts))
     $("#addPos").add(new Option(`${abbreviation} ${name}`, code));
+  initSenseDialog();
+  const senseForm = initSenseForm();
   $("#deckFilters").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (b) {
@@ -85,6 +92,11 @@ export function initLibrary(onChange) {
     if (s) speak(s.dataset.say, { who: s.dataset.who });
     const d = e.target.closest("[data-del]");
     if (d && (await askConfirm(`删除生词 "${d.dataset.del}"？`))) {
+      const removed = progress.custom.find((w) => w.w === d.dataset.del);
+      if (removed) {
+        for (const { pos } of otherSenses(removed))
+          delete progress.shadow["sense:" + keyOf(removed) + ":" + pos];
+      }
       progress.custom = progress.custom.filter((w) => w.w !== d.dataset.del);
       delete progress.cards[d.dataset.del.toLowerCase()];
       delete progress.shadow["card:" + d.dataset.del.toLowerCase()];
@@ -92,7 +104,13 @@ export function initLibrary(onChange) {
       onChange();
     }
   });
-  $$(".add-word-btn").forEach((b) => (b.onclick = openAddWord));
+  $$(".add-word-btn").forEach(
+    (b) =>
+      (b.onclick = () => {
+        senseForm.reset();
+        openAddWord();
+      }),
+  );
   let previewTimer;
   const preview = $("#addReading");
   function clearPreview() {
@@ -119,7 +137,9 @@ export function initLibrary(onChange) {
   $("#addDlg").addEventListener("close", () => {
     clearPreview();
     if ($("#addDlg").returnValue !== "ok") return;
-    if (addWord($("#addW").value, $("#addZh").value, $("#addEx").value, $("#addPos").value)) {
+    if (
+      addWord($("#addW").value, $("#addZh").value, $("#addEx").value, $("#addPos").value, senseForm.read())
+    ) {
       toast("已添加到单词，会作为新词出现");
       onChange();
     }

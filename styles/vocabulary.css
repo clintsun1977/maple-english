@@ -27,6 +27,135 @@
 .word-pos [lang] {
   font-weight: 650;
 }
+.word-parts {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 0 8px;
+  max-width: calc(100% - 8px);
+}
+.word-parts .word-pos,
+.word-sense .word-pos,
+.deckitem .list-meanings .word-pos {
+  margin-inline-start: 0;
+}
+.word-senses {
+  width: min(100%, 620px);
+  align-self: center;
+}
+.word-sense {
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.word-sense:last-child {
+  padding-bottom: 0;
+}
+.word-sense h3 {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  color: var(--text);
+  font-size: 19px;
+  gap: 5px 10px;
+}
+.flash .word-sense .ex {
+  text-align: left;
+  text-wrap: pretty;
+  font-size: 19px;
+  font-style: normal;
+}
+.flash .word-sense .en-def {
+  font-size: 16px;
+  color: var(--muted);
+}
+.flash .word-sense .ex-zh {
+  margin-top: -2px;
+  font-size: 16px;
+}
+.word-sense .example-actions {
+  justify-content: flex-start;
+}
+.deckitem .list-meanings {
+  flex: 1 1 50%;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  text-align: left;
+  padding: 0;
+  line-height: 1.55;
+  font-size: inherit;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sense-link {
+  color: var(--ex);
+  font-weight: 600;
+}
+.list-meanings:hover .sense-link {
+  text-decoration: underline;
+}
+.list-term .ipa-sm {
+  display: block;
+}
+#senseDialog {
+  width: min(670px, 94vw);
+  max-height: 88dvh;
+  padding-block: 0 20px;
+}
+.sense-heading {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--card);
+  padding-block: 14px;
+  z-index: 1;
+}
+.sense-heading h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sense-heading button {
+  flex: none;
+}
+#senseContent {
+  padding: 0;
+  min-height: 0;
+}
+#extraSenses fieldset {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+#addSense {
+  color: var(--ex);
+  margin-bottom: 12px;
+}
+@media (max-width: 600px) {
+  .deckitem:has(.list-meanings) {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .deckitem .list-meanings {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
 .flash .word {
   overflow-wrap: anywhere;
   line-height: 1.25;

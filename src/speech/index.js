@@ -51,9 +51,16 @@ export async function prefetchPractice(lines, signal) {
   }
 }
 
-export function prefetchCard(first, second) {
+export function prefetchCard(...lines) {
   if (localServer || !selectedVoice()) return;
-  return prefetchPractice([first, second], nextPrediction());
+  const signal = nextPrediction();
+  if (!lines[0]?.defer) return prefetchPractice(lines, signal);
+  // 用户快速翻卡或切换音色时，别让尚未点过的补充例句占用合成器。
+  const tab = document.body.dataset.tab;
+  const timer = setTimeout(() => {
+    if (tab === document.body.dataset.tab) prefetchPractice(lines, signal);
+  }, 800);
+  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
 }
 
 export function stopSpeech() {

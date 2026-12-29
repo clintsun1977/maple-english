@@ -8,7 +8,7 @@ import { TAGS, keyOf, pronunciation } from "./catalog.js";
 import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday, vocabDeck } from "./deck.js";
 import { nextState, ivLabel, recordStudy, remainingReviews, reviewLimit, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
-import { wordHTML, answerHTML } from "./card.js";
+import { wordHTML, answerHTML, showCardTop } from "./card.js";
 import { bindReading, stopReading } from "./pronunciation-guide.js";
 import { bindRelations, wordTools } from "./relations.js";
 import {
@@ -16,6 +16,7 @@ import {
   cardAudio,
   exampleLine,
   exampleSpeaker,
+  followingAudio,
   speakExample,
   sentenceHTML,
 } from "./example.js";
@@ -157,9 +158,9 @@ function reveal() {
   const w = queue[qPos];
   if (w && w.ex) speakExample(w);
   const next = queue[qPos + 1];
-  if (next) {
+  if (w) {
     const listen = EXAMS[vocabDeck] && vocabMode === "listen";
-    prefetchCard(...cardAudio(next, listen));
+    prefetchCard(...followingAudio(w, cardAudio(next, listen)));
   }
 }
 function rate(q) {
@@ -171,6 +172,7 @@ function rate(q) {
   revealed = false;
   renderFlash();
   renderDeck();
+  showCardTop($("#flash"));
 }
 export function initPractice() {
   $("#vocabMode").addEventListener("click", (e) => {
