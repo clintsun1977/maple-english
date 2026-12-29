@@ -3,7 +3,7 @@ import { currentUser, progress } from "../../core/store.js";
 import { speak, stopSpeech } from "../../speech/index.js";
 import { ALL_WORDS, IDIOM_LIST } from "../vocabulary/catalog.js";
 import { courseIndex, everydayIndex, normalize, referenceIndex, search } from "./search.js";
-import { showDetail, sourceName } from "./detail.js";
+import { showDetail, showForms, sourceName } from "./detail.js";
 
 const pageSize = 20;
 const samples = ["present", "滑雪", "figure out", "LOL", "break a leg"];
@@ -31,7 +31,14 @@ export function initDictionary() {
   let words, saved, results, selected, timer, failed;
   let count = pageSize;
 
-  function render() {
+  function linkForms() {
+    // 只关联当前用户的检索副本，不把生词写回公用词典。
+    for (const entry of words) {
+      if (entry.card?.tag === "mine") entry.forms = reference.formsByKey.get(entry.key);
+    }
+  }
+
+  function render(keepDetail) {
     const { hits, exact, suggested, roots } = results;
     const q = normalize(input.value);
     const item = selected || exact;
@@ -63,7 +70,10 @@ export function initDictionary() {
         .join("");
       const list = selected ? "" : `${item && rows ? "<h3>其他匹配</h3>" : ""}${rows}${more}`;
       content.innerHTML = back + detail + list;
-      if (item) showDetail($("#lookupDetail"), item, saved);
+      if (keepDetail) {
+        $("#lookupDetail").replaceWith(keepDetail);
+        showForms(keepDetail, item);
+      } else if (item) showDetail($("#lookupDetail"), item, saved);
     }
     if (reference) {
       const credit = document.createElement("details");
@@ -89,7 +99,20 @@ export function initDictionary() {
       loading = undefined;
       failed = true;
     }
-    if (dialog.open && !selected) lookup();
+    if (!dialog.open) return;
+    if (reference) linkForms();
+    if (selected) {
+      status.textContent = "";
+      showForms($("#lookupDetail"), selected);
+      return;
+    }
+    // 词典后台加载完成时，保留已选词性、拆读进度和正在使用的跟读按钮。
+    const next = search(words, input.value, reference);
+    const active = next.exact && next.exact === results.exact ? $("#lookupDetail", content) : null;
+    const top = scroll.scrollTop;
+    results = next;
+    render(active);
+    if (active) scroll.scrollTop = top;
   }
   function open() {
     if (!currentUser || !$("#login").hidden || $("dialog[open]")) return;
@@ -100,6 +123,7 @@ export function initDictionary() {
     input.focus();
     lessons ??= [...courseIndex([...ALL_WORDS, ...IDIOM_LIST]), ...everydayIndex()];
     words = [...courseIndex(progress.custom), ...lessons];
+    if (reference) linkForms();
     saved = new Set(progress.custom.map((card) => card.w.toLowerCase()));
     lookup();
     if (!reference) prepare();
@@ -107,6 +131,7 @@ export function initDictionary() {
   $("#openDictionary").onclick = open;
   $("#closeDictionary").onclick = () => dialog.close();
   dialog.onclose = () => {
+    if (dialog.open) return;
     clearTimeout(timer);
     stopSpeech();
     input.value = "";

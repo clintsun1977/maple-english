@@ -97,6 +97,8 @@ export function initLibrary(onChange) {
       if (removed) {
         for (const { pos } of otherSenses(removed))
           delete progress.shadow["sense:" + keyOf(removed) + ":" + pos];
+        for (const pos of [removed.pos, ...otherSenses(removed).map((sense) => sense.pos)])
+          delete progress.shadow["word:" + keyOf(removed) + ":" + (pos || "")];
       }
       progress.custom = progress.custom.filter((w) => w.w !== d.dataset.del);
       delete progress.cards[d.dataset.del.toLowerCase()];

@@ -70,6 +70,8 @@ export function stopSpeech() {
   current = undefined;
   $("#speechBusy").hidden = true;
   $("#speechResult").textContent = "";
+  const lookup = $("#lookupAudio");
+  if (lookup) lookup.textContent = "";
 }
 
 export function selectedVoice(who) {
@@ -82,10 +84,12 @@ export function selectedVoice(who) {
 export async function speak(text, { rate: override, onPhase, who, onPlayback, reading, onCancel } = {}) {
   stopSpeech();
   const voice = selectedVoice(who);
-  const preview = document.body.dataset.tab === "settings";
+  const lookup = $("#dictionary")?.open ? $("#lookupAudio") : null;
+  const preview = !lookup && document.body.dataset.tab === "settings";
   const report = (msg) => {
-    if (preview) $("#speechResult").textContent = msg;
-    else if ($("#shadow").open) $("#shadowActivity").textContent = msg;
+    if ($("#shadow").open) $("#shadowActivity").textContent = msg;
+    else if (lookup) lookup.textContent = msg;
+    else if (preview) $("#speechResult").textContent = msg;
     else toast(msg);
   };
   if (!voice) {
@@ -104,10 +108,12 @@ export async function speak(text, { rate: override, onPhase, who, onPlayback, re
       if (signal.aborted) return;
       if (!localServer) $("#speechBusy").textContent = webProgress();
       $("#speechBusy").hidden = false;
+      if (lookup) lookup.textContent = $("#speechBusy").textContent;
     }, 350);
     const ready = () => {
       clearTimeout(busy);
       if (!signal.aborted) $("#speechBusy").hidden = true;
+      if (!signal.aborted && lookup) lookup.textContent = "";
     };
     try {
       await playAudio({

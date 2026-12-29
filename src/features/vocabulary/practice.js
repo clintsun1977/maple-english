@@ -121,7 +121,7 @@ function renderFlash() {
   const initial = revealed ? selectedPart(el) : undefined;
   el.innerHTML = html;
   const reading = bindWordSounds(el, w, initial);
-  bindRelations(el, w);
+  bindRelations(el, w, reading);
   dock.innerHTML = dockHtml;
   dock.classList.toggle("pre", !revealed); // 显示答案前不画底板，避免占位处出现空白框
   const play = () => (hearSentence ? speakExample(w) : reading.play());

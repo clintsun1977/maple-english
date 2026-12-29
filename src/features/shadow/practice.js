@@ -77,7 +77,18 @@ export function messageFor(error) {
 
 export function bindPractice(
   button,
-  { key, text, who, pronounce = (s) => s, upcoming = [], onPass, lessonId, onClose },
+  {
+    key,
+    text,
+    who,
+    pronounce = (s) => s,
+    upcoming = [],
+    onPass,
+    lessonId,
+    onClose,
+    wordIpa,
+    wordOnly = false,
+  },
 ) {
   if (!available) {
     button.hidden = true;
@@ -85,7 +96,11 @@ export function bindPractice(
   }
   button.hidden = false;
   const label = () => {
-    button.textContent = progress.shadow[key]?.passed ? "✓ 已通过 · 再练" : "🎙 录音跟读";
+    button.textContent = progress.shadow[key]?.passed
+      ? "✓ 已通过 · 再练"
+      : wordOnly
+        ? "🎙 跟读单词"
+        : "🎙 录音跟读";
   };
   label();
   button.onclick = () => {
@@ -95,6 +110,8 @@ export function bindPractice(
       text,
       who,
       pronounce,
+      wordIpa,
+      wordOnly,
       upcoming,
       lessonId,
       onClose,
@@ -106,7 +123,7 @@ export function bindPractice(
   };
 }
 
-function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, onClose }) {
+function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, onClose, wordIpa, wordOnly }) {
   const dialog = $("#shadow");
   const target = $("#shadowTarget"),
     status = $("#shadowCompare");
@@ -120,6 +137,8 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
     mine = $("#shadowMine");
   const session = new AbortController();
   const spoken = pronounce(text);
+  const audioInput = wordIpa ? { wordIpa } : spoken;
+  const shortUtterance = wordOnly && !/\s/.test(text.trim());
   const voice = selectedVoice(who);
   if (!voice) return toast("请先在设置中检查朗读服务，再开始跟读。");
   const owner = progress;
@@ -172,7 +191,7 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
   }
   function play(text, rate) {
     stopPlayback();
-    speak(text, {
+    speak(text === spoken ? audioInput : text, {
       rate,
       who,
       onPlayback: text === spoken ? (audio) => pitch?.follow("demo", audio) : undefined,
@@ -180,7 +199,7 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
   }
 
   function display(heard, recording, reference, signal) {
-    const result = assess({ text, spoken, heard, recording, reference });
+    const result = assess({ text, spoken, heard, recording, reference, shortUtterance });
     const previous = progress.shadow[key];
     const history = updateHistory(previous, result);
     progress.shadow[key] = history;
@@ -209,7 +228,9 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
     const clips = showResult(out, data, playChunk, signal, comparison, plot);
     pitch = bindPitch(out, plot, comparison, signal, stopPlayback, playChunk);
     // 先准备本次反馈里能点读的内容，然后准备下一张卡或下一句。
-    const feedback = clips.map((clip) => ({ en: pronounce(clip), who }));
+    const feedback = clips.map((clip) =>
+      wordIpa && clip === text ? audioInput : { en: pronounce(clip), who },
+    );
     prefetchPractice([...feedback, ...upcoming], signal);
   }
 
@@ -230,6 +251,7 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
         throw new Error("此页面无法打开麦克风。请在新版 Safari 或 Chrome 中通过 HTTPS 打开网页版。");
       const blob = await capture({
         signal,
+        shortUtterance,
         onStart(end) {
           stop = end;
           record.textContent = "■ 我读完了";
@@ -241,7 +263,14 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
           meter.hidden = false;
           // 本机示范也做一次转写，减少专名、缩写被识别模型听错带来的干扰。
           if (!referenceTask) {
-            referenceTask = analyzeReference(text, spoken, voice, session.signal).catch(() => null);
+            referenceTask = analyzeReference(
+              text,
+              spoken,
+              voice,
+              session.signal,
+              audioInput,
+              shortUtterance,
+            ).catch(() => null);
             referenceTask.then((reference) => {
               if (!reference || session.signal.aborted) return;
               cues = readingCues(text, reference);
@@ -264,7 +293,7 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
       recordingURL = URL.createObjectURL(blob);
       const samples = await decodeSpeech(blob);
       signal.throwIfAborted();
-      const recording = analyzeSpeech(samples);
+      const recording = analyzeSpeech(samples, { shortUtterance });
       if (!recording.valid) throw new Error("没听清这一句。请靠近麦克风，等录音开始后再试。");
       // 网页两次推理共用同一个 Worker。只给逐词复核传词典，不向转写器提示答案。
       const plan = localServer ? referenceTask.then((r) => r?.plan) : (await referenceTask)?.plan;
@@ -300,7 +329,9 @@ function openPractice({ key, text, who, pronounce, upcoming, onPass, lessonId, o
     }
   }
 
-  dialog.onclose = exit;
+  dialog.onclose = () => {
+    if (!dialog.open) exit();
+  };
   $("#shadowClose").onclick = finish.onclick = exit;
   demo.onclick = () => play(spoken, 1);
   slow.onclick = () => play(spoken, 0.8);

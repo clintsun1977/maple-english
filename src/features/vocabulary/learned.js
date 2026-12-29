@@ -65,7 +65,7 @@ function renderLearned() {
   const initial = learnedRevealed ? selectedPart(el) : undefined;
   el.innerHTML = html;
   const reading = bindWordSounds(el, w, initial);
-  bindRelations(el, w);
+  bindRelations(el, w, reading);
   dock.innerHTML = dk;
   dock.classList.toggle("pre", !learnedRevealed);
   $("#lPlay").onclick = reading.play;

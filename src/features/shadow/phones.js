@@ -95,8 +95,22 @@ export function comparePhones(reference, attempt, plan = [], baseline, recording
   const targets = dictionary(plan);
   reference = shortReference(reference.map(combineAliases), targets, baseline, plan);
   attempt = attempt.map(combineAliases);
-  const reliable = (sequence) =>
-    sequence.filter((p) => p.confidence >= 0.55).length >= Math.max(2, sequence.length * 0.45);
+  // I、a 这类单音素词没有第二个音可交叉复核。仅在单词跟读中要求两边
+  // 各自独立、清晰地识别出词典里的同一个元音，不接受近似音或漏读其他音。
+  const single = transcripts?.shortUtterance && plan.length === 1 && targets.length === 1;
+  function reliable(sequence) {
+    if (single) {
+      const [token] = sequence;
+      return (
+        sequence.length === 1 &&
+        vowel(token.phone) &&
+        key(token.phone) === key(targets[0].phone) &&
+        token.confidence >= 0.85 &&
+        !(token.alternativeConfidence > 0.15)
+      );
+    }
+    return sequence.filter((p) => p.confidence >= 0.55).length >= Math.max(2, sequence.length * 0.45);
+  }
   if (!reliable(reference) || !reliable(attempt)) return null;
   const { score, map } = align(reference, attempt);
   const labels = align(reference, targets);
@@ -146,6 +160,7 @@ export function comparePhones(reference, attempt, plan = [], baseline, recording
   // 短词里一个弱元音便会显著拉低平均分。两份声音逐音一致且被逐词模型
   // 独立复核后才恢复词句分，不影响音素分，不弥补漏音和多音。
   const completeAudio =
+    !single &&
     score >= 95 &&
     !inserted &&
     map.every(Boolean) &&

@@ -63,14 +63,14 @@ export function matchWords(text, spoken, heard, baseline, evidence = [], aligned
   return { calibrated: false, ...result };
 }
 
-export function assess({ text, spoken, heard, reference, recording }) {
+export function assess({ text, spoken, heard, reference, recording, shortUtterance = false }) {
   const sounds = comparePhones(
     reference?.phones,
     recording.phones,
     reference?.plan,
     reference?.ratings,
     recording.ratings,
-    { heard, demo: reference?.transcript },
+    { heard, demo: reference?.transcript, shortUtterance },
   );
   const words = matchWords(
     text,
@@ -100,7 +100,9 @@ export function assess({ text, spoken, heard, reference, recording }) {
     tip = "词句已匹配。未取得示范音频，请检查本机朗读服务，重播示范后再试。";
   }
   if (complete && reference && !sounds)
-    tip = "音素信号不足，暂时不能判断发音。请靠近麦克风读完整句，并检查设置中的音素模型状态。";
+    tip = shortUtterance
+      ? "这个词的发音信号不足，暂时无法评分。请靠近麦克风再读一次，也可以放到例句里练习。"
+      : "音素信号不足，暂时不能判断发音。请靠近麦克风读完整句，并检查设置中的音素模型状态。";
   else if (sounds && !sounds.passed && words.score >= 60) {
     tip =
       sounds.issues.length || sounds.review?.focus.length

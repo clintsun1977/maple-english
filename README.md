@@ -8,9 +8,13 @@
 
 - 试试 `present`。点词性听对应读音，点例句听整句。课程词条沿用原来的音标、重音和双语例句。
 - 输入「手枪」、`figure out`、`LOL` 或它的完整写法都能查。输入 `went` 可找到 `go`，点 `went` 也可以听变形后的读音。没有匹配时会尝试提示相近拼写。
-- 课程以外的词可以点「加入我的生词」，以后在「单词」的「我的生词」中复习。补充词典以释义和整词朗读为主，仅部分常用词有配套例句。
+- 选中词性后可以听整词、点单个音节、慢速拆读再连读，也可以点「跟读单词」录音，查看发音反馈。比如 `present` 作名词和动词时，示范、重读位置和跟读比对都会随词性切换。自动生成的音标标为「美式参考音标」。
+- 点「近义词」或「反义词」查看已收录的相关词并听发音。点例句可以听原句、慢听、留白跟读、录音跟读或查看发音提示。课程原句与学习卡共用跟读记录，同名单词的其他例句单独计分。
+- 课程以外的词可以点「加入我的生词」，以后在「单词」的「我的生词」中复习。保存时会带上已有的词性、释义、例句和译文。没有对应词性用法的语料单独列在整个词条下方，部分例句只有英文。没有语料时显示「发音练习句」，供练发音用。
 
 网页版第一次打开查词时会从本站加载补充词典，输入内容在本机检索。若网络不通，仍可查已载入的课程和自己的生词。电脑版随程序打包。词典数据选自 [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a)（MIT，Copyright © 2025 Linwei），筛选了常用词和词形，并校订了部分释义。完整许可随数据保存在 `src/content/dictionary/reference.js`，也可在查词结果底部展开查看。更新数据的方法见 `scripts/build-dictionary.py`。
+
+查词用的例句和近反义词按需加载。语料来自 [Tatoeba](https://tatoeba.org/en/downloads) 和 [ManyThings 双语语料](https://www.manythings.org/anki/)，每条例句标明编号和作者或 CC0，署名语料按 [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) 使用。词义关系结合课程、人工整理、[WordNet 3.0](https://wordnet.princeton.edu/license-and-commercial-use)、[Chinese Open Wordnet](https://github.com/omwn/omw-data/tree/406bf83b3c507a3d1f26e88252d5d66893fd36bf/wns/cow) 和 ECDICT。许可随 `src/content/dictionary/relations.js` 分发。离线整理方法见 `scripts/build-usage.py` 和 `scripts/build-related.py`，正常启动不需要运行这两个脚本。
 
 ## iPad 网页版
 

@@ -1,6 +1,7 @@
 import { sensesFor } from "../../content/senses/index.js";
 import { extraOf } from "../vocabulary/catalog.js";
 import examples from "../../content/dictionary/common.js";
+import daily from "../../content/dictionary/daily.js";
 
 export function normalize(text) {
   return String(text || "")
@@ -38,7 +39,7 @@ export function courseIndex(cards) {
 // 这些词只供查阅，未主动保存时不进入学习队列。
 export function everydayIndex() {
   const groups = new Map();
-  for (const row of examples.trim().split("\n")) {
+  for (const row of [...examples.trim().split("\n"), ...daily.trim().split("\n")]) {
     const [word, pos, zh, ex, exZh] = row.split("|");
     if (!groups.has(word)) groups.set(word, []);
     groups.get(word).push({ pos, zh, ex, exZh });
@@ -51,22 +52,27 @@ export function referenceIndex(data, lessons) {
   for (const item of lessons) if (!byKey.has(item.key)) byKey.set(item.key, item);
   const words = [];
   const roots = new Map();
+  const formsByKey = new Map();
   for (const line of data.split("\n")) {
     const [word, zh, forms] = line.split("|");
     const item = entry(word, zh);
     const existing = byKey.get(item.key);
     // 同名课程常常只教一个义项。保留词典释义，中文反查别的词义时也能命中。
-    if (!existing || existing.card) {
+    if (!existing || existing.card || existing.zh !== zh) {
       item.inCourse = Boolean(existing);
       words.push(item);
     }
     if (!forms) continue;
-    for (const form of forms.split(" ")) {
+    const target = existing || item;
+    target.forms = forms.split(" ");
+    formsByKey.set(item.key, target.forms);
+    item.forms = target.forms;
+    for (const form of target.forms) {
       if (!roots.has(form)) roots.set(form, []);
       roots.get(form).push(existing || item);
     }
   }
-  return { words, roots };
+  return { words, roots, formsByKey };
 }
 
 // 允许一次相邻字母调换、漏写、多写或写错，只作建议，不自动改写输入。

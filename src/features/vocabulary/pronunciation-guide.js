@@ -109,7 +109,11 @@ export function bindReading(el, w, pos) {
   customReading(w.w)
     .then((groups) => {
       if (!el.contains(pending)) return;
-      pending.outerHTML = guideHTML(w, groups);
+      const ipa = groups.map((word) => word.map((s) => s.ipa).join("")).join(" ");
+      const note = ipa
+        ? `<div class="ipa generated-ipa">/${esc(ipa)}/ <small>美式参考音标</small></div>`
+        : "";
+      pending.outerHTML = note + guideHTML(w, groups);
       bind();
     })
     .catch(() => pending.remove());

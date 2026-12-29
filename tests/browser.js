@@ -79,7 +79,8 @@ try {
       window.attemptedBrowserVoice = true;
     };
   });
-  page.setDefaultTimeout(12000);
+  page.setDefaultNavigationTimeout(90000);
+  page.setDefaultTimeout(30000);
   const click = (sel) => page.locator(sel).first().click();
   const text = (sel) => page.locator(sel).first().innerText();
   const tab = (name) => click("#tabs [data-tab=" + name + "]");

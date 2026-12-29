@@ -23,6 +23,9 @@ export const ipaByKey = (key, pos) => variants.get(key)?.get(pos);
 
 export function partIpa(card, pos = partCode(card)) {
   if (card.idiom) return;
-  if (card.tag === "mine") return ipaByKey("mine:" + card.w.toLowerCase(), pos);
+  if (card.tag === "mine") {
+    const key = card.w.toLowerCase();
+    return ipaByKey("mine:" + key, pos) || (card.fromDictionary ? ipaByKey(key, pos) : undefined);
+  }
   return ipaByKey(vocabKey(card), pos);
 }

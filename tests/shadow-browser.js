@@ -75,7 +75,8 @@ export async function testShadow(browser, url, coachCalls) {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  p.setDefaultTimeout(15000);
+  p.setDefaultNavigationTimeout(90000);
+  p.setDefaultTimeout(30000);
   const click = (selector) => p.locator(selector).first().click();
   const compare = "#shadowTarget button[data-compare-word]";
   await p.goto(url + "#vocab");
@@ -83,15 +84,20 @@ export async function testShadow(browser, url, coachCalls) {
   await click("#loginForm button");
   await p.waitForSelector("#fReveal");
   const fakeMic = async (phrases) => {
+    await window.mic?.context.close();
     const context = new AudioContext();
-    window.mic = { tracks: [], sample: "wrong" };
+    window.mic = { tracks: [], sample: "wrong", context };
     const files = {};
     for (const [name, text] of Object.entries(phrases)) {
       const res = await fetch("/api/speech", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, voice: "am_fenrir" }),
+        body: JSON.stringify({ ...(typeof text === "string" ? { text } : text), voice: "am_fenrir" }),
       });
+      if (!res.ok) throw new Error(`测试音轨 ${name} 合成失败，HTTP ${res.status} ${await res.text()}`);
+      if (!res.headers.get("content-type")?.startsWith("audio/")) {
+        throw new Error(`测试音轨 ${name} 返回的不是音频`);
+      }
       files[name] = await context.decodeAudioData(await res.arrayBuffer());
     }
     navigator.mediaDevices.getUserMedia = async () => {
@@ -101,21 +107,44 @@ export async function testShadow(browser, url, coachCalls) {
       const source = context.createBufferSource();
       source.buffer = files[window.mic.sample];
       source.connect(dest);
-      source.start(context.currentTime + 0.25);
+      // 等界面真的开始录音后再读，机器繁忙时不要在打开麦克风之前就播完样本。
+      window.mic.read = () => source.start(context.currentTime + 0.3);
       window.mic.tracks.push(...dest.stream.getTracks());
       return dest.stream;
     };
   };
+  // 页面上的失败提示是终态。出现录音或识别错误时直接报告原因，不再空等成功选择器。
+  async function waitForRecordState(recording) {
+    const result = await p.waitForFunction(
+      (starting) => {
+        const record = document.querySelector("#shadowRecord");
+        if (!document.querySelector("#shadow").open) return "跟读窗口未打开或已中断";
+        if (record.disabled) return false;
+        if (record.classList.contains("recording")) return starting;
+        if (!starting && !document.querySelector("#shadowResult").hidden) return true;
+        return document.querySelector("#shadowActivity").textContent || "跟读未得到结果";
+      },
+      recording,
+      // 录音最长 20 秒，后台还需完成示范合成、转写和逐词评分。
+      { timeout: recording ? 30000 : 120000 },
+    );
+    assert.equal(await result.jsonValue(), true);
+    assert.ok(await p.isVisible(recording ? "#shadowRecord.recording" : "#shadowResult:not([hidden])"));
+  }
+  async function startReading(selector) {
+    await click(selector);
+    await waitForRecordState(true);
+    await p.evaluate(() => window.mic.read());
+  }
   await p.evaluate(fakeMic, {
     wrong: "When did you get back?",
     right: "The federal government announced new funding for housing.",
   });
   const prior = coachCalls.length;
   await click("#fReveal");
-  await click("#flash [data-shadow]");
-  await p.waitForSelector("#shadowRecord.recording");
+  await startReading("#flash [data-shadow]");
   if (process.env.MAPLE_SNAPSHOTS) await p.screenshot({ path: "/private/tmp/maple-shadow-record.png" });
-  await p.waitForSelector("#shadowResult:not([hidden])");
+  await waitForRecordState(false);
   assert.match(await p.innerText(".shadow-verdict"), /再练词句/);
   assert.equal(await p.locator(compare).count(), 0, "读成无关句时不能给出错位的词音对比");
   assert.ok(await p.isVisible("[data-chunk]"));
@@ -127,7 +156,7 @@ export async function testShadow(browser, url, coachCalls) {
   await p.waitForSelector(".shadow-coach b");
   assert.equal(coachCalls.length, prior + 1);
   const input = JSON.parse(coachCalls.at(-1).messages[0].content);
-  assert.ok(input.heard.includes("back"));
+  assert.match(input.heard, /back/);
   assert.equal(input.attempt, 1);
   assert.ok(input.sounds.score < 85);
   assert.equal(input.previousScore, null);
@@ -137,7 +166,8 @@ export async function testShadow(browser, url, coachCalls) {
   await p.route(
     "**/api/listen",
     async (route) => {
-      const response = await route.fetch();
+      const response = await route.fetch({ timeout: 45000 });
+      assert.ok(response.ok(), `独立转写失败，HTTP ${response.status()}`);
       const analysis = await response.json();
       assert.ok(analysis.phones?.length);
       await route.fulfill({ response, json: { ...analysis, text: imperfect } });
@@ -145,9 +175,8 @@ export async function testShadow(browser, url, coachCalls) {
     { times: 1 },
   );
   await p.evaluate(() => (window.mic.sample = "right"));
-  await click("#shadowRecord");
-  await p.waitForSelector("#shadowRecord.recording");
-  await p.waitForSelector("#shadowResult:not([hidden])");
+  await startReading("#shadowRecord");
+  await waitForRecordState(false);
   if (process.env.MAPLE_SNAPSHOTS) await p.screenshot({ path: "/private/tmp/maple-shadow-grade.png" });
   assert.match(await p.innerText("#shadowResult"), /跟读通过/);
   assert.match(await p.innerText("#shadowResult"), /第 2 次/);
@@ -163,8 +192,7 @@ export async function testShadow(browser, url, coachCalls) {
   await click("#flash [data-shadow]");
   await p.waitForFunction(() => document.querySelector("#shadowActivity").textContent.includes("麦克风权限"));
   await p.evaluate(() => (window.mic.sample = "right"));
-  await click("#shadowRecord");
-  await p.waitForSelector("#shadowRecord.recording");
+  await startReading("#shadowRecord");
   await p.keyboard.press("Escape");
   await p.waitForFunction(() => window.mic.tracks.every((t) => t.readyState === "ended"));
   assert.equal(await p.innerText("#shadowResult"), "");
@@ -195,8 +223,8 @@ export async function testShadow(browser, url, coachCalls) {
     originals.push(res.json().then(({ phones }) => ({ pcm, phones })));
   });
   await click("#fReveal");
-  await click("#flash [data-shadow]");
-  await p.waitForSelector("#shadowResult:not([hidden])");
+  await startReading("#flash [data-shadow]");
+  await waitForRecordState(false);
   if (process.env.MAPLE_SNAPSHOTS) await p.screenshot({ path: "/private/tmp/maple-shadow-sound.png" });
   assert.match(await p.innerText(".sound-feedback"), /three[\s\S]*θ[\s\S]*\/t\//);
   assert.equal(await p.locator(compare).count(), 1);
@@ -209,11 +237,10 @@ export async function testShadow(browser, url, coachCalls) {
   await checkPair(p, compare, originals);
   await click(compare);
   await p.waitForFunction(() => window.pair.started);
-  await click("#shadowRecord");
-  await p.waitForSelector("#shadowRecord.recording");
+  await startReading("#shadowRecord");
   assert.ok(await p.evaluate(() => window.pair.audio.paused));
   assert.equal(await p.locator(compare).count(), 0, "重录时立即移除上轮对比");
-  await p.waitForSelector("#shadowResult:not([hidden])");
+  await waitForRecordState(false);
   await click(compare);
   await p.waitForFunction(() => window.pair.started);
   assert.equal(await p.innerText("#shadowFinish"), "关闭");
@@ -224,10 +251,25 @@ export async function testShadow(browser, url, coachCalls) {
   await p.evaluate(fakeMic, { missing: "I see two cat.", cats: "I see two cats." });
   await checkExercises(p, "local-shadow", async (selector, sample) => {
     await p.evaluate((key) => (window.mic.sample = key), sample);
-    await click(selector);
-    await p.waitForSelector("#shadowRecord.recording");
-    await p.waitForSelector("#shadowResult:not([hidden])");
+    await startReading(selector);
+    await waitForRecordState(false);
   });
+  await p.evaluate(fakeMic, { verb: { wordIpa: "prɪˈzɛnt" } });
+  await p.evaluate(() => {
+    window.mic.sample = "verb";
+  });
+  await click("#openDictionary");
+  await p.waitForSelector(".lookup-license");
+  await p.fill("#lookupQuery", "present");
+  await click('#lookupDetail [data-read-pos="v"]');
+  await startReading("#lookupDetail [data-word-practice]");
+  await waitForRecordState(false);
+  assert.match(await p.innerText("#shadowTarget"), /present/i);
+  assert.match(await p.innerText("#shadowResult"), /音素匹配/);
+  await click("#shadowFinish");
+  assert.ok(await p.isVisible("#dictionary"));
+  assert.equal(await p.getAttribute('#lookupDetail [data-read-pos="v"]', "aria-pressed"), "true");
+  await click("#closeDictionary");
   assert.deepEqual(errors, []);
   await p.close();
   console.log(

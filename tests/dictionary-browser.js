@@ -17,7 +17,8 @@ try {
       ? await webkit.launch()
       : await chromium.launch({ channel: "chrome", chromiumSandbox: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(30000);
+  page.setDefaultNavigationTimeout(90000);
   const errors = [],
     speech = [];
   let downloads = 0;
@@ -32,13 +33,23 @@ try {
       speech.push(req.postDataJSON());
       return route.fulfill({ contentType: "audio/x-maple-test", body: req.postData() });
     }
-    if (path === url + "api/listen" || path === url + "api/coach")
-      return route.fulfill({ json: { enabled: false } });
+    if (path === url + "api/listen") return route.fulfill({ json: { enabled: true, phonemes: true } });
+    if (path === url + "api/coach") return route.fulfill({ json: { enabled: false } });
     if (path.startsWith(url) && req.method() === "GET") return route.continue();
     errors.push(path);
     return route.abort();
   });
   await page.addInitScript(() => {
+    window.recordings = 0;
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          window.recordings++;
+          throw new DOMException("denied", "NotAllowedError");
+        },
+      },
+    });
     HTMLMediaElement.prototype.play = async function () {
       this.onerror = null;
       this.onended?.();
@@ -88,6 +99,29 @@ try {
   }
   await screenshot("lookup-tablet");
   await tap('#lookupDetail [aria-label="听动词读音"]');
+  assert.equal(await page.innerText("#lookupDetail .pronunciation-guide strong"), "ZENT");
+  await tap('#lookupDetail [data-relation="synonyms"]');
+  await page.waitForSelector("#relationList .related-word");
+  assert.match(await page.innerText("#relationList"), /show/);
+  assert.doesNotMatch(await page.innerText("#relationList"), /gift/);
+  await tap("#wordRelations button.primary");
+  if (await page.locator("#lookupDetail [data-word-practice]").isVisible()) {
+    assert.equal(await page.evaluate(() => window.recordings), 0);
+    await tap("#lookupDetail [data-word-practice]");
+    await page.waitForSelector("#shadowActivity:text('未获得麦克风权限')");
+    assert.match(await page.innerText("#shadowTarget"), /present/i);
+    await tap("#shadowDemo");
+    await tap("#shadowFinish");
+    await tap("#lookupEx0Actions [data-shadow]");
+    await page.waitForSelector("#shadowActivity:text('未获得麦克风权限')");
+    assert.match(await page.innerText("#shadowTarget"), /present/i);
+    await tap("#shadowFinish");
+    assert.equal(await page.evaluate(() => window.recordings), 2);
+  }
+  await tap("#lookupEx0Actions [data-tip]");
+  assert.ok(await page.isVisible("#lookupEx0Tip"));
+  await tap("#lookupEx0Actions [data-slow]");
+  await tap("#lookupDetail .syllable:first-child");
   await tap('#lookupDetail [aria-label="听名词读音"]');
   await tap('#lookupDetail [data-example="0"]');
   await query("ran", "run");
@@ -118,6 +152,9 @@ try {
   await tap('#tabs [data-tab="home"]');
   await tap("#openDictionary");
   await query("serendipity", "serendipity");
+  await page.waitForSelector("#lookupDetail .generated-ipa");
+  assert.ok((await page.locator("#lookupDetail .syllable").count()) >= 4);
+  assert.ok(await page.isVisible("#lookupDetail [data-example]"));
   await tap("[data-save-word]");
   assert.equal((await state()).custom.at(-1).w, "serendipity");
   await tap("#closeDictionary");
@@ -131,6 +168,23 @@ try {
   await query("house", "house");
   assert.equal(await page.innerText("#lookupDetail .lookup-source"), "我的生词");
   assert.deepEqual(await page.locator("#lookupDetail .pos-ipa").allTextContents(), ["/haʊs/", "/haʊz/"]);
+  assert.deepEqual(await page.locator("#lookupDetail [data-read-form]").allTextContents(), [
+    "housed",
+    "houses",
+    "housing",
+  ]);
+  await query("cinnamon", "cinnamon");
+  await page.waitForSelector("#lookupDetail .example-credit");
+  await page.waitForSelector("#lookupDetail .generated-ipa");
+  assert.equal(await page.locator(".lookup-sense").count(), 2);
+  await screenshot("lookup-dictionary");
+  await tap("[data-save-word]");
+  assert.match((await state()).custom.at(-1).ex, /cinnamon/i);
+  await tap("#closeDictionary");
+  await tap("#openDictionary");
+  await query("cinnamon", "cinnamon");
+  assert.ok(await page.isVisible("#lookupDetail .example-credit"));
+  assert.equal(await page.locator(".lookup-sense").count(), 2);
   assert.equal(downloads, 1);
   await tap("#closeDictionary");
   await tap("#btnSwitchUser");
@@ -138,6 +192,8 @@ try {
   await tap("#loginForm button");
   await tap("#openDictionary");
   await query("serendipity", "serendipity");
+  assert.equal(await page.innerText("#lookupDetail .lookup-source"), "日常英语");
+  await query("cinnamon", "cinnamon");
   assert.equal(await page.innerText("#lookupDetail .lookup-source"), "英汉词典");
   await tap("#closeDictionary");
   // 网页首次使用时词典资源如果不可用，查阅和点读已加载的课程仍应可用。

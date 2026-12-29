@@ -308,6 +308,12 @@ try {
   await page.fill("#lookupQuery", "serendipity");
   await page.waitForSelector("#lookupDetail h3:text-is('serendipity')");
   await listen("#lookupDetail [data-pronounce]", "补充词典整词朗读");
+  await page.fill("#lookupQuery", "cinnamon");
+  await page.waitForSelector("#lookupDetail .example-credit");
+  assert.ok(await page.isVisible("#lookupDetail [data-word-practice]"));
+  assert.ok(await page.isVisible("#lookupDetail [data-shadow]"));
+  await listen("#lookupDetail .syllable:first-child", "查词拆读");
+  await listen("#lookupDetail .lookup-example", "查词语料例句");
   await tap("#closeDictionary");
   assert.equal(await page.inputValue("#deckSearch"), "close");
   assert.deepEqual(errors, []);

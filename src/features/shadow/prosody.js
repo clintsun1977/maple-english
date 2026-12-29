@@ -36,14 +36,17 @@ function endingOf(hz, end) {
   return change >= 2 ? "rise" : change <= -2 ? "fall" : "level";
 }
 
-export function analyzeSpeech(samples) {
+export function analyzeSpeech(samples, { shortUtterance = false } = {}) {
   const invalid = { valid: false, duration: 0, pauses: 0, ending: null };
   const n = Math.floor(samples.length / frame);
-  if (n < 10) return invalid;
+  // 单独读一个短词时，120 ms 已能取得 5 个重叠的 40 ms 基频窗口。
+  // 仍要求五帧可靠有声信号，整句和自由口试保留原来的 200 ms 下限。
+  const minFrames = shortUtterance ? 6 : 10;
+  if (n < minFrames) return invalid;
   const energy = Array.from({ length: n }, (_, i) => rms(samples, i * frame));
   const sorted = [...energy].sort((a, b) => a - b);
   // 忽略少量突发响声，但不因录音前后等待时间长而忽略整句短语。
-  const loud = sorted[n - 1 - Math.min(6, Math.floor(n * 0.03))],
+  const loud = sorted[n - 1 - Math.min(minFrames - 1, 6, Math.floor(n * 0.03))],
     floor = sorted[Math.floor(n * 0.1)];
   if (loud < 0.004 || !energy.every(Number.isFinite)) return invalid;
   const gate = Math.max(0.002, loud * 0.06, Math.min(floor * 2, loud * 0.5));
@@ -65,7 +68,7 @@ export function analyzeSpeech(samples) {
     end = voiced.findLastIndex(Boolean) + 1;
   for (let i = 0; i < 8 && energy[start - 1] >= gate; i++) start--;
   for (let i = 0; i < 8 && energy[end + 1] >= gate; i++) end++;
-  if (end - start + 1 < 10) return invalid;
+  if (end - start + 1 < minFrames) return invalid;
   let pauses = 0,
     last = start;
   const gaps = [];

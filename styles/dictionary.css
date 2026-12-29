@@ -44,6 +44,14 @@ body:has(#dictionary[open]) {
   padding: 18px 20px 12px;
 }
 .lookup-head h2,
+#closeDictionary {
+  flex: none;
+}
+#lookupAudio {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.lookup-head h2,
 .lookup-term h3 {
   margin: 0;
 }
@@ -115,6 +123,75 @@ body:has(#dictionary[open]) {
 #lookupDetail {
   padding: 14px 0 12px;
   border-bottom: 1px solid var(--line);
+}
+.lookup-tools,
+.lookup-forms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.lookup-tools [data-word-practice] {
+  margin-left: auto;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+#lookupContent .lookup-tools button,
+#lookupContent .lookup-forms button {
+  padding-inline: 9px;
+}
+.lookup-forms,
+.example-origin,
+.example-credit,
+.generated-ipa small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.example-credit {
+  display: block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.lookup-reading:not(:empty) {
+  text-align: center;
+  margin-top: 12px;
+  padding: 10px 6px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.lookup-reading:has(.pending-reading) {
+  display: none;
+}
+.lookup-reading .generated-ipa {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+#lookupContent .pronunciation-guide button.syllable {
+  padding: 4px 9px;
+}
+#lookupContent .example-actions {
+  justify-content: flex-start;
+  margin-top: 8px;
+  gap: 6px;
+}
+#lookupContent .example-actions button {
+  padding: 6px 9px;
+  min-width: 0;
+}
+#lookupContent .ex-zh {
+  color: var(--muted);
+}
+#lookupContent .pronunciation-tip {
+  margin-top: 8px;
+}
+#lookupContent .pronunciation-tip p {
+  font-size: 15px;
+}
+#lookupContent [data-save-word] {
+  width: 100%;
 }
 .lookup-term h3 {
   font-size: clamp(26px, 6vw, 34px);

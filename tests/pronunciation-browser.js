@@ -84,7 +84,11 @@ export async function checkExercises(page, name, attempt) {
   await click('[data-sample="1"]');
   assert.equal(await page.innerText(".drill-line"), "I see two cats.");
   await attempt("#drillRecord", "missing");
-  assert.equal(await page.innerText("#shadowTarget [data-compare-word]"), "cats");
+  assert.deepEqual(
+    await page.locator("#shadowTarget [data-compare-word]").allTextContents(),
+    ["cats"],
+    await page.innerText("#shadowResult"),
+  );
   assert.match(await page.innerText(".shadow-verdict"), /再练/);
   await click(".shadow-words summary");
   const current = page.locator(".phone-report:not([hidden])");

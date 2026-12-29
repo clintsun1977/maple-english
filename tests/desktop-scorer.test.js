@@ -54,7 +54,7 @@ test("逐词复核仅接受同源请求、限长词典与 16 kHz 小端音频，
 
 test("桌面识别先发裸音频，独立评分等待词典，裁剪后复原逐词及音素时间", async (t) => {
   const packet = t.mock.method(globalThis, "fetch", async (path) => {
-    if (path === "/api/listen") return Response.json({ text: "tree", phones: [{ time: 0.31 }] });
+    if (path === "/api/listen") return Response.json({ text: "tree", phones: [{ time: 0.075 }] });
     return Response.json({
       ratings: [{ text: "three", start: 0.065, end: 0.315, phones: [{ start: 0.065 }] }],
     });
@@ -64,13 +64,14 @@ test("桌面识别先发裸音频，独立评分等待词典，裁剪后复原�
   assert.equal(packet.mock.callCount(), 1);
   const [url, request] = packet.mock.calls[0].arguments;
   assert.equal(url, "/api/listen");
-  assert.deepEqual(Buffer.from(request.body), raw);
+  const trimmed = raw.subarray((4800 - 1040) * 2, (8800 + 1920) * 2);
+  assert.deepEqual(Buffer.from(request.body), trimmed);
   target.resolve(plan);
   const result = await recording;
   assert.equal(packet.mock.callCount(), 2);
   const [endpoint, score] = packet.mock.calls[1].arguments;
   assert.equal(endpoint, "/api/score-words");
-  const expected = Buffer.concat([header(plan), raw.subarray((4800 - 1040) * 2, (8800 + 1920) * 2)]);
+  const expected = Buffer.concat([header(plan), trimmed]);
   assert.deepEqual(Buffer.from(await score.body.arrayBuffer()), expected);
   assert.deepEqual(result.phones, [{ time: 0.31 }]);
   assert.equal(result.ratings[0].phones[0].start, 0.3);

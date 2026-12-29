@@ -43,7 +43,7 @@ export function selectedPart(el) {
 }
 
 // 选择只属于当前词卡。翻面保留，换卡、切用户或打开查词弹窗不串用上一次的读音。
-export function bindWordSounds(el, w, initial) {
+export function bindWordSounds(el, w, initial, onSelect) {
   const buttons = $$("[data-read-pos]", el);
   let current = partCode(w);
   function select(pos) {
@@ -57,12 +57,13 @@ export function bindWordSounds(el, w, initial) {
     for (const button of buttons) {
       button.setAttribute("aria-pressed", String(button.dataset.readPos === pos));
     }
+    onSelect?.(pos);
   }
   function play() {
     return speak(wordAudio(w, current));
   }
   bindReading(el, w);
-  if (buttons.length) select(buttons.some((b) => b.dataset.readPos === initial) ? initial : current);
+  select(buttons.some((b) => b.dataset.readPos === initial) ? initial : current);
   for (const button of buttons) {
     button.onclick = () => {
       select(button.dataset.readPos);

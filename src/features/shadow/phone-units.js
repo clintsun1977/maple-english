@@ -7,6 +7,17 @@ export const wordSpans = (text) => [
 export const units = (ipa) => ipa.match(/dʒ|tʃ|[aeɔ]ɪ|aʊ|oʊ|əʊ|[ɑɔo]ːɹ|[ɪʊɛ]ɹ|əl|.ː?/gu) || [];
 export const isVowel = (phone) => /^[aeiouɪʊæɑɒɔʌɛɚɜəɐᵻ]/u.test(phone);
 
+// 课程把重音写在音节开头，逐词模型用元音核定位。只为明确选了读音的单词建立计划。
+export function selectedWordPlan(word, ipa) {
+  if (!ipa || wordSpans(word).length !== 1) return;
+  const marked = ipa
+    .replaceAll("r", "ɹ")
+    .replaceAll("g", "ɡ")
+    .replace(/ˈ([^aeiouɪʊæɑɒɔʌɛɚɜɝəɐᵻ]*)/u, "$1ˈ")
+    .replaceAll("ɝ", "ɜː");
+  return [plannedWord(word, marked)];
+}
+
 export function plannedWord(word, marked) {
   const sound = marked.replace(/[\u200d\s]/gu, "");
   const ipa = sound.replace(/[ˈˌ]/gu, "");

@@ -26,7 +26,9 @@ function customSenses(card) {
   return card.senses.filter((item) => {
     if (!item || typeof item.pos !== "string" || !Object.hasOwn(parts, item.pos) || seen.has(item.pos))
       return false;
-    if (![item.zh, item.ex].every((value) => typeof value === "string" && value.trim())) return false;
+    if (typeof item.zh !== "string" || !item.zh.trim()) return false;
+    // 补充词典中的第二种词性可能只有释义，不能为了复习给它套上第一种用法的例句。
+    if (typeof item.ex !== "string" || (!card.fromDictionary && !item.ex.trim())) return false;
     seen.add(item.pos);
     return true;
   });

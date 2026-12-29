@@ -61,7 +61,7 @@ function fakeMic() {
     const source = context.createBufferSource();
     source.buffer = mic.buffers[mic.sample];
     source.connect(output);
-    source.start(context.currentTime + 0.3);
+    mic.read = () => source.start(context.currentTime + 0.3);
     mic.tracks.push(...output.stream.getAudioTracks());
     return output.stream;
   };
@@ -90,7 +90,13 @@ try {
   page.context().on("request", (req) => {
     const url = req.url();
     if (/^(blob|data):/.test(url)) return;
-    if (!url.startsWith(base) || url.includes("/api/") || req.method() !== "GET" || new URL(url).search) {
+    const versionedWorker = url === base + "web-voice/worker.js?v=3";
+    if (
+      !url.startsWith(base) ||
+      url.includes("/api/") ||
+      req.method() !== "GET" ||
+      (new URL(url).search && !versionedWorker)
+    ) {
       errors.push("意外请求 " + req.method() + " " + url.slice(0, 150));
     }
     if (part.test(url)) downloads.push(url);
@@ -122,6 +128,7 @@ try {
     const began = Date.now();
     await tap(selector);
     await page.waitForSelector("#shadowRecord.recording");
+    await page.evaluate(() => window.mic.read());
     await page.waitForFunction(
       () => {
         const record = document.querySelector("#shadowRecord");
@@ -236,7 +243,8 @@ try {
   // 只把 funding 开头的 /f/ 换成 /v/。两端使用真实的录音、音素和逐词评分。
   const synth = localVoice();
   async function addSample(key, text, voice = "am_fenrir") {
-    const sample = await synth.request({ text, voice, signal: new AbortController().signal });
+    const input = typeof text === "string" ? { text } : text;
+    const sample = await synth.request({ ...input, voice, signal: new AbortController().signal });
     await page.evaluate(
       async ({ key, wav }) => {
         const decoder = new OfflineAudioContext(1, 1, 24000);
@@ -291,6 +299,21 @@ try {
   await addSample("missing", "I see two cat.");
   await addSample("cats", "I see two cats.");
   await checkExercises(page, "web-shadow", attempt);
+  await addSample("verb", { wordIpa: "prɪˈzɛnt" }, "af_bella");
+  await tap("#openDictionary");
+  await page.waitForSelector(".lookup-license");
+  await page.fill("#lookupQuery", "present");
+  await tap('#lookupDetail [data-read-pos="v"]');
+  await attempt("#lookupDetail [data-word-practice]", "verb");
+  assert.match(await page.innerText("#shadowTarget"), /present/i);
+  await tap("#shadowFinish");
+  assert.equal(await page.getAttribute('#lookupDetail [data-read-pos="v"]', "aria-pressed"), "true");
+  const history = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("maple-en-v1:u:web-shadow")).shadow,
+  );
+  assert.equal(history["word:present:v"].attempts, 1);
+  assert.equal(history["word:present:n"], undefined);
+  await tap("#closeDictionary");
   assert.equal(downloads.length, 34);
   assert.deepEqual(errors, []);
   console.log("PASS 网页跟读、词句与音素评分、重试、回听、进度、缓存、拒绝麦克风和退出清理", base);

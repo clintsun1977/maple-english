@@ -29,7 +29,16 @@ export function sentenceHTML(w, highlight = false) {
 }
 
 export function exampleHTML(w, id, exZh, highlight = false) {
-  return `<button class="ex" id="${id}" lang="en" title="点击朗读例句">🔈 ${sentenceHTML(w, highlight)}</button>
+  const origin = w.practiceLine
+    ? '<div class="example-origin">发音练习句 · 练习把单词连起来读</div>'
+    : w.source
+      ? '<div class="example-origin">语料例句</div>'
+      : "";
+  const source =
+    typeof w.source === "string" && w.source
+      ? `<small class="example-credit">Tatoeba · ${esc(w.source)} ${w.source.startsWith("CC0") ? "" : ' · <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">CC BY 2.0 FR</a>'}${w.exZh ? " · ManyThings.org/anki" : ""}</small>`
+      : "";
+  return `${origin}<button class="ex" id="${id}" lang="en" title="点击朗读例句">🔈 ${sentenceHTML(w, highlight)}</button>
     ${exZh ? `<div class="ex-zh">${esc(exZh)}</div>` : ""}
     <div class="example-actions" id="${id}Actions">
       <button data-slow>0.8× 慢听</button>
@@ -37,7 +46,7 @@ export function exampleHTML(w, id, exZh, highlight = false) {
       <button data-shadow hidden>🎙 录音跟读</button>
       <button data-tip aria-expanded="false" aria-controls="${id}Tip">发音提示</button>
     </div>
-    <div class="pronunciation-tip" id="${id}Tip" aria-live="polite" hidden></div>`;
+    <div class="pronunciation-tip" id="${id}Tip" aria-live="polite" hidden></div>${source}`;
 }
 
 function pronounce(w, text) {
@@ -72,7 +81,9 @@ export function cardAudio(card, sentenceFirst = false) {
 
 // 显示答案后依次准备其余用法和下一张卡。网页一次只合成一句，点播时优先播放所选的例句。
 function followingAudio(w, upcoming) {
-  const more = otherSenses(w).map(({ ex }) => ({ en: pronounce(w, ex), defer: true }));
+  const more = otherSenses(w)
+    .filter(({ ex }) => ex)
+    .map(({ ex }) => ({ en: pronounce(w, ex), defer: true }));
   return [...more, ...upcoming];
 }
 
@@ -90,7 +101,9 @@ export function bindExample(w, id, upcoming, reading) {
     examples.set(pos, { card, play });
   }
   add(w, partCode(w), id, lines, "card:" + keyOf(w));
-  for (const [index, { pos, ex }] of otherSenses(w).entries()) {
+  for (const [index, { pos, ex }] of otherSenses(w)
+    .filter(({ ex }) => ex)
+    .entries()) {
     // 其它词性的例句是独立示范，不继承考场对话中的角色。
     const example = { ...w, ex, line: undefined };
     add(example, pos, id + "-" + pos, lines.slice(index + 1), "sense:" + keyOf(w) + ":" + pos);
@@ -105,7 +118,7 @@ export function bindExample(w, id, upcoming, reading) {
     };
 }
 
-function bindSentence(w, id, upcoming, key, select) {
+export function bindSentence(w, id, upcoming, key, select) {
   const actions = $("#" + id + "Actions");
   if (!actions) return;
   function play(rate, onPhase) {
