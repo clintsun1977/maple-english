@@ -1,4 +1,5 @@
 import { progress as profile } from "../core/store.js";
+import { wordLines } from "../../server/word-lines.js";
 import { readCached, saveSound } from "./voice-cache.js";
 import { prepareClips, installRecordings, readRecording, voiceSetupMB } from "./recordings.js";
 
@@ -75,7 +76,7 @@ function processNext() {
     }
     running = job;
     timer = setTimeout(() => fail(new Error("语音合成超时")), 60000);
-    worker.postMessage({ text: job.text, syllable: job.syllable, voice: job.voice });
+    worker.postMessage({ text: job.text, syllable: job.syllable, wordIpa: job.wordIpa, voice: job.voice });
     break;
   }
 }
@@ -85,7 +86,7 @@ function startWorker() {
   status("正在检查本机语音模型… 可以先听双人考场示范。");
   try {
     // 新消息可传单音节，避免复用只接受文本的旧版脚本。模型缓存仍按原版本读取。
-    worker = new Worker(asset("worker.js?v=2"), { type: "module" });
+    worker = new Worker(asset("worker.js?v=3"), { type: "module" });
     timer = setTimeout(() => fail(new Error("语音模型下载超时")), 300000);
     worker.onerror = () => fail(new Error("语音模型加载失败"));
     worker.onmessage = ({ data }) => {
@@ -118,8 +119,9 @@ function startWorker() {
 }
 
 function synthesize(input, voice, signal, warm) {
-  const { text, syllable } = typeof input === "string" ? { text: input } : input;
-  const same = (job) => job && job.text === text && job.syllable === syllable && job.voice === voice;
+  const { text, syllable, wordIpa } = typeof input === "string" ? { text: input } : input;
+  const same = (job) =>
+    job && job.text === text && job.syllable === syllable && job.wordIpa === wordIpa && job.voice === voice;
   const existing = same(running) ? running : waiting.find(same);
   if (existing) {
     existing.signals.push(signal);
@@ -138,7 +140,7 @@ function synthesize(input, voice, signal, warm) {
       job.reject(new DOMException("已取消", "AbortError"));
     }
   }
-  const job = { text, syllable, voice, warm, signals: [signal] };
+  const job = { text, syllable, wordIpa, voice, warm, signals: [signal] };
   job.result = new Promise((resolve, reject) => Object.assign(job, { resolve, reject }));
   if (warm) waiting.push(job);
   else waiting.unshift(job);
@@ -155,7 +157,7 @@ export function prepareWebVoice() {
 
 export async function webAudio(input, voice, signal, prefetch) {
   // 音节直接按音素合成，只在当前标签页缓存，不查整词录音。
-  if (typeof input !== "string") return synthesize(input, voice, signal, false);
+  if (input.syllable) return synthesize(input, voice, signal, false);
   const warm = prefetch === true || prefetch === "recorded";
   if (!warm) foreground++;
   try {
@@ -173,7 +175,9 @@ async function loadAudio(text, voice, signal, prefetch) {
   const custom = profile.custom.some(
     (w) => w.w === text || w.ex === text || (Array.isArray(w.senses) && w.senses.some((s) => s?.ex === text)),
   );
-  const key = JSON.stringify(["kokoro-v1-q8", voice, text]);
+  const corrected = wordLines.has(text);
+  const key = JSON.stringify([corrected ? "kokoro-pos-v1" : "kokoro-v1-q8", voice, text]);
+  // 按拼写索引的课程录音不能区分同形词的重音。指定音标时只查音标对应的缓存。
   const clip = await readRecording(voice, text, signal, prefetch);
   signal.throwIfAborted();
   if (clip?.size) return clip;

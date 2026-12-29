@@ -2,9 +2,10 @@ import { $, esc } from "../../core/dom.js";
 import { progress } from "../../core/store.js";
 import { isExam } from "../../content/topics.js";
 import { otherSenses } from "../../content/senses/index.js";
+import { partCode } from "../../content/pos/index.js";
 import { rememberExample } from "../../core/examples.js";
 import { prefetchCard, speak, stopSpeech } from "../../speech/index.js";
-import { extraOf, keyOf, pronunciation } from "./catalog.js";
+import { extraOf, keyOf, wordAudio } from "./catalog.js";
 import { bindPractice } from "../shadow/practice.js";
 import { bindCoach } from "./coach.js";
 
@@ -63,36 +64,48 @@ const phases = { listen: "先听一遍", repeat: "轮到你读", again: "再听�
 
 export function cardAudio(card, sentenceFirst = false) {
   if (!card) return [];
-  const word = pronunciation(card);
+  const word = wordAudio(card);
   if (!card.ex) return [word];
   const sentence = exampleLine(card);
   return sentenceFirst ? [sentence, word] : [word, sentence];
 }
 
 // 显示答案后依次准备其余用法和下一张卡。网页一次只合成一句，点播时优先播放所选的例句。
-export function followingAudio(w, upcoming) {
+function followingAudio(w, upcoming) {
   const more = otherSenses(w).map(({ ex }) => ({ en: pronounce(w, ex), defer: true }));
   return [...more, ...upcoming];
 }
 
-export function bindExample(w, id, upcoming) {
+export function bindExample(w, id, upcoming, reading) {
   if (!$("#" + id + "Actions")) return;
   const dock = $("#" + id + "Play");
   const lines = followingAudio(w, upcoming);
   if (!dock) prefetchCard(exampleLine(w), ...lines);
-  function select(card, play) {
-    if (dock) dock.onclick = () => play();
-    rememberExample(card.ex);
+  const examples = new Map();
+  function add(card, pos, buttonId, next, key) {
+    const play = bindSentence(card, buttonId, next, key, () => {
+      reading.select(pos);
+      rememberExample(card.ex);
+    });
+    examples.set(pos, { card, play });
   }
-  bindSentence(w, id, lines, "card:" + keyOf(w), select, true);
+  add(w, partCode(w), id, lines, "card:" + keyOf(w));
   for (const [index, { pos, ex }] of otherSenses(w).entries()) {
     // 其它词性的例句是独立示范，不继承考场对话中的角色。
     const example = { ...w, ex, line: undefined };
-    bindSentence(example, id + "-" + pos, lines.slice(index + 1), "sense:" + keyOf(w) + ":" + pos, select);
+    add(example, pos, id + "-" + pos, lines.slice(index + 1), "sense:" + keyOf(w) + ":" + pos);
   }
+  const current = () => examples.get(reading.pos) || examples.get(partCode(w));
+  rememberExample(current().card.ex);
+  if (dock)
+    dock.onclick = () => {
+      const { card, play } = current();
+      rememberExample(card.ex);
+      play();
+    };
 }
 
-function bindSentence(w, id, upcoming, key, select, first = false) {
+function bindSentence(w, id, upcoming, key, select) {
   const actions = $("#" + id + "Actions");
   if (!actions) return;
   function play(rate, onPhase) {
@@ -100,13 +113,12 @@ function bindSentence(w, id, upcoming, key, select, first = false) {
     if (upcoming.length) prefetchCard(...upcoming);
     return result;
   }
-  if (first) select(w, play);
   const button = $("#" + id);
   button.onclick = () => {
-    select(w, play);
+    select();
     play();
   };
-  actions.addEventListener("click", () => select(w, play), true);
+  actions.addEventListener("click", select, true);
   $("[data-slow]", actions).onclick = () => play(0.8);
   const repeat = $("[data-repeat]", actions);
   repeat.onclick = async () => {
@@ -129,4 +141,5 @@ function bindSentence(w, id, upcoming, key, select, first = false) {
     upcoming,
     pronounce: (text) => pronounce(w, text),
   });
+  return play;
 }

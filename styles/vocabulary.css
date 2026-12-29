@@ -13,6 +13,8 @@
 }
 .word-pos {
   display: inline-block;
+  border: 1px solid color-mix(in srgb, var(--ex) 17%, var(--card));
+  min-height: 34px;
   margin-inline-start: 0.65em;
   padding: 2px 7px;
   border-radius: 6px;
@@ -26,6 +28,62 @@
 }
 .word-pos [lang] {
   font-weight: 650;
+}
+.pos-name::before {
+  content: "";
+  display: inline-block;
+  margin-right: 0.32em;
+  border: 0.31em solid transparent;
+  border-right: 0;
+  border-left: 0.48em solid currentColor;
+}
+.pos-ipa {
+  display: inline-block;
+  margin-left: 0.55em;
+  font:
+    400 16px/1.35 "Segoe UI",
+    "Lucida Sans Unicode",
+    "Arial Unicode MS",
+    sans-serif;
+}
+.word-parts .word-pos[aria-pressed="true"],
+.word-sense .word-pos[aria-pressed="true"] {
+  background: var(--ex);
+  border-color: var(--ex);
+  color: var(--card);
+}
+.word-parts.has-variants {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  max-width: 100%;
+  margin: 8px auto 2px;
+}
+.has-variants .word-pos {
+  display: grid;
+  gap: 2px;
+  padding: 6px 12px;
+  min-width: 106px;
+}
+.has-variants .pos-ipa {
+  margin: 0;
+}
+.sense-stress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.sense-stress [lang] {
+  color: var(--text);
+  font-size: 17px;
+}
+.sense-stress strong {
+  color: var(--ex);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .word-parts {
   display: inline-flex;
@@ -99,8 +157,24 @@
   overflow-wrap: anywhere;
 }
 .sense-link {
+  justify-self: start;
+  border: none;
+  background: none;
+  padding: 4px 0;
   color: var(--ex);
   font-weight: 600;
+}
+.list-use {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.list-use .word-pos {
+  flex: none;
+}
+.list-use .pos-ipa {
+  font-size: 14px;
 }
 .list-meanings:hover .sense-link {
   text-decoration: underline;
@@ -147,6 +221,14 @@
   margin-bottom: 12px;
 }
 @media (max-width: 600px) {
+  .has-variants .word-pos {
+    min-width: 0;
+    flex: 1 0 auto;
+    padding-inline: 5px;
+  }
+  .has-variants .pos-ipa {
+    font-size: 15px;
+  }
   .deckitem:has(.list-meanings) {
     flex-wrap: wrap;
     gap: 6px 10px;
@@ -583,7 +665,8 @@
 }
 .deckitem .word-pos {
   font-size: 12px;
-  padding: 0 4px;
+  min-height: 29px;
+  padding: 2px 5px;
   margin-inline-start: 0.4em;
   vertical-align: baseline;
 }

@@ -1,13 +1,14 @@
 import { $, $$, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
-import { prefetchCard, prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
+import { prefetchSpeech, stopSpeech } from "../../speech/index.js";
 import { IDIOM_CATS } from "../../content/index.js";
 import { allWords, isIdiom } from "./deck.js";
-import { keyOf, IDIOM_LIST, TAGS, pronunciation, matchesWord } from "./catalog.js";
+import { keyOf, IDIOM_LIST, TAGS, matchesWord } from "./catalog.js";
 import { listWord, wordHTML, answerHTML, showCardTop } from "./card.js";
-import { bindReading, stopReading } from "./pronunciation-guide.js";
+import { stopReading } from "./pronunciation-guide.js";
+import { bindWordSounds, playListWord, selectedPart } from "./word-sound.js";
 import { bindRelations, wordTools } from "./relations.js";
-import { bindExample, cardAudio, exampleLine, followingAudio, speakExample } from "./example.js";
+import { bindExample, cardAudio, exampleLine } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
 let learnedKind = "all",
@@ -61,21 +62,21 @@ function renderLearned() {
     // 占位按钮和"没记住"一样高，显示答案前后每个按钮位置不变
     dk += `<button class="primary" id="lReveal">显示答案</button><button class="rate-btn dock-spacer" tabindex="-1" aria-hidden="true">没记住<small>-</small></button><button id="lNext">下一个 →</button>`;
   }
+  const initial = learnedRevealed ? selectedPart(el) : undefined;
   el.innerHTML = html;
-  bindReading(el, w);
+  const reading = bindWordSounds(el, w, initial);
   bindRelations(el, w);
   dock.innerHTML = dk;
   dock.classList.toggle("pre", !learnedRevealed);
-  $("#lPlay").onclick = () => speak(pronunciation(w));
+  $("#lPlay").onclick = reading.play;
   const upcoming = cardAudio(learnedOrder[learnedPos + 1]);
   if ($("#lReveal"))
     $("#lReveal").onclick = () => {
       learnedRevealed = true;
       renderLearned();
-      if (w.ex) speakExample(w);
-      prefetchCard(...followingAudio(w, upcoming));
+      $("#lExPlay")?.click();
     };
-  bindExample(w, "lEx", upcoming);
+  bindExample(w, "lEx", upcoming, reading);
   if ($("#lAgain"))
     $("#lAgain").onclick = () => {
       progress.cards[keyOf(w)].due = Date.now();
@@ -94,7 +95,7 @@ function renderLearned() {
     showCardTop(el);
   };
   if (!learnedRevealed) {
-    speak(pronunciation(w));
+    reading.play();
     if (w.ex) prefetchSpeech(exampleLine(w));
   }
   renderLearnedList();
@@ -135,7 +136,7 @@ export function initLearned() {
   $("#learnedSearch").addEventListener("input", renderLearnedList);
   $("#learnedList").addEventListener("click", (e) => {
     const s = e.target.closest("[data-say]");
-    if (s) speak(s.dataset.say);
+    if (s) playListWord(s);
   });
 }
 

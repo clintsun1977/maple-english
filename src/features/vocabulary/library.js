@@ -1,7 +1,8 @@
 import { $, $$, esc, askConfirm, toast } from "../../core/dom.js";
 import { progress, save } from "../../core/store.js";
 import { lastEx } from "../../core/examples.js";
-import { speak, stopSpeech } from "../../speech/index.js";
+import { stopSpeech } from "../../speech/index.js";
+import { playListWord } from "./word-sound.js";
 import { filtersFor, allWords, deckFilter, filterDeck, vocabDeck, studyDeck, studyTopic } from "./deck.js";
 import { extraOf, keyOf, matchesWord } from "./catalog.js";
 import { isExam } from "../../content/topics.js";
@@ -89,7 +90,7 @@ export function initLibrary(onChange) {
   $("#deckSearch").addEventListener("input", () => renderDeck());
   $("#deckList").addEventListener("click", async (e) => {
     const s = e.target.closest("[data-say]");
-    if (s) speak(s.dataset.say, { who: s.dataset.who });
+    if (s) playListWord(s, { who: s.dataset.who });
     const d = e.target.closest("[data-del]");
     if (d && (await askConfirm(`删除生词 "${d.dataset.del}"？`))) {
       const removed = progress.custom.find((w) => w.w === d.dataset.del);

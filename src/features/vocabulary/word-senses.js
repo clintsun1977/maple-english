@@ -4,20 +4,22 @@ import { keyOf } from "./catalog.js";
 import { allWords } from "./deck.js";
 import { answerHTML } from "./card.js";
 import { bindExample } from "./example.js";
+import { bindWordSounds } from "./word-sound.js";
 
 // 词库查阅不移动正在学习的卡片，也不改变每日额度。
 export function initSenseDialog() {
   const dialog = $("#senseDialog");
   const content = $("#senseContent");
   function open(event) {
-    const button = event.target.closest("[data-senses]");
+    if (event.target.closest("[data-say]")) return;
+    const button = event.target.closest(".list-meanings")?.querySelector("[data-senses]");
     if (!button) return;
     const card = allWords().find((word) => keyOf(word) === button.dataset.senses);
     if (!card) return;
     stopSpeech();
     $("#senseTitle").textContent = card.w;
     content.innerHTML = answerHTML(card, "detailEx");
-    bindExample(card, "detailEx", []);
+    bindExample(card, "detailEx", [], bindWordSounds(content, card));
     dialog.showModal();
     dialog.scrollTop = 0;
   }

@@ -6,8 +6,12 @@ import { resolve } from "node:path";
 import { localVoice } from "../server/local-voice.js";
 import { revision } from "../server/model-files.js";
 import { forKokoro } from "../server/pronunciation.js";
+import { wordLines } from "../server/word-lines.js";
+import { ipaByKey, partIpa } from "../src/content/senses/sounds.js";
+import { sensesFor } from "../src/content/senses/index.js";
 import { DICTATION, SCENARIOS, VOCAB_TOPICS } from "../src/content/index.js";
 import {
+  ALL_WORDS,
   computeBase,
   examCards,
   IDIOM_LIST,
@@ -73,6 +77,21 @@ for (const scene of SCENARIOS) {
 }
 
 const root = resolve(import.meta.dirname, "..");
+// 同音同音色只生成一次。默认声线覆盖全部变音词，常用对照词额外覆盖所有声线。
+const variants = new Map();
+for (const card of ALL_WORDS) {
+  if (!partIpa(card)) continue;
+  const preview = ["present", "record", "live"].includes(card.w);
+  for (const { pos, ex } of sensesFor(card)) {
+    const ipa = partIpa(card, pos);
+    if (!variants.has(ipa)) variants.set(ipa, { wordIpa: ipa });
+    for (const [voice, lines] of targets) {
+      if (voice === primary || preview) lines.add(variants.get(ipa));
+    }
+    if (preview) texts.add(ex);
+  }
+}
+for (const line of wordLines.keys()) texts.add(line);
 const temp = resolve(root, ".packaging/web-clips");
 const output = resolve(root, "server/recordings");
 mkdirSync(temp, { recursive: true });
@@ -82,12 +101,19 @@ const signal = new AbortController().signal;
 const clips = {};
 for (const [voice, sentences] of targets) {
   for (const text of sentences) {
-    const key = JSON.stringify([revision, voice, forKokoro(text)]);
+    const correction = wordLines.get(text);
+    const source = typeof text === "string" ? forKokoro(text) : text;
+    const key = JSON.stringify(
+      correction
+        ? [revision, voice, source, ipaByKey(correction.key, correction.pos), correction.suffix]
+        : [revision, voice, source],
+    );
     const filename = createHash("sha256").update(key).digest("hex").slice(0, 16) + ".m4a";
     clips[clipKey(voice, text)] = filename;
     const path = resolve(output, filename);
     if (existsSync(path) && !process.argv.includes("--force")) continue;
-    const response = await tts.request({ text, voice, signal });
+    const input = typeof text === "string" ? { text } : text;
+    const response = await tts.request({ ...input, voice, signal });
     const wav = resolve(temp, "clip.wav");
     const aac = resolve(temp, filename);
     writeFileSync(wav, trimWav(Buffer.from(await response.arrayBuffer())));

@@ -14,7 +14,7 @@ latter|adj|后半的；后面的|I missed the latter half of the game.|我错过
 laugh|n|笑声；笑料|I recognized her laugh right away.|我一下就听出了她的笑声。
 lavish|v|慷慨地给予|They lavish praise on their youngest son.|他们对小儿子不吝赞美。|奢华的；丰盛的
 layer|v|分层放置；叠穿|Layer the potatoes in a baking dish.|把土豆一层层铺在烤盘里。
-lead|n|领先；线索；铅|Our team took the lead in the second half.|我们队在下半场取得了领先。
+lead|n|领先；线索（指金属铅时读 /lɛd/）|Our team took the lead in the second half.|我们队在下半场取得了领先。
 lead|adj|主要的；领头的|She plays the lead role in the film.|她在这部电影里担任主角。
 leaf|v|翻阅|I like to leaf through old photo albums.|我喜欢翻看老相册。
 lean|adj|瘦的；脂肪少的|I bought some lean ground beef.|我买了些瘦牛肉馅。|倾斜；倚靠
@@ -498,7 +498,7 @@ tag|v|加标签；标记|Can you tag me in the photo?|能在照片里标记我�
 tape|v|用胶带粘；录制|Tape the box shut.|用胶带把箱子封好。
 target|v|针对；瞄准|These ads target teenagers.|这些广告面向青少年。
 tax|v|征税；使负担沉重|Do they tax groceries here?|这里买食品杂货要缴税吗？
-tear|n|眼泪；裂口|A tear rolled down her cheek.|一滴眼泪从她脸上滑落。|撕；扯破
+tear|n|眼泪（指裂口时读 /tɛr/）|A tear rolled down her cheek.|一滴眼泪从她脸上滑落。|撕；扯破
 teen|adj|青少年的|We offer free classes for teen artists.|我们为青少年艺术家提供免费课程。
 tender|n|投标书|We submitted a tender for the project.|我们为这个项目提交了投标书。
 tender|v|正式提交|He decided to tender his resignation.|他决定正式递交辞呈。

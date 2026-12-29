@@ -20,6 +20,7 @@ function nextPrediction() {
 }
 
 function audioSource(line) {
+  if (line?.wordIpa) return { text: line, voice: selectedVoice() };
   return typeof line === "string"
     ? { text: line.trim(), voice: selectedVoice() }
     : { text: line?.en?.trim(), voice: selectedVoice(line?.who) };

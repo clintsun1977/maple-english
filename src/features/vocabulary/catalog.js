@@ -1,8 +1,13 @@
 import { VOCAB, VOCAB_INITIAL, VOCAB_TOPICS, IDIOMS, EXTRA, vocabKey } from "../../content/index.js";
 import { otherSenses, primaryMeaning } from "../../content/senses/index.js";
+import { partIpa } from "../../content/senses/sounds.js";
 const keyOf = (w) => (w.idiom ? "i:" + w.w.toLowerCase() : vocabKey(w));
 const extraOf = (w) => (w.idiom ? w : EXTRA[keyOf(w)] || {});
 const pronunciation = (w) => extraOf(w).say || w.w;
+export function wordAudio(w, pos) {
+  const wordIpa = partIpa(w, pos);
+  return wordIpa ? { wordIpa } : pronunciation(w);
+}
 function matchesWord(w, q) {
   if (!q || w.w.toLowerCase().includes(q) || (primaryMeaning(w) || "").toLowerCase().includes(q)) return true;
   const x = extraOf(w);

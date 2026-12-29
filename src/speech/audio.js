@@ -31,7 +31,7 @@ export function clearAudioCache() {
   used = 0;
 }
 
-// 原文是字符串，单音节用 { syllable: IPA }。两类输入即使字面相同也不能共用音频。
+// 文本、单音节、指定读音的整词分别缓存。后者可以同形异音，同音的词性可复用缓存。
 export async function fetchAudio(input, voice, signal, prefetch = false) {
   const key = JSON.stringify([voice, input]);
   const usable = (blob) =>
@@ -102,7 +102,7 @@ export async function playAudio({ input, voice, rate, signal, onReady, onPlaybac
 
 async function desktopAudio(input, voice, signal, mode) {
   const word = typeof input === "string";
-  const canPlayClip = word && mode !== "reference" && new Audio().canPlayType("audio/mp4");
+  const canPlayClip = (word || input.wordIpa) && mode !== "reference" && new Audio().canPlayType("audio/mp4");
   const res = await fetch("/api/speech", {
     method: "POST",
     mode: "same-origin",
@@ -111,7 +111,7 @@ async function desktopAudio(input, voice, signal, mode) {
       "Content-Type": "application/json",
       Accept: canPlayClip ? "audio/mp4, audio/wav" : "audio/wav",
     },
-    body: JSON.stringify(word ? { text: input, voice } : { syllable: input.syllable, voice }),
+    body: JSON.stringify(word ? { text: input, voice } : { ...input, voice }),
     signal,
   });
   if (!res.ok || !res.headers.get("content-type")?.startsWith("audio/")) {

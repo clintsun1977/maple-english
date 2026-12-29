@@ -87,7 +87,7 @@ bother|n|麻烦；烦心事|It's no bother at all.|一点儿也不麻烦。|打�
 bottle|v|装瓶|They bottle the juice here.|他们在这里把果汁装瓶。
 bottom|adj|最下面的|My bag is on the bottom shelf.|我的包在最下面一层。
 bottom|v|触底|Prices may bottom out soon.|价格可能很快就会触底。
-bow|n|鞠躬；蝴蝶结；弓|She tied the ribbon in a bow.|她把丝带系成蝴蝶结。
+bow|n|蝴蝶结；弓（指鞠躬时读 /baʊ/）|She tied the ribbon in a bow.|她把丝带系成蝴蝶结。
 bowl|v|打保龄球|We bowl every Friday night.|我们每周五晚上都去打保龄球。
 box|v|装箱；拳击|Can you box these books for me?|能帮我把这些书装箱吗？
 brag|n|吹嘘；夸口|It sounded like a brag.|这听起来像在吹牛。

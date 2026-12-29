@@ -3,41 +3,41 @@ import { exampleHTML } from "./example.js";
 import { ORIGINS } from "../../content/index.js";
 import { partCode, parts } from "../../content/pos/index.js";
 import { otherSenses, sensesFor } from "../../content/senses/index.js";
-import { extraOf, keyOf, pronunciation } from "./catalog.js";
+import { extraOf, keyOf } from "./catalog.js";
+import { partIpa } from "../../content/senses/sounds.js";
+import { partButton, soundAttributes, stressHTML } from "./word-sound.js";
 import { readingHTML } from "./pronunciation-guide.js";
 // 俗语来源（中文介绍），显示在答案下方
 const originHtml = (w) => {
   const o = w.idiom ? ORIGINS[w.w.toLowerCase()] : "";
   return o ? `<div class="origin"><span class="origin-h">📜 来源</span>${esc(o)}</div>` : "";
 };
-function badge(pos, compact = false) {
-  const part = parts[pos];
-  if (!part) return "";
-  const [abbreviation, name] = part;
-  return `<span class="word-pos" title="${name}"><span lang="en">${abbreviation}</span>${compact ? "" : " " + name}</span>`;
-}
-
 export function partHTML(w, compact = false, primaryOnly = false) {
-  const first = badge(partCode(w), compact);
+  const first = partButton(w, partCode(w), compact);
   if (primaryOnly) return first;
   const more = otherSenses(w);
   if (!more.length) return first;
-  return `<span class="word-parts">${first}${more.map(({ pos }) => badge(pos, compact)).join("")}</span>`;
+  return `<span class="word-parts${partIpa(w) ? " has-variants" : ""}">${first}${more.map(({ pos }) => partButton(w, pos, compact)).join("")}</span>`;
 }
 
 function listWord(w) {
   const x = extraOf(w);
-  const ipa = x.ipa ? `<span class="muted small ipa-sm">${esc(x.ipa)}</span>` : "";
+  const ipa = x.ipa && !partIpa(w) ? `<span class="muted small ipa-sm">${esc(x.ipa)}</span>` : "";
+  const term = `<b lang="en" ${soundAttributes(w)}>${esc(w.w)}</b>`;
   const full = x.say ? `<small class="full-form">${esc(x.en)}</small>` : "";
   const senses = sensesFor(w, x);
   if (senses.length > 1) {
-    const meanings = senses.map(({ pos, zh }) => `<span>${badge(pos, true)} ${esc(zh)}</span>`).join("");
-    return `<span class="list-term"><b lang="en" data-say="${esc(pronunciation(w))}">${esc(w.w)}</b>${ipa}</span>
-      <button type="button" class="list-meanings" data-senses="${esc(keyOf(w))}" aria-haspopup="dialog">
-        ${meanings}${full}<span class="sense-link">查看例句 ›</span>
-      </button>`;
+    const meanings = senses
+      .map(
+        ({ pos, zh }) => `<span class="list-use">${partButton(w, pos, true)} <span>${esc(zh)}</span></span>`,
+      )
+      .join("");
+    return `<span class="list-term">${term}${ipa}</span>
+      <div class="list-meanings">
+        ${meanings}${full}<button type="button" class="sense-link" data-senses="${esc(keyOf(w))}" aria-haspopup="dialog">查看例句 ›</button>
+      </div>`;
   }
-  return `<span class="list-term"><b lang="en" data-say="${esc(pronunciation(w))}">${esc(w.w)}</b>${partHTML(w, true)}</span>${ipa}<span class="muted">${esc(w.zh)}${full}</span>`;
+  return `<span class="list-term">${term}${partHTML(w, true)}</span>${ipa}<span class="muted">${esc(w.zh)}${full}</span>`;
 }
 
 // 一张卡有多组用法时，读完最后一组后翻到下一张，让词头重新可见。
@@ -49,7 +49,7 @@ export function showCardTop(el) {
 export function wordHTML(w) {
   const x = extraOf(w);
   let html = `<div class="word-line"><span lang="en" class="word${w.idiom ? " idiom" : ""}">${esc(w.w)}</span>${partHTML(w)}</div>`;
-  if (x.ipa) html += `<div class="ipa">${esc(x.ipa)}</div>`;
+  if (x.ipa && !partIpa(w)) html += `<div class="ipa">${esc(x.ipa)}</div>`;
 
   return html + readingHTML(w);
 }
@@ -62,7 +62,8 @@ export function answerHTML(w, id) {
       const exampleId = i ? `${id}-${pos}` : id;
       const sentence = ex ? exampleHTML({ ...w, ex }, exampleId, exZh, true) : "";
       return `<section class="word-sense" data-pos="${pos}" aria-label="${parts[pos][1]}">
-        <h3>${badge(pos)} <span lang="zh">${esc(zh)}</span></h3>
+        <h3>${partButton(w, pos)} <span lang="zh">${esc(zh)}</span></h3>
+        ${stressHTML(w, pos)}
         ${i === 0 ? definition : ""}
         ${sentence}
       </section>`;

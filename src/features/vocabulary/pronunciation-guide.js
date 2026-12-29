@@ -1,6 +1,7 @@
 import { esc } from "../../core/dom.js";
 import { speak, stopSpeech } from "../../speech/index.js";
-import { pronunciation, extraOf } from "./catalog.js";
+import { wordAudio, extraOf } from "./catalog.js";
+import { partIpa } from "../../content/senses/sounds.js";
 import { customReading, respell } from "./respell.js";
 
 function guideHTML(w, groups) {
@@ -27,9 +28,9 @@ function guideHTML(w, groups) {
   </div>`;
 }
 
-export function readingHTML(w) {
+export function readingHTML(w, pos) {
   if (w.idiom) return "";
-  const ipa = extraOf(w).ipa;
+  const ipa = partIpa(w, pos) || extraOf(w).ipa;
   if (ipa) return guideHTML(w, respell(ipa));
   return w.tag === "mine" ? '<span class="pending-reading" hidden></span>' : "";
 }
@@ -97,10 +98,10 @@ function bindGuide(guide, word) {
   };
 }
 
-export function bindReading(el, w) {
+export function bindReading(el, w, pos) {
   const bind = () => {
     const guide = el.querySelector(".pronunciation-guide");
-    if (guide) bindGuide(guide, pronunciation(w));
+    if (guide) bindGuide(guide, wordAudio(w, pos));
   };
   const pending = el.querySelector(".pending-reading");
   if (!pending) return bind();

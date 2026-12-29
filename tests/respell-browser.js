@@ -45,7 +45,7 @@ try {
       if (rate === 0.8) {
         this.onerror = null;
         const clip = await (await fetch(this.src)).json();
-        window.normalWord = clip.text;
+        window.normalWord = clip.wordIpa ?? clip.text;
         return this.onended?.();
       }
       // 翻卡自动播放也走同一通道。只暂停拆读和慢听，便于逐步检查高亮和取消。
@@ -97,7 +97,7 @@ try {
   const finish = () => page.evaluate(() => window.clip.onended());
   const slow = async (card, text) => {
     await tap(card + " .pronunciation-slow");
-    await expectClip({ text });
+    await expectClip(typeof text === "string" ? { text } : text);
     await finish();
   };
   const syllable = async (card, i, ipa) => {
@@ -123,7 +123,7 @@ try {
       await syllable(card, i, ipa);
       await finish();
     }
-    await expectClip({ text }, 1);
+    await expectClip(typeof text === "string" ? { text } : text, 1);
     await finish();
     await page.waitForSelector(card + " .is-playing", { state: "hidden" });
   };
@@ -261,11 +261,35 @@ try {
   await page.setViewportSize({ width: 375, height: 780 });
   await page.goto(url + "#vocab");
   await page.reload();
+  played = 0;
   await page.waitForSelector("#fReveal");
   assert.equal(await page.innerText("#flash .word"), "present");
   assert.equal(await page.locator("#flash .word-line .word-pos").count(), 3);
   assert.equal(await page.locator("#flash .word-sense").count(), 0);
+  const partAudio = async (selector, expected) => {
+    await page.evaluate(() => {
+      window.normalWord = null;
+    });
+    await tap(selector);
+    await page.waitForFunction((ipa) => window.normalWord === ipa, expected);
+  };
+  await page.waitForFunction(() => window.normalWord === "ˈprɛzənt");
+  await guide("#flash", "present", "PREZ·uhnt");
+  assert.deepEqual(await page.locator("#flash .word-line .pos-ipa").allTextContents(), [
+    "/ˈprɛzənt/",
+    "/ˈprɛzənt/",
+    "/prɪˈzɛnt/",
+  ]);
+  await partAudio('#flash .word-line [data-read-pos="adj"]', "ˈprɛzənt");
+  await partAudio('#flash .word-line [data-read-pos="v"]', "prɪˈzɛnt");
+  await guide("#flash", "present", "prih·ZENT");
+  await capture("verb");
+  await slow("#flash", { wordIpa: "prɪˈzɛnt" });
+  await sequence("#flash", { wordIpa: "prɪˈzɛnt" }, ["prɪ", "ˈzɛnt"]);
   await tap("#fReveal");
+  await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
+  await guide("#flash", "present", "prih·ZENT");
+  assert.match(await page.innerText('#flash [data-pos="v"] .sense-stress'), /重读第 2 音节/);
   assert.equal(await page.locator("#flash .word-sense .ex-zh").count(), 3);
   assert.match(await page.innerText('#flash [data-pos="n"] .en-def'), /a gift/);
   assert.equal(await page.locator("#flash .word-sense [data-shadow]").count(), 3);
@@ -273,10 +297,14 @@ try {
   assert.match(await page.innerText('#flash [data-pos="adj"] h3'), /在场/);
   assert.match(await page.innerText('#flash [data-pos="v"] h3'), /展示/);
   await capture("senses");
+  await partAudio('#flash .word-sense [data-read-pos="n"]', "ˈprɛzənt");
+  await guide("#flash", "present", "PREZ·uhnt");
+  await tap("#fExPlay");
+  await page.waitForFunction(() => window.normalWord === "Here's a present for you.");
   await tap("#fEx-v");
   await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
   await tap("#fPlay");
-  await page.waitForFunction(() => window.normalWord === "present");
+  await page.waitForFunction(() => window.normalWord === "prɪˈzɛnt");
   await tap("#fExPlay");
   await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
   await capture("senses-end");
@@ -284,8 +312,12 @@ try {
   assert.ok(await page.locator("#flash .word").evaluate((word) => word.getBoundingClientRect().top >= 0));
   await tap("#deckTitle");
   await page.fill("#deckSearch", "在场的");
+  await partAudio('#deckList .list-meanings:has([data-senses="present"]) [data-read-pos="v"]', "prɪˈzɛnt");
+  assert.equal(await page.isVisible("#senseDialog"), false);
   await tap('#deckList [data-senses="present"]');
   assert.equal(await page.locator("#senseContent .word-sense").count(), 3);
+  await partAudio('#senseContent [data-read-pos="n"]', "ˈprɛzənt");
+  await partAudio('#senseContent [data-read-pos="v"]', "prɪˈzɛnt");
   await capture("senses-detail");
   await tap("#detailEx-adj");
   await page.waitForFunction(() => window.normalWord === "Everyone on the team was present.");

@@ -40,9 +40,11 @@ try {
   });
   await page.addInitScript(() => {
     window.ttsVoices = [];
+    window.wordIpas = [];
     const send = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (data, ...rest) {
       if (data?.voice && data?.text) window.ttsVoices.push(data.voice);
+      if (data?.voice && data?.wordIpa) window.wordIpas.push(data.wordIpa);
       return send.call(this, data, ...rest);
     };
     window.sounds = [];
@@ -272,6 +274,33 @@ try {
   assert.equal(weights(), 1, "重新打开后不应再次下载模型");
   assert.equal(runtimes(), 1, "重新打开后不应再次下载运行库");
   assert.equal(packs(), 1, "重新打开后不应再次下载整组示范");
+  await listen("#tabs [data-tab=vocab]", "回到单词");
+  await tap("#deckTitle");
+  await page.fill("#deckSearch", "present");
+  await tap('#deckList [data-senses="present"]');
+  const before = await page.evaluate(() => window.wordIpas.length);
+  const noun = await listen('#senseContent [data-read-pos="n"]', "present 名词");
+  const verb = await listen('#senseContent [data-read-pos="v"]', "present 动词");
+  const adj = await listen('#senseContent [data-read-pos="adj"]', "present 形容词");
+  assert.deepEqual(
+    await page.evaluate((n) => window.wordIpas.slice(n), before),
+    [],
+    "present 的词性示范已经随课程下载",
+  );
+  assert.equal(noun.seconds, adj.seconds, "同音的名词和形容词共用音频");
+  assert.equal(verb.rate, 0.8);
+  await tap("#senseDialog .sense-heading button");
+  await page.fill("#deckSearch", "record");
+  await tap('#deckList [data-senses="record"]');
+  await listen("#detailEx", "record 动词例句");
+  await tap("#senseDialog .sense-heading button");
+  await page.fill("#deckSearch", "close");
+  await tap('#deckList [data-senses="close"]');
+  await listen('#senseContent [data-read-pos="adj"]', "close 形容词");
+  await listen('#senseContent [data-read-pos="v"]', "close 动词");
+  await listen('#senseContent [data-read-pos="n"]', "close 名词");
+  assert.deepEqual(await page.evaluate((n) => window.wordIpas.slice(n), before), ["kloʊs", "kloʊz"]);
+  await tap("#senseDialog .sense-heading button");
   assert.deepEqual(errors, []);
   console.log("PASS 词卡、例句、变速、听写、对话、后台合成与模型缓存", base);
 } catch (err) {

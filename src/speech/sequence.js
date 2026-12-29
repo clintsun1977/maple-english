@@ -20,13 +20,13 @@ export async function playSyllables(word, { parts, single, onStep }, { play, pre
     signal.throwIfAborted();
     const next = steps[i + 1];
     let warming;
-    await play(steps[i], typeof steps[i] === "string" ? 1 : 0.7, () => {
+    await play(steps[i], steps[i].syllable ? 0.7 : 1, () => {
       onStep?.(solo ? single : i);
       // 只预备下一段，当前段播放时即可并行合成。失败时交由正常播放重试。
       if (next) warming = preload(next).catch(() => {});
     });
     if (!next) break;
     onStep?.(null);
-    await Promise.all([pauseForLearner(typeof next === "string" ? 540 : 300, signal), warming]);
+    await Promise.all([pauseForLearner(next.syllable ? 300 : 540, signal), warming]);
   }
 }

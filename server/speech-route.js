@@ -1,6 +1,7 @@
 import { isLocalRequest, json, readBody } from "./http.js";
 import { recording } from "./recordings.js";
 import { validSyllable } from "./syllable.js";
+import { validWordIpa } from "./word-ipa.js";
 
 const MAX_AUDIO = 8 * 1024 * 1024;
 const TIMEOUT = 60_000;
@@ -30,7 +31,7 @@ async function synthesize(provider, input) {
   return { type, data: Buffer.concat(chunks, size) };
 }
 
-export function speechRoute(provider, configError = "", syllables = provider) {
+export function speechRoute(provider, configError = "", local = provider) {
   const voices = provider?.voices.map(({ id, label }) => ({ id, label }));
   const starts = [];
   let active = 0;
@@ -66,24 +67,27 @@ export function speechRoute(provider, configError = "", syllables = provider) {
     }
     const text = typeof body?.text === "string" ? body.text.trim() : "";
     const syllable = body?.syllable;
-    const isPart = syllable !== undefined;
-    if (isPart) {
+    const wordIpa = body?.wordIpa;
+    const phonetic = wordIpa !== undefined || syllable !== undefined;
+    if (wordIpa !== undefined) {
+      if (!validWordIpa(wordIpa)) return fail(400, "请提供有效的整词音标。");
+    } else if (syllable !== undefined) {
       if (!validSyllable(syllable)) return fail(400, "请提供一个有效音节。");
     } else if (!text || [...text].length > 500) return fail(400, "请输入 1 到 500 个字符。");
     if (Object.keys(body).length !== 2 || !voices.some((v) => v.id === body.voice)) {
       return fail(400, "请检查请求参数并使用已配置的音色。");
     }
-    if (isPart && syllables?.id !== "kokoro") return fail(503, "本地音节朗读模型未就绪。");
-    const target = isPart ? syllables : provider;
+    if (phonetic && local?.id !== "kokoro") return fail(503, "本地发音模型未就绪。");
+    const target = phonetic ? local : provider;
     const voice = target === provider ? body.voice : target.voices[0].id;
 
     // 仅播放器主动请求 M4A 时复用示范。录音评分和旧客户端仍拿到原始 WAV。
     if (
-      !isPart &&
+      syllable === undefined &&
       provider.id === "kokoro" &&
       req.headers.accept?.split(",").some((v) => v.trim() === "audio/mp4")
     ) {
-      const data = await recording(text, voice).catch(() => null);
+      const data = await recording(phonetic ? { wordIpa } : text, voice).catch(() => null);
       if (res.destroyed) return;
       if (data) {
         res.writeHead(200, { "Content-Type": "audio/mp4", "Content-Length": data.length });
@@ -106,7 +110,7 @@ export function speechRoute(provider, configError = "", syllables = provider) {
       const stopped = new Promise((_, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason), { once: true });
       });
-      const input = isPart ? { syllable, voice, signal } : { text, voice, signal };
+      const input = phonetic ? { ...body, voice, signal } : { text, voice, signal };
       const { type, data } = await Promise.race([synthesize(target, input), stopped]);
       res.writeHead(200, { "Content-Type": type, "Content-Length": data.length });
       res.end(data);

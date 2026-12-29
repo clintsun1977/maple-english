@@ -432,7 +432,7 @@ probe|v|调查；探究|Reporters continue to probe the decision.|记者们继�
 proceeds|v|继续进行（proceed 的第三人称单数）|Work proceeds as planned.|工作按计划进行。
 toll|v|缓慢地敲响|The bells toll at noon.|正午钟声敲响。
 sanction|v|批准；制裁|The board refused to sanction the deal.|董事会拒绝批准这笔交易。|制裁；正式许可
-recount|v|叙述；重新计数|Please recount the events of that evening.|请讲述那晚发生的事情。
+recount|v|叙述；讲述（指重新计数时读 /ˌriˈkaʊnt/）|Please recount the events of that evening.|请讲述那晚发生的事情。
 subpoena|v|传唤；传令提交材料|The court can subpoena witnesses.|法院可以传唤证人。
 accord|v|符合；给予|Her account doesn't accord with the facts.|她的叙述与事实不符。
 slump|v|暴跌；瘫坐|Sales often slump in January.|一月份销量经常大跌。

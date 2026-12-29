@@ -4,6 +4,7 @@ import { primaryMeaning } from "../../content/senses/index.js";
 import { speak, stopSpeech } from "../../speech/index.js";
 import { extraOf } from "./catalog.js";
 import { partHTML } from "./card.js";
+import { playListWord } from "./word-sound.js";
 
 const kinds = { synonyms: "近义词", antonyms: "反义词" };
 
@@ -63,6 +64,8 @@ async function showRelations(card, kind) {
   }
   $("#relationTitle").textContent = card.w;
   $("#relationPart").innerHTML = partHTML(card, false, true);
+  const part = $("#relationPart .word-pos");
+  if (part) part.onclick = () => playListWord(part);
   $("#relationMeaning").textContent = primaryMeaning(card) || "";
   list.textContent = "正在查找…";
   for (const tab of tabs) tab.onclick = () => select(tab.dataset.kind);

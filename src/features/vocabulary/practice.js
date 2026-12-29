@@ -3,20 +3,20 @@ import { layout } from "../../core/layout.js";
 import { dateKey } from "../../core/dates.js";
 import { EXAMS } from "../../content/topics.js";
 import { progress, today, save } from "../../core/store.js";
-import { prefetchCard, prefetchSpeech, speak, stopSpeech } from "../../speech/index.js";
-import { TAGS, keyOf, pronunciation } from "./catalog.js";
+import { prefetchSpeech, stopSpeech } from "../../speech/index.js";
+import { TAGS, keyOf, wordAudio } from "./catalog.js";
 import { isIdiom, tagsFor, studyDeck, studyTopic, perDay, newToday, vocabDeck } from "./deck.js";
 import { nextState, ivLabel, recordStudy, remainingReviews, reviewLimit, reviewQueue } from "./review.js";
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML, showCardTop } from "./card.js";
-import { bindReading, stopReading } from "./pronunciation-guide.js";
+import { stopReading } from "./pronunciation-guide.js";
+import { bindWordSounds, selectedPart } from "./word-sound.js";
 import { bindRelations, wordTools } from "./relations.js";
 import {
   bindExample,
   cardAudio,
   exampleLine,
   exampleSpeaker,
-  followingAudio,
   speakExample,
   sentenceHTML,
 } from "./example.js";
@@ -118,20 +118,21 @@ function renderFlash() {
         2,
       );
   }
+  const initial = revealed ? selectedPart(el) : undefined;
   el.innerHTML = html;
-  bindReading(el, w);
+  const reading = bindWordSounds(el, w, initial);
   bindRelations(el, w);
   dock.innerHTML = dockHtml;
   dock.classList.toggle("pre", !revealed); // 显示答案前不画底板，避免占位处出现空白框
-  const play = () => (hearSentence ? speakExample(w) : speak(pronunciation(w)));
+  const play = () => (hearSentence ? speakExample(w) : reading.play());
   $("#fPlay").onclick = play;
   if ($("#examPreview")) $("#examPreview").onclick = () => speakExample(w);
   if ($("#fReveal")) $("#fReveal").onclick = reveal;
-  bindExample(w, "fEx", cardAudio(queue[qPos + 1], exam && vocabMode === "listen"));
+  bindExample(w, "fEx", cardAudio(queue[qPos + 1], exam && vocabMode === "listen"), reading);
   $$("[data-q]", dock).forEach((b) => (b.onclick = () => rate(+b.dataset.q)));
   if (!revealed) {
     play();
-    prefetchSpeech(w.ex && (hearSentence ? pronunciation(w) : exampleLine(w)), ...cardAudio(queue[qPos + 1]));
+    prefetchSpeech(w.ex && (hearSentence ? wordAudio(w) : exampleLine(w)), ...cardAudio(queue[qPos + 1]));
   }
 }
 function extraNew(n) {
@@ -155,13 +156,7 @@ function reveal() {
     const overlap = card.bottom - $("#vocabDock").getBoundingClientRect().top + 8;
     if (overlap > 0 && room > 0) window.scrollBy(0, Math.min(room, overlap));
   }
-  const w = queue[qPos];
-  if (w && w.ex) speakExample(w);
-  const next = queue[qPos + 1];
-  if (w) {
-    const listen = EXAMS[vocabDeck] && vocabMode === "listen";
-    prefetchCard(...followingAudio(w, cardAudio(next, listen)));
-  }
+  $("#fExPlay")?.click();
 }
 function rate(q) {
   const w = queue[qPos];

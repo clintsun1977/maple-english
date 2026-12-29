@@ -8,7 +8,10 @@ export const voices = [
 ];
 
 export const sample = "Can I get a refund if I keep the receipt?";
-export const clipKey = (voice, text) => (voice === "af_bella" ? text : voice + "\0" + text);
+export function clipKey(voice, input) {
+  const key = typeof input === "string" ? input : "\0ipa:" + input.wordIpa;
+  return voice === "af_bella" ? key : voice + "\0" + key;
+}
 
 // 按同口音、不同声线配对。手选对话音色时可以混用美式和英式。
 const pairs = [
