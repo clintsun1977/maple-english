@@ -3,8 +3,7 @@ import { stopSpeech } from "../../speech/index.js";
 import { keyOf } from "./catalog.js";
 import { allWords } from "./deck.js";
 import { answerHTML } from "./card.js";
-import { bindExample } from "./example.js";
-import { bindWordSounds } from "./word-sound.js";
+import { bindCardAudio } from "./example.js";
 
 // 词库查阅不移动正在学习的卡片，也不改变每日额度。
 export function initSenseDialog() {
@@ -19,7 +18,7 @@ export function initSenseDialog() {
     stopSpeech();
     $("#senseTitle").textContent = card.w;
     content.innerHTML = answerHTML(card, "detailEx");
-    bindExample(card, "detailEx", [], bindWordSounds(content, card));
+    bindCardAudio(content, card, "detailEx", []);
     dialog.showModal();
     dialog.scrollTop = 0;
   }

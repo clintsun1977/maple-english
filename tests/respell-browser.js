@@ -200,6 +200,8 @@ try {
   assert.doesNotMatch(await page.innerText("#flash"), /fed/i);
   await tap("#fReveal");
   assert.equal(await page.innerText("#flash .word-pos"), "adj. 形容词");
+  assert.ok(await page.isVisible("button#fExPlay"));
+  assert.equal(await page.locator("#flash [data-tip], #flash .pronunciation-tip").count(), 0);
   assert.equal(await page.locator("#flash [data-relation]").count(), 2);
   await guide("#flash", "federal", "FED·er·uhl");
   await point("#flash", 2, "əl");
@@ -216,6 +218,8 @@ try {
   await point("#learnedFlash", 1, "ər");
   await tap("#lReveal");
   await guide("#learnedFlash", "federal", "FED·er·uhl");
+  assert.ok(await page.isVisible("button#lExPlay"));
+  assert.equal(await page.locator("#learnedFlash [data-tip]").count(), 0);
   await slow("#learnedFlash", "federal");
 
   await tap('#tabs [data-tab="vocab"]');
@@ -289,6 +293,14 @@ try {
   await tap("#fReveal");
   await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
   await guide("#flash", "present", "prih·ZENT");
+  assert.deepEqual(
+    await page
+      .locator("#fExPlay button")
+      .allTextContents()
+      .then((labels) => labels.map((s) => s.trim())),
+    ["名词例句", "形容词例句", "动词例句"],
+  );
+  assert.equal(await page.getAttribute('#fExPlay [data-example-pos="v"]', "aria-pressed"), "true");
   assert.match(await page.innerText('#flash [data-pos="v"] .sense-stress'), /重读第 2 音节/);
   assert.equal(await page.locator("#flash .word-sense .ex-zh").count(), 3);
   assert.match(await page.innerText('#flash [data-pos="n"] .en-def'), /a gift/);
@@ -299,14 +311,15 @@ try {
   await capture("senses");
   await partAudio('#flash .word-sense [data-read-pos="n"]', "ˈprɛzənt");
   await guide("#flash", "present", "PREZ·uhnt");
-  await tap("#fExPlay");
-  await page.waitForFunction(() => window.normalWord === "Here's a present for you.");
+  await partAudio('#fExPlay [data-example-pos="n"]', "Here's a present for you.");
+  await partAudio('#fExPlay [data-example-pos="adj"]', "Everyone on the team was present.");
+  assert.equal(await page.getAttribute('#flash .word-line [data-read-pos="adj"]', "aria-pressed"), "true");
   await tap("#fEx-v");
   await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
+  assert.equal(await page.getAttribute('#fExPlay [data-example-pos="v"]', "aria-pressed"), "true");
   await tap("#fPlay");
   await page.waitForFunction(() => window.normalWord === "prɪˈzɛnt");
-  await tap("#fExPlay");
-  await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
+  await partAudio('#fExPlay [data-example-pos="v"]', "I'll present our findings tomorrow.");
   await capture("senses-end");
   await tap('#vocabDock [data-q="2"]');
   assert.ok(await page.locator("#flash .word").evaluate((word) => word.getBoundingClientRect().top >= 0));
@@ -344,6 +357,79 @@ try {
   ]);
   await tap("#senseDialog .sense-heading button");
   console.log("PASS 多词性翻卡、例句点读和重播、词库查阅和自添词");
+  // 每次只留下一个复习词，避免已学页的随机顺序干扰对例句的核对。
+  for (const [word, count, tab, layout, width] of [
+    ["provincial", 2, "vocab", "right", 375],
+    ["present", 3, "learned", "left", 375],
+    ["fine", 4, "learned", "right", 1180],
+    ["right", 5, "vocab", "right", 320],
+    ["round", 5, "vocab", "top", 820],
+    ["testword", 2, "learned", "right", 820],
+  ]) {
+    await page.evaluate(
+      ({ key, word, layout, tab }) => {
+        const profile = JSON.parse(localStorage.getItem(key));
+        profile.cards = { [word]: { ef: 2.5, iv: 1, reps: 1, due: 1, t0: 1, lapses: 0 } };
+        localStorage.setItem(key, JSON.stringify(profile));
+        localStorage.setItem("maple-en-layout", layout);
+        history.replaceState(null, "", "#" + tab);
+      },
+      { key: userKey("word-guide"), word, layout, tab },
+    );
+    await page.setViewportSize({ width, height: 780 });
+    await page.reload();
+    const prefix = tab === "learned" ? "#l" : "#f";
+    const dock = "#" + tab + "Dock";
+    await tap(prefix + "Reveal");
+    const group = prefix + "ExPlay";
+    const positions = await page
+      .locator(group + " button")
+      .evaluateAll((list) => list.map((btn) => btn.dataset.examplePos));
+    assert.equal(positions.length, count, word);
+    assert.equal(await page.locator("#" + tab + " .flash [data-tip]").count(), 0);
+    for (const viewport of [320, 375, 428, 600, 768, 1180, width]) {
+      await page.setViewportSize({ width: viewport, height: 780 });
+      const clipped = await page.locator(dock + " button").evaluateAll((list) =>
+        list
+          .filter((button) => {
+            const rect = button.getBoundingClientRect();
+            const parent = button.parentElement.getBoundingClientRect();
+            return (
+              rect.width < 44 ||
+              rect.height < 44 ||
+              rect.left < 0 ||
+              rect.right > innerWidth + 1 ||
+              rect.right > parent.right + 1 ||
+              rect.left < parent.left - 1 ||
+              rect.bottom > parent.bottom + 1 ||
+              rect.top < parent.top - 1 ||
+              button.scrollWidth > button.clientWidth + 1
+            );
+          })
+          .map((b) => b.innerText),
+      );
+      assert.deepEqual(clipped, [], word + " " + layout + " " + viewport + "px");
+    }
+    for (const pos of positions) {
+      const target = "#" + tab + ' .flash [data-pos="' + pos + '"] .ex';
+      const text = (await page.textContent(target)).replace(/^🔈\s*/u, "");
+      const button = group + ' [data-example-pos="' + pos + '"]';
+      await partAudio(button, text);
+      assert.equal(await page.getAttribute(button, "aria-pressed"), "true");
+      assert.equal(await page.locator(group + ' [aria-pressed="true"]').count(), 1);
+      assert.equal(
+        await page.getAttribute("#" + tab + ' .word-line [data-read-pos="' + pos + '"]', "aria-pressed"),
+        "true",
+      );
+      if (layout !== "top") {
+        const line = await page.locator(target).boundingBox();
+        const limit = width <= 600 ? (await page.locator(dock).boundingBox()).y : 780;
+        assert.ok(line.y + line.height <= limit + 1 && line.y >= 0, word + " " + pos);
+      }
+    }
+    await capture(word + "-" + tab);
+  }
+  console.log("PASS 多词性例句分区、单词和已学、固定栏下的例句定位及触摸区");
   assert.deepEqual(errors, []);
   console.log("PASS 单独点读、逐音节慢读和整词原速、间隔取消、切卡、听词、已学和手机平板布局");
 } finally {

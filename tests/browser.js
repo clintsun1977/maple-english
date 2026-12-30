@@ -16,17 +16,10 @@ const upstream = createServer(async (req, res) => {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   coachCalls.push(JSON.parse(Buffer.concat(chunks)));
-  const attempt = coachCalls.at(-1).messages[0].content.startsWith("{");
-  const hints = attempt
-    ? {
-        tip: "先听清原句里的 federal，注意第一个音节。",
-        drill: "单独练习 federal government 两遍，再连上后半句。",
-      }
-    : {
-        stress: ["Show", "turns", "speed"],
-        linking: "轻读 me，接到 a。",
-        intonation: "说到 speed 时收低。",
-      };
+  const hints = {
+    tip: "先听清原句里的 federal，注意第一个音节。",
+    drill: "单独练习 federal government 两遍，再连上后半句。",
+  };
   res.end(
     JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(hints) }] }),
   );
@@ -42,6 +35,7 @@ try {
   server = await preview({ preview: { port: 4173, open: false } });
   browser = await chromium.launch({ channel: "chrome", chromiumSandbox: true });
   await testShadow(browser, server.resolvedUrls.local[0], coachCalls);
+  if (coachCalls.length) assert.equal(coachCalls[0].model, "claude-sonnet-5-6");
   coachCalls.length = 0;
   const page = await browser.newPage({ viewport: { width: 1194, height: 834 } });
   const errors = [];
@@ -305,26 +299,17 @@ try {
       await click("#flash [data-repeat]");
       await page.waitForSelector('#flash [data-repeat][aria-pressed="false"]');
       assert.equal(await page.evaluate(() => window.spoken.length), before + 2);
-      await click("#flash [data-tip]");
-      assert.ok((await text("#fExTip")).includes("show"));
+      assert.equal(await page.locator("#flash [data-tip], #fExTip").count(), 0);
       assert.equal(coachCalls.length, 0);
-      await click("#fExTip .coach-request button");
-      await page.waitForSelector("#fExTip mark");
-      assert.equal(await text("#fExTip mark"), "Show");
-      assert.equal(coachCalls.length, 1);
-      assert.equal(coachCalls[0].model, "claude-sonnet-5-6");
-      assert.equal(coachCalls[0].messages[0].content, example);
-      assert.equal(await text("#fExTip [lang=en]"), coachCalls[0].messages[0].content);
       const beforeReplay = await page.evaluate(() => window.spoken.length);
       await click("#fExPlay");
       await page.waitForFunction((n) => window.spoken.length > n, beforeReplay);
       assert.deepEqual(await page.evaluate(() => window.spoken.at(-1)), first);
       await click('#vocabMode [data-mode="read"]');
       await click("#fReveal");
-      await click("#flash [data-tip]");
-      await page.waitForSelector("#fExTip mark");
-      assert.equal(coachCalls.length, 1, "reviewing a sentence must reuse the existing advice");
-      console.log("PASS example speed, repeat, cancellation, optional mock Claude guidance");
+      assert.equal(await page.locator("#flash [data-tip], #fExTip").count(), 0);
+      assert.equal(coachCalls.length, 0, "reviewing a sentence must not request coaching");
+      console.log("PASS example speed, repeat, cancellation and replay without pronunciation tips");
     }
     if (tag === "chat") await page.waitForFunction(() => window.spoken.at(-1)?.text.startsWith("L O L,"));
     await click('#vocabDock [data-q="2"]');
@@ -406,8 +391,8 @@ try {
   await click("#fReveal");
   await page.waitForFunction(() => window.spoken.at(-1)?.text !== "link your turns");
   assert.equal(await page.evaluate(() => window.spoken.at(-1).rate), 0.95);
-  await click("#flash [data-tip]");
-  assert.equal(coachCalls.length, 1);
+  assert.equal(await page.locator("#flash [data-tip], #fExTip").count(), 0);
+  assert.equal(coachCalls.length, 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await click("#examSections [data-section=feedback]");
   assert.match(page.url(), /#casi\/feedback$/);

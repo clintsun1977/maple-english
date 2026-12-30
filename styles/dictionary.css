@@ -184,12 +184,6 @@ body:has(#dictionary[open]) {
 #lookupContent .ex-zh {
   color: var(--muted);
 }
-#lookupContent .pronunciation-tip {
-  margin-top: 8px;
-}
-#lookupContent .pronunciation-tip p {
-  font-size: 15px;
-}
 #lookupContent [data-save-word] {
   width: 100%;
 }

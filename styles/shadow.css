@@ -310,10 +310,6 @@ body:has(#shadow[open]) {
   }
 }
 @media (max-width: 600px) {
-  .example-actions:has([data-shadow]:not([hidden])) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   #shadow {
     padding: 14px 16px 0;
   }

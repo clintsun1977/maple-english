@@ -26,6 +26,64 @@
   border-color: var(--ok);
   color: var(--ok);
 }
+/* 一组词性占用原来例句按钮的位置。超过三种时侧栏分行，保留足够大的触摸区。 */
+.example-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--line);
+  max-height: 161px;
+  overflow: auto;
+}
+.dock .example-choices button[data-example-pos] {
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  flex: 1 0 46px;
+  width: auto;
+  min-width: 46px;
+  min-height: 52px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 0;
+  color: var(--ex);
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 650;
+}
+.example-choices small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.example-choices small::before {
+  content: "▶";
+  font-size: 10px;
+  margin-right: 3px;
+}
+.dock .example-choices button:hover {
+  background: color-mix(in srgb, var(--ex) 8%, var(--card));
+}
+.dock .example-choices button[aria-pressed="true"] {
+  color: var(--card);
+  background: var(--ex);
+}
+.example-choices button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+@media (min-width: 601px) {
+  body:not(.layout-top) .example-choices:has(> :nth-child(4):last-child) button {
+    flex-basis: 45%;
+  }
+  body:not(.layout-top) .example-choices {
+    max-height: clamp(54px, 100dvh - 290px, 161px);
+  }
+}
+body.layout-top .example-choices button[data-example-pos] {
+  min-width: 64px;
+}
 .dock-spacer {
   display: none;
 }

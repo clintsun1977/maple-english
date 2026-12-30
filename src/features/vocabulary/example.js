@@ -1,13 +1,13 @@
-import { $, esc } from "../../core/dom.js";
+import { $, $$, esc } from "../../core/dom.js";
 import { progress } from "../../core/store.js";
 import { isExam } from "../../content/topics.js";
-import { otherSenses } from "../../content/senses/index.js";
-import { partCode } from "../../content/pos/index.js";
+import { sensesFor } from "../../content/senses/index.js";
+import { partCode, parts } from "../../content/pos/index.js";
 import { rememberExample } from "../../core/examples.js";
 import { prefetchCard, speak, stopSpeech } from "../../speech/index.js";
 import { extraOf, keyOf, wordAudio } from "./catalog.js";
+import { bindWordSounds } from "./word-sound.js";
 import { bindPractice } from "../shadow/practice.js";
-import { bindCoach } from "./coach.js";
 
 export function sentenceHTML(w, highlight = false) {
   if (!(w.section || w.group || highlight) || !w.w) return esc(w.ex);
@@ -44,9 +44,7 @@ export function exampleHTML(w, id, exZh, highlight = false) {
       <button data-slow>0.8× 慢听</button>
       <button data-repeat aria-pressed="false" aria-live="polite" title="听一遍，停下来跟读，再听一遍。再次点击停止。">留白跟读</button>
       <button data-shadow hidden>🎙 录音跟读</button>
-      <button data-tip aria-expanded="false" aria-controls="${id}Tip">发音提示</button>
-    </div>
-    <div class="pronunciation-tip" id="${id}Tip" aria-live="polite" hidden></div>${source}`;
+    </div>${source}`;
 }
 
 function pronounce(w, text) {
@@ -79,43 +77,73 @@ export function cardAudio(card, sentenceFirst = false) {
   return sentenceFirst ? [sentence, word] : [word, sentence];
 }
 
-// 显示答案后依次准备其余用法和下一张卡。网页一次只合成一句，点播时优先播放所选的例句。
-function followingAudio(w, upcoming) {
-  const more = otherSenses(w)
-    .filter(({ ex }) => ex)
-    .map(({ ex }) => ({ en: pronounce(w, ex), defer: true }));
-  return [...more, ...upcoming];
+// 词典收藏有时只有整词的共享语料，不重复标成几种不同用法。
+function examplesFor(w) {
+  return sensesFor(w).filter(({ ex }) => ex?.trim());
 }
 
-export function bindExample(w, id, upcoming, reading) {
-  if (!$("#" + id + "Actions")) return;
-  const dock = $("#" + id + "Play");
-  const lines = followingAudio(w, upcoming);
-  if (!dock) prefetchCard(exampleLine(w), ...lines);
-  const examples = new Map();
-  function add(card, pos, buttonId, next, key) {
-    const play = bindSentence(card, buttonId, next, key, () => {
-      reading.select(pos);
-      rememberExample(card.ex);
-    });
-    examples.set(pos, { card, play });
-  }
-  add(w, partCode(w), id, lines, "card:" + keyOf(w));
-  for (const [index, { pos, ex }] of otherSenses(w)
-    .filter(({ ex }) => ex)
-    .entries()) {
+export function exampleButtons(w, id) {
+  const examples = examplesFor(w);
+  if (!examples.length) return '<button class="dock-spacer" tabindex="-1" aria-hidden="true">🔈</button>';
+  if (examples.length === 1) return `<button type="button" id="${id}Play">🔈 例句</button>`;
+  const buttons = examples.map(({ pos }) => {
+    const [short, name] = parts[pos];
+    return `<button type="button" data-example-pos="${pos}" aria-label="播放${name}例句" title="${name}例句">
+      <span>${name.length > 3 ? short : name}</span><small>例句</small>
+    </button>`;
+  });
+  return `<div class="example-choices" id="${id}Play" role="group" aria-label="按词性听例句">${buttons.join("")}</div>`;
+}
+
+// 固定操作栏不随页面移动。只滚动遮住例句的那一段距离，保留按钮位置。
+function showExample(sentence, dock) {
+  if (getComputedStyle(dock).position !== "fixed") return;
+  const top = $(".topbar").getBoundingClientRect().bottom + 8;
+  const bottom =
+    (matchMedia("(max-width: 600px)").matches ? dock.getBoundingClientRect().top : innerHeight) - 8;
+  const section = sentence.closest(".word-sense");
+  const bounds = section.getBoundingClientRect();
+  const target = bounds.height <= bottom - top ? bounds : sentence.getBoundingClientRect();
+  if (target.top < top) window.scrollBy(0, target.top - top);
+  else if (target.bottom > bottom) window.scrollBy(0, Math.min(target.top - top, target.bottom - bottom));
+}
+
+// 翻卡、点例句原文和点操作栏里的词性共用同一组示范。词性切换本身只更新选中态。
+export function bindCardAudio(el, w, id, upcoming, initial) {
+  const control = $("#" + id + "Play");
+  const buttons = control ? $$("[data-example-pos]", control) : [];
+  const reading = bindWordSounds(el, w, initial, (pos) => {
+    for (const button of buttons)
+      button.setAttribute("aria-pressed", String(button.dataset.examplePos === pos));
+  });
+  if (!$(".example-actions", el)) return { reading };
+  const examples = examplesFor(w);
+  if (!examples.length) return { reading };
+  const more = examples.slice(1).map(({ ex }) => ({ en: pronounce(w, ex), defer: true }));
+  const lines = [...more, ...upcoming];
+  const selected = examples.find(({ pos }) => pos === reading.pos) || examples[0];
+  let playExample;
+  for (const [i, { pos, ex }] of examples.entries()) {
     // 其它词性的例句是独立示范，不继承考场对话中的角色。
-    const example = { ...w, ex, line: undefined };
-    add(example, pos, id + "-" + pos, lines.slice(index + 1), "sense:" + keyOf(w) + ":" + pos);
-  }
-  const current = () => examples.get(reading.pos) || examples.get(partCode(w));
-  rememberExample(current().card.ex);
-  if (dock)
-    dock.onclick = () => {
-      const { card, play } = current();
-      rememberExample(card.ex);
+    const primary = pos === partCode(w);
+    const card = primary ? w : { ...w, ex, line: undefined };
+    const key = primary ? "card:" + keyOf(w) : "sense:" + keyOf(w) + ":" + pos;
+    const sentenceId = primary ? id : id + "-" + pos;
+    const play = bindSentence(card, sentenceId, lines.slice(i), key, () => {
+      if (examples.length > 1) reading.select(pos);
+      rememberExample(ex);
+    });
+    function playFromDock() {
       play();
-    };
+      if (buttons[i]) showExample($("#" + sentenceId), control.closest(".dock"));
+    }
+    if (buttons[i]) buttons[i].onclick = playFromDock;
+    if (selected.pos === pos) playExample = playFromDock;
+  }
+  rememberExample(selected.ex);
+  if (!control) prefetchCard(exampleLine(w), ...lines);
+  else if (!buttons.length) control.onclick = playExample;
+  return { reading, playExample };
 }
 
 export function bindSentence(w, id, upcoming, key, select) {
@@ -126,11 +154,11 @@ export function bindSentence(w, id, upcoming, key, select) {
     if (upcoming.length) prefetchCard(...upcoming);
     return result;
   }
-  const button = $("#" + id);
-  button.onclick = () => {
+  function playSelected() {
     select();
     play();
-  };
+  }
+  $("#" + id).onclick = playSelected;
   actions.addEventListener("click", select, true);
   $("[data-slow]", actions).onclick = () => play(0.8);
   const repeat = $("[data-repeat]", actions);
@@ -146,7 +174,6 @@ export function bindSentence(w, id, upcoming, key, select) {
       repeat.setAttribute("aria-pressed", "false");
     }
   };
-  bindCoach($("[data-tip]", actions), $("#" + id + "Tip"), w.ex);
   bindPractice($("[data-shadow]", actions), {
     key,
     text: w.ex,
@@ -154,5 +181,5 @@ export function bindSentence(w, id, upcoming, key, select) {
     upcoming,
     pronounce: (text) => pronounce(w, text),
   });
-  return play;
+  return playSelected;
 }

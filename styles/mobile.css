@@ -29,6 +29,27 @@
   body.layout-left .dock .rate-btn {
     flex: 1 1 0;
   }
+  body:not(.layout-top) .dock:has(.example-choices) {
+    gap: 6px;
+    padding: 6px;
+  }
+  body:not(.layout-top) .dock:has(.example-choices) > button {
+    min-width: 50px;
+  }
+  body:not(.layout-top) .dock:has(.example-choices) > button:first-child {
+    min-width: 60px;
+  }
+  body:not(.layout-top) .example-choices {
+    flex: 0 0 var(--example-width, auto);
+    min-width: min(180px, 100% - 230px);
+    max-width: 100%;
+  }
+  body:not(.layout-top) #learnedDock:has(.example-choices) #lAgain {
+    min-width: 82px;
+  }
+  body:not(.layout-top) #learnedDock:has(.example-choices) #lNext {
+    min-width: 68px;
+  }
   .rate {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -74,5 +95,28 @@
   }
   #internetKinds button {
     flex: 1;
+  }
+}
+
+/* 较窄的屏幕上，把发音和整组例句放在第一排，避免挤压两个复习按钮。 */
+@media (max-width: 600px) {
+  .example-choices:has(> :nth-child(4)) {
+    --example-width: calc(100% - 72px);
+  }
+  body:not(.layout-top):has(.page.active .example-choices) {
+    padding-bottom: calc(212px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 425px) {
+  #learnedDock .example-choices {
+    --example-width: calc(100% - 72px);
+  }
+}
+@media (max-width: 365px) {
+  .example-choices:has(> :nth-child(3)) {
+    --example-width: calc(100% - 72px);
+  }
+  body:not(.layout-top) .example-choices:has(> :nth-child(5)) button {
+    flex-basis: 30%;
   }
 }

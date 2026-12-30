@@ -10,10 +10,11 @@ import { nextState, ivLabel, recordStudy, remainingReviews, reviewLimit, reviewQ
 import { renderDeck } from "./library.js";
 import { wordHTML, answerHTML, showCardTop } from "./card.js";
 import { stopReading } from "./pronunciation-guide.js";
-import { bindWordSounds, selectedPart } from "./word-sound.js";
+import { selectedPart } from "./word-sound.js";
 import { bindRelations, wordTools } from "./relations.js";
 import {
-  bindExample,
+  bindCardAudio,
+  exampleButtons,
   cardAudio,
   exampleLine,
   exampleSpeaker,
@@ -104,9 +105,7 @@ function renderFlash() {
     html += answerHTML(w, "fEx");
     // 只保留"记得 / 忘了"两档：记得=按记忆规律拉长间隔，忘了=几张后再出现
     const opts = [0, 2].map((q) => ivLabel(nextState(c, q)));
-    dockHtml += w.ex
-      ? `<button id="fExPlay">🔈 例句</button>`
-      : `<button class="dock-spacer" tabindex="-1" aria-hidden="true">🔈</button>`;
+    dockHtml += exampleButtons(w, "fEx");
     dockHtml += `
       <button class="rate-btn r3" data-q="2">记得<small>${opts[1]}</small></button>
       <button class="rate-btn r0" data-q="0">忘了<small>${opts[0]}</small></button>`;
@@ -120,20 +119,21 @@ function renderFlash() {
   }
   const initial = revealed ? selectedPart(el) : undefined;
   el.innerHTML = html;
-  const reading = bindWordSounds(el, w, initial);
-  bindRelations(el, w, reading);
   dock.innerHTML = dockHtml;
+  const upcoming = cardAudio(queue[qPos + 1], exam && vocabMode === "listen");
+  const { reading, playExample } = bindCardAudio(el, w, "fEx", upcoming, initial);
+  bindRelations(el, w, reading);
   dock.classList.toggle("pre", !revealed); // 显示答案前不画底板，避免占位处出现空白框
   const play = () => (hearSentence ? speakExample(w) : reading.play());
   $("#fPlay").onclick = play;
   if ($("#examPreview")) $("#examPreview").onclick = () => speakExample(w);
   if ($("#fReveal")) $("#fReveal").onclick = reveal;
-  bindExample(w, "fEx", cardAudio(queue[qPos + 1], exam && vocabMode === "listen"), reading);
   $$("[data-q]", dock).forEach((b) => (b.onclick = () => rate(+b.dataset.q)));
   if (!revealed) {
     play();
     prefetchSpeech(w.ex && (hearSentence ? wordAudio(w) : exampleLine(w)), ...cardAudio(queue[qPos + 1]));
   }
+  return playExample;
 }
 function extraNew(n) {
   const fresh = studyDeck()
@@ -147,7 +147,7 @@ function extraNew(n) {
 }
 function reveal() {
   revealed = true;
-  renderFlash();
+  const playExample = renderFlash();
   if (!revealed) return;
   // 手机底部的固定按钮会挡住长例句，翻卡时只滚动必要的距离。
   if (layout !== "top" && matchMedia("(max-width: 600px)").matches) {
@@ -156,7 +156,7 @@ function reveal() {
     const overlap = card.bottom - $("#vocabDock").getBoundingClientRect().top + 8;
     if (overlap > 0 && room > 0) window.scrollBy(0, Math.min(room, overlap));
   }
-  $("#fExPlay")?.click();
+  playExample?.();
 }
 function rate(q) {
   const w = queue[qPos];
@@ -186,7 +186,7 @@ export function initPractice() {
       document.querySelector("dialog[open]")
     )
       return;
-    if (e.code === "Space" && !document.activeElement.closest(".flash button")) {
+    if (e.code === "Space" && !document.activeElement.closest(".flash button, .dock button")) {
       e.preventDefault();
       if (!revealed && qPos < queue.length) reveal();
     }

@@ -13,7 +13,7 @@ import { openMock } from "./features/mock/index.js";
 import { initVocabulary, openWordTopic, setDeck, renderVocabulary } from "./features/vocabulary/index.js";
 import { renderTopics } from "./features/vocabulary/topics.js";
 import { isInternetTopic } from "./features/vocabulary/catalog.js";
-import { initCoach, clearCoachCache } from "./features/vocabulary/coach.js";
+import { initCoach } from "./features/vocabulary/coach.js";
 import { canPractice, initShadow } from "./features/shadow/practice.js";
 import { initPronunciation, renderPronunciation } from "./features/pronunciation/index.js";
 import { initLearned, shuffleLearned, renderLearned } from "./features/vocabulary/learned.js";
@@ -79,7 +79,6 @@ $("#tabs").addEventListener("click", (e) => {
 
 function restoreProfile(tab, detail) {
   clearAudioCache();
-  clearCoachCache();
   rememberExample("");
   resetScene();
   bindSettings();

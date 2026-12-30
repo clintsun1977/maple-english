@@ -6,9 +6,9 @@ import { allWords, isIdiom } from "./deck.js";
 import { keyOf, IDIOM_LIST, TAGS, matchesWord } from "./catalog.js";
 import { listWord, wordHTML, answerHTML, showCardTop } from "./card.js";
 import { stopReading } from "./pronunciation-guide.js";
-import { bindWordSounds, playListWord, selectedPart } from "./word-sound.js";
+import { playListWord, selectedPart } from "./word-sound.js";
 import { bindRelations, wordTools } from "./relations.js";
-import { bindExample, cardAudio, exampleLine } from "./example.js";
+import { bindCardAudio, exampleButtons, cardAudio, exampleLine } from "./example.js";
 import { buildQueue } from "./practice.js";
 // ---------- 已学：自由复习 ----------
 let learnedKind = "all",
@@ -40,7 +40,6 @@ function renderLearned() {
     n = learnedOrder.length;
   stopReading(el);
   $("#learnedInfo").textContent = n ? `第 ${learnedPos + 1} / ${n} 个` : "";
-  const spacer = `<button class="dock-spacer" tabindex="-1" aria-hidden="true">·</button>`;
   if (!n) {
     stopSpeech();
     el.innerHTML = `<div style="font-size:48px">📭</div><h2>还没有学过的${learnedKind === "idioms" ? "俗语" : learnedKind === "words" ? "单词" : "内容"}</h2><p class="muted">先去「单词」或「俗语」学几个，再回来复习。</p>`;
@@ -56,7 +55,7 @@ function renderLearned() {
   if (learnedRevealed) {
     html += answerHTML(w, "lEx");
     dk +=
-      (w.ex ? `<button id="lExPlay">🔈 例句</button>` : spacer) +
+      exampleButtons(w, "lEx") +
       `<button class="rate-btn r0" id="lAgain">没记住<small>加入复习队列</small></button><button class="primary" id="lNext">下一个 →</button>`;
   } else {
     // 占位按钮和"没记住"一样高，显示答案前后每个按钮位置不变
@@ -64,19 +63,18 @@ function renderLearned() {
   }
   const initial = learnedRevealed ? selectedPart(el) : undefined;
   el.innerHTML = html;
-  const reading = bindWordSounds(el, w, initial);
-  bindRelations(el, w, reading);
   dock.innerHTML = dk;
+  const upcoming = cardAudio(learnedOrder[learnedPos + 1]);
+  const { reading, playExample } = bindCardAudio(el, w, "lEx", upcoming, initial);
+  bindRelations(el, w, reading);
   dock.classList.toggle("pre", !learnedRevealed);
   $("#lPlay").onclick = reading.play;
-  const upcoming = cardAudio(learnedOrder[learnedPos + 1]);
   if ($("#lReveal"))
     $("#lReveal").onclick = () => {
       learnedRevealed = true;
-      renderLearned();
-      $("#lExPlay")?.click();
+      const play = renderLearned();
+      play?.();
     };
-  bindExample(w, "lEx", upcoming, reading);
   if ($("#lAgain"))
     $("#lAgain").onclick = () => {
       progress.cards[keyOf(w)].due = Date.now();
@@ -99,6 +97,7 @@ function renderLearned() {
     if (w.ex) prefetchSpeech(exampleLine(w));
   }
   renderLearnedList();
+  return playExample;
 }
 function renderLearnedList() {
   const all = learnedAll().sort(

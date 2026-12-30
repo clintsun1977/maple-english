@@ -118,8 +118,7 @@ try {
     await tap("#shadowFinish");
     assert.equal(await page.evaluate(() => window.recordings), 2);
   }
-  await tap("#lookupEx0Actions [data-tip]");
-  assert.ok(await page.isVisible("#lookupEx0Tip"));
+  assert.equal(await page.locator("#lookupDetail [data-tip], #lookupEx0Tip").count(), 0);
   await tap("#lookupEx0Actions [data-slow]");
   await tap("#lookupDetail .syllable:first-child");
   await tap('#lookupDetail [aria-label="听名词读音"]');

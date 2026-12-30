@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices, webkit } from "playwright-core";
 import { preview } from "vite";
+import { userKey } from "../src/core/profile.js";
 
 const published = "https://clintsun1977.github.io/maple-english/";
 const target = process.argv[2];
@@ -316,6 +317,26 @@ try {
   await listen("#lookupDetail .lookup-example", "查词语料例句");
   await tap("#closeDictionary");
   assert.equal(await page.inputValue("#deckSearch"), "close");
+  await page.evaluate((key) => {
+    const data = JSON.parse(localStorage.getItem(key));
+    data.cards = { present: { ef: 2.5, iv: 1, reps: 1, due: 1, t0: 1, lapses: 0 } };
+    localStorage.setItem(key, JSON.stringify(data));
+    history.replaceState(null, "", "#vocab");
+  }, userKey("ipad-test"));
+  await page.reload();
+  await page.waitForSelector('#flash .word:text-is("present")');
+  await listen("#fReveal", "翻面听名词例句");
+  const durations = new Set();
+  for (const pos of ["adj", "v", "n"]) {
+    const example = await listen(`#fExPlay [data-example-pos="${pos}"]`, "present " + pos + " 例句");
+    assert.ok(example.seconds > 1);
+    durations.add(example.seconds);
+    assert.equal(
+      await page.getAttribute(`#flash .word-line [data-read-pos="${pos}"]`, "aria-pressed"),
+      "true",
+    );
+  }
+  assert.equal(durations.size, 3, "present 的三个按钮应播放各自的录音");
   assert.deepEqual(errors, []);
   console.log("PASS 词卡、例句、变速、听写、对话、后台合成与模型缓存", base);
 } catch (err) {

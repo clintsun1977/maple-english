@@ -92,7 +92,7 @@ export function showForms(el, item) {
   el.insertBefore(forms, $("[data-save-word]", el));
 }
 
-// 输入过程中不调用示范合成或麦克风。课程例句复用原来的记录键、角色和发音提示。
+// 输入过程中不调用示范合成或麦克风。课程例句复用原来的记录键和角色。
 export function showDetail(el, item, saved) {
   const { word } = item;
   const senses = lookupSenses(item);
