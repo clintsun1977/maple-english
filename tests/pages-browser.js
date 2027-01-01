@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chromium, devices, webkit } from "playwright-core";
 import { preview } from "vite";
 import { userKey } from "../src/core/profile.js";
+import { checkExampleLayout } from "./example-layout.js";
 
 const published = "https://clintsun1977.github.io/maple-english/";
 const target = process.argv[2];
@@ -121,7 +122,12 @@ try {
   await listen("#studyTopics [data-topic=firearms]", "枪牌考官口令");
   assert.equal(new URL(page.url()).hash, "#firearms");
   assert.equal(await page.innerText("#flash .word"), "walk me through");
-  await listen("#examPreview", "枪牌考官例句");
+  await checkExampleLayout(page, "#examPreview");
+  await listen("#examPreview .example-play", "枪牌考官例句");
+  await tap("#deckTitle");
+  await checkExampleLayout(page, "#deckList .exam-line");
+  await listen("#deckList .exam-entry:first-child .example-play", "词库考场例句");
+  await tap("#deckTitle");
   await tap("#examDialog");
   await listen("#dialog [data-play='0']", "考官模拟对话");
   await listen("#backToExam", "返回考官口令");

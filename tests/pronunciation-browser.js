@@ -73,6 +73,16 @@ export async function checkExercises(page, name, attempt) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await click('[data-tab="pronounce"]');
   assert.equal(await page.locator(".drill-queue button").count(), 3);
+  assert.ok(
+    await page
+      .locator("#drillDemo")
+      .evaluate(
+        (button) =>
+          Math.abs(
+            button.getBoundingClientRect().right - button.parentElement.getBoundingClientRect().right,
+          ) <= 1,
+      ),
+  );
   await sized();
   await capture(page, "today-" + page.viewportSize().width);
   await click('#drillViews [data-drill="all"]');

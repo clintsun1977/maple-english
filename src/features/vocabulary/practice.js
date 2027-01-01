@@ -19,7 +19,7 @@ import {
   exampleLine,
   exampleSpeaker,
   speakExample,
-  sentenceHTML,
+  playableSentenceHTML,
 } from "./example.js";
 let queue = [],
   queuePlan = "",
@@ -96,11 +96,13 @@ function renderFlash() {
   } else {
     html += wordHTML(w);
     if (exam && !revealed) {
-      html += `<button class="ex" id="examPreview" lang="en" title="听考场例句">🔈 ${sentenceHTML(w)}</button>`;
+      html += `<button class="ex" id="examPreview" lang="en" title="听考场例句">${playableSentenceHTML(w)}</button>`;
     }
   }
   // 主要按钮放在 dock 里（右手/左手布局时固定在屏幕边上，方便大拇指点）
-  let dockHtml = `<button id="fPlay">🔊 ${hearSentence ? "重听整句" : "发音"}</button>`;
+  let dockHtml = hearSentence
+    ? '<button id="fPlay" class="example-replay">🔊 重听整句</button>'
+    : '<button id="fPlay">🔊 发音</button>';
   if (revealed) {
     html += answerHTML(w, "fEx");
     // 只保留"记得 / 忘了"两档：记得=按记忆规律拉长间隔，忘了=几张后再出现

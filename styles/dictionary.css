@@ -173,7 +173,6 @@ body:has(#dictionary[open]) {
   padding: 4px 9px;
 }
 #lookupContent .example-actions {
-  justify-content: flex-start;
   margin-top: 8px;
   gap: 6px;
 }
@@ -228,9 +227,6 @@ body:has(#dictionary[open]) {
   border: 0;
   font-size: 18px;
   padding: 4px 0;
-}
-.lookup-example > span {
-  font-size: 13px;
 }
 .lookup-example mark {
   color: inherit;

@@ -4,6 +4,7 @@ import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
 import { userKey } from "../src/core/profile.js";
 import { voices } from "../src/speech/voices.js";
+import { checkExampleLayout, checkRightDock } from "./example-layout.js";
 
 const server = await preview({
   configFile: false,
@@ -201,6 +202,8 @@ try {
   await tap("#fReveal");
   assert.equal(await page.innerText("#flash .word-pos"), "adj. 形容词");
   assert.ok(await page.isVisible("button#fExPlay"));
+  await checkExampleLayout(page, "#fEx");
+  await checkRightDock(page, "#fExPlay");
   assert.equal(await page.locator("#flash [data-tip], #flash .pronunciation-tip").count(), 0);
   assert.equal(await page.locator("#flash [data-relation]").count(), 2);
   await guide("#flash", "federal", "FED·er·uhl");
@@ -219,6 +222,21 @@ try {
   await tap("#lReveal");
   await guide("#learnedFlash", "federal", "FED·er·uhl");
   assert.ok(await page.isVisible("button#lExPlay"));
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 780 });
+    await tap("#lExPlay");
+    await checkExampleLayout(page, "#lEx");
+    await checkRightDock(page, "#lExPlay");
+    const actions = await page.locator("#lExActions").boundingBox();
+    assert.ok(actions.y + actions.height <= (await page.locator("#learnedDock").boundingBox()).y);
+    assert.ok(
+      await page
+        .locator("#learnedDock button")
+        .evaluateAll((buttons) =>
+          buttons.every((b) => b.scrollWidth <= b.clientWidth + 1 && b.clientWidth >= 44),
+        ),
+    );
+  }
   assert.equal(await page.locator("#learnedFlash [data-tip]").count(), 0);
   await slow("#learnedFlash", "federal");
 
@@ -314,7 +332,7 @@ try {
   await partAudio('#fExPlay [data-example-pos="n"]', "Here's a present for you.");
   await partAudio('#fExPlay [data-example-pos="adj"]', "Everyone on the team was present.");
   assert.equal(await page.getAttribute('#flash .word-line [data-read-pos="adj"]', "aria-pressed"), "true");
-  await tap("#fEx-v");
+  await tap("#fEx-v .example-play");
   await page.waitForFunction(() => window.normalWord === "I'll present our findings tomorrow.");
   assert.equal(await page.getAttribute('#fExPlay [data-example-pos="v"]', "aria-pressed"), "true");
   await tap("#fPlay");
@@ -329,10 +347,11 @@ try {
   assert.equal(await page.isVisible("#senseDialog"), false);
   await tap('#deckList [data-senses="present"]');
   assert.equal(await page.locator("#senseContent .word-sense").count(), 3);
+  await checkExampleLayout(page, "#senseContent .ex");
   await partAudio('#senseContent [data-read-pos="n"]', "ˈprɛzənt");
   await partAudio('#senseContent [data-read-pos="v"]', "prɪˈzɛnt");
   await capture("senses-detail");
-  await tap("#detailEx-adj");
+  await tap("#detailEx-adj .example-text");
   await page.waitForFunction(() => window.normalWord === "Everyone on the team was present.");
   await tap("#senseDialog .sense-heading button");
   await tap("#btnAddWord");
@@ -409,10 +428,12 @@ try {
           .map((b) => b.innerText),
       );
       assert.deepEqual(clipped, [], word + " " + layout + " " + viewport + "px");
+      await checkExampleLayout(page, "#" + tab + " .flash .ex", layout);
+      if (layout === "right") await checkRightDock(page, group);
     }
     for (const pos of positions) {
       const target = "#" + tab + ' .flash [data-pos="' + pos + '"] .ex';
-      const text = (await page.textContent(target)).replace(/^🔈\s*/u, "");
+      const text = await page.textContent(target + " .example-text");
       const button = group + ' [data-example-pos="' + pos + '"]';
       await partAudio(button, text);
       assert.equal(await page.getAttribute(button, "aria-pressed"), "true");

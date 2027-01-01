@@ -131,6 +131,17 @@
 .drill-controls .primary {
   color: white;
 }
+body.layout-right #drillSlow {
+  order: -1;
+}
+@media (min-width: 601px) {
+  body.layout-right .drill-controls {
+    grid-template-columns: 1.5fr 1fr 1fr;
+  }
+  body.layout-right #drillRecord {
+    order: -2;
+  }
+}
 .drill-more {
   margin-top: 16px;
   border-top: 1px solid var(--line);

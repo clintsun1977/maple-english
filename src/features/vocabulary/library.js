@@ -9,7 +9,7 @@ import { isExam } from "../../content/topics.js";
 import { parts } from "../../content/pos/index.js";
 import { otherSenses } from "../../content/senses/index.js";
 import { initSenseDialog, initSenseForm } from "./word-senses.js";
-import { exampleLine, sentenceHTML } from "./example.js";
+import { exampleLine, playableSentenceHTML } from "./example.js";
 import { listWord } from "./card.js";
 import { bindReading, readingHTML, stopReading } from "./pronunciation-guide.js";
 function renderDeck() {
@@ -46,7 +46,7 @@ function renderDeck() {
           const { en, who } = exampleLine(w);
           return `<div class="exam-entry">
             <div class="deckitem">${listWord(w)}${st}</div>
-            <button class="exam-line" data-say="${esc(en)}"${who ? ` data-who="${who}"` : ""} lang="en">🔈 ${sentenceHTML(w)}</button>
+            <button class="exam-line" data-say="${esc(en)}"${who ? ` data-who="${who}"` : ""} lang="en">${playableSentenceHTML(w)}</button>
             <div class="muted small">${esc(extraOf(w).exZh)}</div>
           </div>`;
         }

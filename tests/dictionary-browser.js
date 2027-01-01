@@ -4,6 +4,7 @@ import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
 import { userKey } from "../src/core/profile.js";
 import { voices } from "../src/speech/voices.js";
+import { checkExampleLayout } from "./example-layout.js";
 
 const server = await preview({
   configFile: false,
@@ -87,6 +88,7 @@ try {
   await screenshot("lookup");
   for (const width of [320, 375, 768, 1180]) {
     await page.setViewportSize({ width, height: 800 });
+    await checkExampleLayout(page, "#lookupDetail .lookup-example");
     assert.ok(
       await page.evaluate(() =>
         [".topbar", "#lookupScroll", "#lookupForm"].every((s) => {
@@ -122,7 +124,7 @@ try {
   await tap("#lookupEx0Actions [data-slow]");
   await tap("#lookupDetail .syllable:first-child");
   await tap('#lookupDetail [aria-label="听名词读音"]');
-  await tap('#lookupDetail [data-example="0"]');
+  await tap('#lookupDetail [data-example="0"] .example-play');
   await query("ran", "run");
   assert.ok(speech.some((r) => r.wordIpa === "prɪˈzɛnt"));
   assert.ok(speech.some((r) => r.wordIpa === "ˈprɛzənt"));

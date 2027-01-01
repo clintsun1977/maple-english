@@ -33,12 +33,49 @@
   text-wrap: balance;
 }
 
+/* 整句仍可点读，移动图标不改变英文、标点或高亮词的顺序。 */
+body:not(.layout-right) .example-play::before {
+  content: "🔈";
+}
+body.layout-right :is(.ex, .exam-line) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+}
+body.layout-right .example-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.layout-right .example-play {
+  order: 1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ex) 10%, var(--card));
+}
+body.layout-right .example-play::after {
+  content: "";
+  margin-left: 3px;
+  border-left: 13px solid currentColor;
+  border-block: 8px solid transparent;
+}
 .example-actions {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+.word-sense .example-actions,
+:where(#lookupContent) .example-actions {
+  justify-content: flex-start;
+}
+body.layout-right .example-actions {
+  justify-content: flex-end;
 }
 
 .example-actions button {
@@ -63,7 +100,10 @@
     gap: 6px;
   }
   .example-actions button {
-    flex: 1 0 auto;
+    flex: 0 0 auto;
     padding: 8px;
+  }
+  body:not(.layout-right) .example-actions button {
+    flex-grow: 1;
   }
 }

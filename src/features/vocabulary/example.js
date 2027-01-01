@@ -28,6 +28,10 @@ export function sentenceHTML(w, highlight = false) {
   );
 }
 
+export function playableSentenceHTML(w, highlight = false) {
+  return `<span class="example-play" aria-hidden="true"></span> <span class="example-text">${sentenceHTML(w, highlight)}</span>`;
+}
+
 export function exampleHTML(w, id, exZh, highlight = false) {
   const origin = w.practiceLine
     ? '<div class="example-origin">发音练习句 · 练习把单词连起来读</div>'
@@ -38,7 +42,7 @@ export function exampleHTML(w, id, exZh, highlight = false) {
     typeof w.source === "string" && w.source
       ? `<small class="example-credit">Tatoeba · ${esc(w.source)} ${w.source.startsWith("CC0") ? "" : ' · <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">CC BY 2.0 FR</a>'}${w.exZh ? " · ManyThings.org/anki" : ""}</small>`
       : "";
-  return `${origin}<button class="ex" id="${id}" lang="en" title="点击朗读例句">🔈 ${sentenceHTML(w, highlight)}</button>
+  return `${origin}<button class="ex" id="${id}" lang="en" title="点击朗读例句">${playableSentenceHTML(w, highlight)}</button>
     ${exZh ? `<div class="ex-zh">${esc(exZh)}</div>` : ""}
     <div class="example-actions" id="${id}Actions">
       <button data-slow>0.8× 慢听</button>
@@ -98,14 +102,20 @@ export function exampleButtons(w, id) {
 // 固定操作栏不随页面移动。只滚动遮住例句的那一段距离，保留按钮位置。
 function showExample(sentence, dock) {
   if (getComputedStyle(dock).position !== "fixed") return;
-  const top = $(".topbar").getBoundingClientRect().bottom + 8;
-  const bottom =
-    (matchMedia("(max-width: 600px)").matches ? dock.getBoundingClientRect().top : innerHeight) - 8;
+  const mobile = matchMedia("(max-width: 600px)").matches;
   const section = sentence.closest(".word-sense");
-  const bounds = section.getBoundingClientRect();
-  const target = bounds.height <= bottom - top ? bounds : sentence.getBoundingClientRect();
+  if (!section && !(mobile && dock.closest(".layout-right"))) return;
+  const top = $(".topbar").getBoundingClientRect().bottom + 8;
+  const bottom = (mobile ? dock.getBoundingClientRect().top : innerHeight) - 8;
+  let target = (section || sentence.closest(".flash")).getBoundingClientRect();
+  if (target.height > bottom - top) {
+    // 长卡片优先露出正在播放的句子和它下方的慢听、跟读按钮。
+    const line = sentence.getBoundingClientRect();
+    const actions = $("#" + sentence.id + "Actions").getBoundingClientRect();
+    target = { top: line.top, bottom: Math.min(actions.bottom, line.top + bottom - top) };
+  }
   if (target.top < top) window.scrollBy(0, target.top - top);
-  else if (target.bottom > bottom) window.scrollBy(0, Math.min(target.top - top, target.bottom - bottom));
+  else if (target.bottom > bottom) window.scrollBy(0, target.bottom - bottom);
 }
 
 // 翻卡、点例句原文和点操作栏里的词性共用同一组示范。词性切换本身只更新选中态。
@@ -135,7 +145,7 @@ export function bindCardAudio(el, w, id, upcoming, initial) {
     });
     function playFromDock() {
       play();
-      if (buttons[i]) showExample($("#" + sentenceId), control.closest(".dock"));
+      if (control) showExample($("#" + sentenceId), control.closest(".dock"));
     }
     if (buttons[i]) buttons[i].onclick = playFromDock;
     if (selected.pos === pos) playExample = playFromDock;

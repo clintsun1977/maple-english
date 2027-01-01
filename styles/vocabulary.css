@@ -103,6 +103,9 @@
   width: min(100%, 620px);
   align-self: center;
 }
+body.layout-right .word-senses {
+  width: 100%;
+}
 .word-sense {
   text-align: left;
   display: grid;
@@ -137,9 +140,6 @@
 .flash .word-sense .ex-zh {
   margin-top: -2px;
   font-size: 16px;
-}
-.word-sense .example-actions {
-  justify-content: flex-start;
 }
 .deckitem .list-meanings {
   flex: 1 1 50%;
